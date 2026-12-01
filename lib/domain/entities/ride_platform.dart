@@ -1,0 +1,73 @@
+enum RidePlatform { rapido, uber, ola }
+
+extension RidePlatformX on RidePlatform {
+  String get label => switch (this) {
+    RidePlatform.rapido => 'Rapido',
+    RidePlatform.uber => 'Uber',
+    RidePlatform.ola => 'Ola',
+  };
+
+  String get shortLabel => switch (this) {
+    RidePlatform.rapido => 'RAP',
+    RidePlatform.uber => 'UBR',
+    RidePlatform.ola => 'OLA',
+  };
+
+  String get packageName => switch (this) {
+    RidePlatform.rapido => 'com.rapido.passenger',
+    RidePlatform.uber => 'com.ubercab.driver',
+    RidePlatform.ola => 'com.olacabs.driver',
+  };
+
+  List<String> get knownPackages => switch (this) {
+    RidePlatform.rapido => const [
+      'com.rapido.passenger',
+      'com.rapido.rider',
+      'com.rapido.driver',
+      'com.rapido.captain',
+    ],
+    RidePlatform.uber => const ['com.ubercab.driver', 'com.ubercab'],
+    RidePlatform.ola => const [
+      'com.olacabs.driver',
+      'com.olacabs.customer',
+      'com.olacabs.oladriver',
+    ],
+  };
+}
+
+extension RidePlatformSetX on Set<RidePlatform> {
+  String get csv => map((platform) => platform.name).join(',');
+}
+
+class PlatformRegistry {
+  const PlatformRegistry._();
+
+  static RidePlatform? fromPackageName(String? packageName) {
+    if (packageName == null || packageName.trim().isEmpty) return null;
+    final normalized = packageName.trim().toLowerCase();
+    for (final platform in RidePlatform.values) {
+      for (final known in platform.knownPackages) {
+        if (normalized == known || normalized.startsWith('$known.')) {
+          return platform;
+        }
+      }
+    }
+    return null;
+  }
+
+  static RidePlatform? fromDisplayText(String text) {
+    final lower = text.toLowerCase();
+    if (lower.contains('rapido')) return RidePlatform.rapido;
+    if (lower.contains('uber')) return RidePlatform.uber;
+    if (RegExp(r'\bola\b').hasMatch(lower)) return RidePlatform.ola;
+    return null;
+  }
+
+  static Set<RidePlatform> fromCsv(String? csv) {
+    if (csv == null || csv.trim().isEmpty) return <RidePlatform>{};
+    final names = csv.split(',').map((value) => value.trim()).toSet();
+    return RidePlatform.values
+        .where((platform) => names.contains(platform.name))
+        .toSet();
+  }
+}

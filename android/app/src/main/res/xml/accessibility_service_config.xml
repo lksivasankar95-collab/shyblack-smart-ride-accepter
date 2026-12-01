@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<accessibility-service xmlns:android="http://schemas.android.com/apk/res/android"
+    android:accessibilityEventTypes="typeWindowStateChanged|typeWindowContentChanged"
+    android:accessibilityFeedbackType="feedbackGeneric"
+    android:accessibilityFlags="flagIncludeNotImportantViews"
+    android:canRetrieveWindowContent="true"
+    android:description="@string/accessibility_service_description"
+    android:notificationTimeout="250"
+    android:packageNames="com.rapido.passenger,com.rapido.rider,com.rapido.driver,com.rapido.captain,com.ubercab.driver,com.ubercab,com.olacabs.driver,com.olacabs.customer,com.olacabs.oladriver,com.google.android.apps.nbu.paisa.user,com.phonepe.app,net.one97.paytm"
+    android:settingsActivity="com.shyblack.shyblack_smart_ride_accepter.MainActivity" />

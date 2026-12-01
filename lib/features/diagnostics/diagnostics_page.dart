@@ -1,0 +1,362 @@
+import 'dart:async';
+
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../core/money.dart';
+import '../../core/providers.dart';
+import '../../core/theme/app_colors.dart';
+import '../../core/widgets/shy_widgets.dart';
+import '../../domain/entities/diagnostics_snapshot.dart';
+import '../../domain/entities/monitoring_state.dart';
+
+class DiagnosticsPage extends ConsumerStatefulWidget {
+  const DiagnosticsPage({super.key});
+
+  @override
+  ConsumerState<DiagnosticsPage> createState() => _DiagnosticsPageState();
+}
+
+class _DiagnosticsPageState extends ConsumerState<DiagnosticsPage> {
+  Timer? _timer;
+  DiagnosticsSnapshot _snapshot = const DiagnosticsSnapshot();
+  bool _loading = true;
+
+  @override
+  void initState() {
+    super.initState();
+    unawaited(_load());
+    _timer = Timer.periodic(
+      const Duration(seconds: 1),
+      (_) => unawaited(_load()),
+    );
+  }
+
+  @override
+  void dispose() {
+    _timer?.cancel();
+    super.dispose();
+  }
+
+  Future<void> _load() async {
+    final snapshot = await ref.read(nativeBridgeProvider).getDiagnostics();
+    if (!mounted) return;
+    setState(() {
+      _snapshot = snapshot;
+      _loading = false;
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final permissions = ref.watch(permissionsProvider).value;
+    final monitoring = ref.watch(monitoringProvider);
+    final settings = ref.watch(settingsProvider).value;
+    final snapshot = _snapshot;
+
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('Diagnostics'),
+        actions: [
+          IconButton(
+            tooltip: 'Refresh',
+            onPressed: () => unawaited(_load()),
+            icon: const Icon(Icons.refresh_rounded),
+          ),
+        ],
+      ),
+      body: SafeArea(
+        top: false,
+        child: ListView(
+          padding: const EdgeInsets.fromLTRB(20, 10, 20, 32),
+          children: [
+            const ScreenTitle(
+              title: 'Live detection diagnostics',
+              subtitle:
+                  'On-device timings and decisions for the last accessibility event and offer.',
+            ),
+            const SizedBox(height: 20),
+            if (_loading) ...[
+              const Center(child: CircularProgressIndicator()),
+              const SizedBox(height: 20),
+            ],
+            const SectionHeader(title: 'Service state'),
+            const SizedBox(height: 10),
+            ShyCard(
+              padding: EdgeInsets.zero,
+              child: Column(
+                children: [
+                  _DiagRow(
+                    label: 'Accessibility service',
+                    value: permissions?.accessibilityEnabled == true
+                        ? 'Enabled'
+                        : 'Off',
+                    color: permissions?.accessibilityEnabled == true
+                        ? AppColors.neon
+                        : AppColors.warning,
+                  ),
+                  const _DiagDivider(),
+                  _DiagRow(
+                    label: 'Monitoring service',
+                    value: monitoring.status.label,
+                    color: monitoring.isRunning
+                        ? AppColors.neon
+                        : AppColors.textMuted,
+                  ),
+                  const _DiagDivider(),
+                  _DiagRow(
+                    label: 'Active minimum',
+                    value: settings == null
+                        ? '—'
+                        : formatRupees(settings.minimumFare),
+                  ),
+                  const _DiagDivider(),
+                  _DiagRow(
+                    label: 'UPI protection',
+                    value: monitoring.upiProtectionActive
+                        ? 'Active'
+                        : 'Inactive',
+                    color: monitoring.upiProtectionActive
+                        ? AppColors.neon
+                        : AppColors.textMuted,
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 22),
+            const SectionHeader(title: 'Last accessibility event'),
+            const SizedBox(height: 10),
+            ShyCard(
+              padding: EdgeInsets.zero,
+              child: Column(
+                children: [
+                  _DiagRow(
+                    label: 'Received',
+                    value: _timeLabel(snapshot.lastEventTime),
+                  ),
+                  const _DiagDivider(),
+                  _DiagRow(
+                    label: 'Package',
+                    value: snapshot.lastEventPackage ?? '—',
+                  ),
+                  const _DiagDivider(),
+                  _DiagRow(
+                    label: 'Event type',
+                    value: _eventTypeLabel(snapshot.lastEventType),
+                  ),
+                  const _DiagDivider(),
+                  _DiagRow(
+                    label: 'Events observed',
+                    value: '${snapshot.eventCount}',
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 22),
+            const SectionHeader(title: 'Last offer pipeline'),
+            const SizedBox(height: 10),
+            ShyCard(
+              padding: EdgeInsets.zero,
+              child: Column(
+                children: [
+                  _DiagRow(
+                    label: 'Detected',
+                    value: _timeLabel(snapshot.lastDetectedTime),
+                  ),
+                  const _DiagDivider(),
+                  _DiagRow(
+                    label: 'Platform',
+                    value: snapshot.lastPlatform ?? '—',
+                  ),
+                  const _DiagDivider(),
+                  _DiagRow(
+                    label: 'Fare extracted',
+                    value: snapshot.lastFare == null
+                        ? '—'
+                        : formatRupees(snapshot.lastFare!),
+                  ),
+                  const _DiagDivider(),
+                  _DiagRow(
+                    label: 'Extraction reason',
+                    value: snapshot.lastFareReason ?? '—',
+                  ),
+                  const _DiagDivider(),
+                  _DiagRow(
+                    label: 'Confidence',
+                    value: snapshot.lastFare == null
+                        ? '—'
+                        : '${(snapshot.lastConfidence * 100).round()}%',
+                  ),
+                  const _DiagDivider(),
+                  _DiagRow(
+                    label: 'Decision',
+                    value: snapshot.lastDecision ?? '—',
+                    color: switch (snapshot.lastDecision) {
+                      'eligible' => AppColors.neon,
+                      'ignored' => AppColors.textMuted,
+                      'rejected' || 'manualReview' => AppColors.danger,
+                      _ => null,
+                    },
+                  ),
+                  const _DiagDivider(),
+                  _DiagRow(
+                    label: 'Decision reason',
+                    value: snapshot.lastDecisionReason ?? '—',
+                  ),
+                  const _DiagDivider(),
+                  _DiagRow(
+                    label: 'Decision minimum',
+                    value: snapshot.lastMinimumFare == null
+                        ? '—'
+                        : formatRupees(snapshot.lastMinimumFare!),
+                  ),
+                  const _DiagDivider(),
+                  _DiagRow(
+                    label: 'Total duration',
+                    value: snapshot.lastDurationMs <= 0
+                        ? '—'
+                        : '${snapshot.lastDurationMs} ms',
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 22),
+            const SectionHeader(title: 'Persistence & notification'),
+            const SizedBox(height: 10),
+            ShyCard(
+              padding: EdgeInsets.zero,
+              child: Column(
+                children: [
+                  _DiagRow(
+                    label: 'Persisted',
+                    value: _timeLabel(snapshot.lastPersistedTime),
+                  ),
+                  const _DiagDivider(),
+                  _DiagRow(
+                    label: 'Notification shown',
+                    value: _timeLabel(snapshot.lastNotifiedTime),
+                  ),
+                  const _DiagDivider(),
+                  _DiagRow(
+                    label: 'Eligible / ignored / rejected',
+                    value:
+                        '${snapshot.eligibleCount} / '
+                        '${snapshot.ignoredCount} / '
+                        '${snapshot.rejectedCount}',
+                  ),
+                  const _DiagDivider(),
+                  _DiagRow(
+                    label: 'Detected / persisted / notified',
+                    value:
+                        '${snapshot.detectionCount} / '
+                        '${snapshot.persistedCount} / '
+                        '${snapshot.notificationCount}',
+                  ),
+                ],
+              ),
+            ),
+            if (snapshot.lastError != null) ...[
+              const SizedBox(height: 22),
+              const SectionHeader(title: 'Last detection error'),
+              const SizedBox(height: 10),
+              InfoBanner(
+                icon: Icons.error_outline_rounded,
+                color: AppColors.danger,
+                message:
+                    '${_timeLabel(snapshot.lastErrorTime)} • '
+                    '${snapshot.lastError}',
+              ),
+            ],
+            const SizedBox(height: 16),
+            const InfoBanner(
+              icon: Icons.lock_outline_rounded,
+              color: AppColors.neon,
+              message:
+                  'Diagnostics are stored locally. ShyBlack never stores screenshots or uploads offer text.',
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  String _timeLabel(DateTime? time) {
+    if (time == null) return '—';
+    final now = DateTime.now();
+    final diff = now.difference(time);
+    if (diff.inSeconds < 1) return 'just now';
+    if (diff.inSeconds < 60) return '${diff.inSeconds}s ago';
+    if (diff.inMinutes < 60) return '${diff.inMinutes}m ago';
+    return '${time.hour.toString().padLeft(2, '0')}:'
+        '${time.minute.toString().padLeft(2, '0')}:'
+        '${time.second.toString().padLeft(2, '0')}';
+  }
+
+  String _eventTypeLabel(int type) {
+    return switch (type) {
+      32 => 'Window state changed',
+      2048 => 'Window content changed',
+      1 => 'View clicked',
+      4096 => 'View scrolled',
+      0 => '—',
+      _ => 'Type $type',
+    };
+  }
+}
+
+class _DiagRow extends StatelessWidget {
+  const _DiagRow({required this.label, required this.value, this.color});
+
+  final String label;
+  final String value;
+  final Color? color;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          SizedBox(
+            width: 132,
+            child: Text(
+              label,
+              style: const TextStyle(
+                fontSize: 11,
+                color: AppColors.textMuted,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Text(
+              value,
+              textAlign: TextAlign.right,
+              style: TextStyle(
+                fontSize: 11.5,
+                fontWeight: FontWeight.w700,
+                color: color ?? AppColors.textPrimary,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _DiagDivider extends StatelessWidget {
+  const _DiagDivider();
+
+  @override
+  Widget build(BuildContext context) {
+    return const Divider(
+      height: 1,
+      indent: 16,
+      endIndent: 16,
+      color: AppColors.border,
+    );
+  }
+}

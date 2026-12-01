@@ -1,0 +1,324 @@
+package com.shyblack.shyblack_smart_ride_accepter.platform
+
+enum class Eligibility(val wireName: String) {
+    ELIGIBLE("eligible"),
+    IGNORED("ignored"),
+    REJECTED("rejected"),
+    MANUAL_REVIEW("manualReview"),
+}
+
+data class FareReading(
+    val fare: Double?,
+    val confidence: Double,
+    val reason: String,
+    val ambiguous: Boolean = false,
+    val farePaise: Long? = null,
+)
+
+object FareExtractor {
+    private val primaryFareKeywords = listOf(
+        "total fare",
+        "trip fare",
+        "ride fare",
+        "மொத்த கட்டணம்",
+        "பயணக் கட்டணம்",
+    )
+
+    private val currencyBefore = Regex(
+        """(?:₹|ரூபாய்|ரூ\.?|rs\.?|inr|rupees?)\s*([0-9][0-9,]*(?:\.[0-9]{1,2})?)""",
+        RegexOption.IGNORE_CASE,
+    )
+    private val currencyAfter = Regex(
+        """([0-9][0-9,]*(?:\.[0-9]{1,2})?)\s*(?:₹|ரூபாய்|ரூ\.?|rs\.?|inr|rupees?)""",
+        RegexOption.IGNORE_CASE,
+    )
+    private val currencyMarker = Regex(
+        """(?:₹|ரூபாய்|ரூ\.?|rs\.?|inr|rupees?)""",
+        RegexOption.IGNORE_CASE,
+    )
+
+    private val negativeKeywords = listOf(
+        "off",
+        "cashback",
+        "wallet",
+        "balance",
+        "bonus",
+        "referral",
+        "discount",
+        "coupon",
+        "promo",
+        "saved",
+        "per km",
+        "/km",
+        "rate card",
+        "coins",
+        "pickup charge",
+        "surge charge",
+        "toll",
+        "tax",
+        "தள்ளுபடி",
+        "கேஷ்பேக்",
+        "வாலட்",
+        "போனஸ்",
+        "ஒரு கி.மீ",
+        "/கி.மீ",
+    )
+
+    private val offerControlKeywords = listOf(
+        "accept",
+        "decline",
+        "skip",
+        "reject",
+        "ஏற்றுக்கொள்",
+        "வேண்டாம்",
+        "தவிர்",
+    )
+
+    private val expiredKeywords = listOf(
+        "offer expired",
+        "request expired",
+        "ride expired",
+        "no longer available",
+        "சவாரி காலாவதியானது",
+        "கோரிக்கை காலாவதியானது",
+    )
+
+    private data class Candidate(
+        val farePaise: Long,
+        val start: Int,
+        val end: Int,
+        var score: Int = 0,
+    ) {
+        val fare: Double
+            get() = farePaise / 100.0
+    }
+
+    fun hasCurrencyMarker(text: String): Boolean = currencyMarker.containsMatchIn(text)
+
+    fun hasExpiredSignal(text: String): Boolean {
+        val lower = text.lowercase()
+        return expiredKeywords.any { containsPhrase(lower, it) }
+    }
+
+    fun looksLikeOffer(text: String, platform: RidePlatform): Boolean {
+        if (hasExpiredSignal(text)) return false
+
+        val lower = text.lowercase()
+        val strongSignal = platform.strongOfferKeywords.any { containsPhrase(lower, it) }
+        val indicatorCount = platform.indicatorKeywords.count { containsPhrase(lower, it) }
+        val hasControl = offerControlKeywords.any { containsPhrase(lower, it) }
+        val currencySignal = hasCurrencyMarker(text)
+        val hasMoneySignal = currencySignal ||
+            lower.contains("fare") ||
+            lower.contains("earn") ||
+            lower.contains("கட்டணம்") ||
+            lower.contains("வருமானம்")
+        return hasMoneySignal &&
+            (strongSignal || (hasControl && (indicatorCount >= 2 || currencySignal)))
+    }
+
+    fun extract(text: String): FareReading = extract(text, fareKeywords = emptyList())
+
+    fun extract(text: String, platform: RidePlatform): FareReading =
+        extract(text, platform.fareKeywords)
+
+    fun extract(text: String, fareKeywords: List<String>): FareReading {
+        if (text.isBlank()) {
+            return FareReading(null, 0.0, "Empty screen text")
+        }
+
+        val normalized = text.replace('\u00A0', ' ')
+        val lower = normalized.lowercase()
+        val candidates = mutableListOf<Candidate>()
+        val occupied = mutableSetOf<Int>()
+
+        for (match in currencyBefore.findAll(normalized)) {
+            val farePaise = parseAmountPaise(match.groupValues[1]) ?: continue
+            if (occupied.add(match.range.first)) {
+                candidates.add(
+                    Candidate(
+                        farePaise = farePaise,
+                        start = match.range.first,
+                        end = match.range.last + 1,
+                    ),
+                )
+            }
+        }
+        for (match in currencyAfter.findAll(normalized)) {
+            val farePaise = parseAmountPaise(match.groupValues[1]) ?: continue
+            if (occupied.add(match.range.first)) {
+                candidates.add(
+                    Candidate(
+                        farePaise = farePaise,
+                        start = match.range.first,
+                        end = match.range.last + 1,
+                    ),
+                )
+            }
+        }
+
+        if (candidates.isEmpty()) {
+            return FareReading(null, 0.0, "No currency-denominated fare found")
+        }
+
+        for (candidate in candidates) {
+            val beforeStart = (candidate.start - 24).coerceAtLeast(0)
+            val beforeContext = lower.substring(beforeStart, candidate.start)
+            val afterEnd = (candidate.end + 24).coerceAtMost(lower.length)
+            val afterContext = lower.substring(candidate.end, afterEnd)
+            val farStart = (candidate.start - 80).coerceAtLeast(0)
+            val farEnd = (candidate.end + 80).coerceAtMost(lower.length)
+            val farContext = lower.substring(farStart, farEnd)
+            val negativeStart = (candidate.start - 14).coerceAtLeast(0)
+            val negativeEnd = (candidate.end + 14).coerceAtMost(lower.length)
+            val negativeContext = lower.substring(negativeStart, negativeEnd)
+
+            val hasFareBefore = fareKeywords.any { containsPhrase(beforeContext, it) }
+            val hasFareAfter = fareKeywords.any { containsPhrase(afterContext, it) }
+            val hasFareFar = fareKeywords.any { containsPhrase(farContext, it) }
+            val hasPrimaryBefore = primaryFareKeywords.any {
+                containsPhrase(beforeContext, it)
+            }
+            val hasPrimaryAfter = primaryFareKeywords.any {
+                containsPhrase(afterContext, it)
+            }
+            val hasPrimaryFar = primaryFareKeywords.any { containsPhrase(farContext, it) }
+
+            var score = 1
+            when {
+                hasFareBefore -> score += 4
+                hasFareAfter -> score += 2
+                hasFareFar -> score += 1
+            }
+            when {
+                hasPrimaryBefore -> score += 6
+                hasPrimaryAfter -> score += 4
+                hasPrimaryFar -> score += 1
+            }
+            if (!hasFareBefore && (
+                    containsPhrase(beforeContext, "total") ||
+                        containsPhrase(beforeContext, "amount") ||
+                        containsPhrase(beforeContext, "pay")
+                    )
+            ) {
+                score += 1
+            }
+            if (negativeKeywords.any { containsNegative(negativeContext, it) }) {
+                score -= 6
+            }
+            if (candidate.fare > 200000) {
+                score -= 2
+            }
+            candidate.score = score
+        }
+
+        val usable = candidates
+            .filter { it.score > 0 }
+            .sortedWith(compareByDescending<Candidate> { it.score }.thenBy { it.fare })
+
+        if (usable.isEmpty()) {
+            return FareReading(
+                null,
+                0.15,
+                "Fare-like amounts were promotional or out of range",
+            )
+        }
+
+        val best = usable.first()
+        val competing = usable.filter {
+            it.score == best.score && kotlin.math.abs(it.fare - best.fare) >= 0.01
+        }
+        if (competing.isNotEmpty()) {
+            return FareReading(
+                fare = null,
+                confidence = 0.32,
+                reason = "Multiple conflicting fare amounts; manual review required",
+                ambiguous = true,
+            )
+        }
+
+        val sameValue = usable.count { kotlin.math.abs(it.fare - best.fare) < 0.01 }
+        var confidence = when {
+            best.score >= 5 -> 0.93
+            best.score >= 2 -> 0.82
+            else -> 0.7
+        }
+        if (sameValue > 1) confidence += 0.03
+        confidence = confidence.coerceIn(0.0, 1.0)
+
+        return FareReading(
+            fare = best.fare,
+            confidence = confidence,
+            reason = if (best.score >= 5) {
+                "Fare found near a fare keyword"
+            } else {
+                "Single currency amount found"
+            },
+            farePaise = best.farePaise,
+        )
+    }
+
+    fun decide(
+        fare: Double?,
+        confidence: Double,
+        minimumFare: Double,
+        ambiguous: Boolean = false,
+        confidenceThreshold: Double = 0.6,
+    ): Eligibility {
+        return decide(
+            farePaise = fare?.let { rupeesToPaise(it) },
+            confidence = confidence,
+            minimumFarePaise = rupeesToPaise(minimumFare),
+            ambiguous = ambiguous,
+            confidenceThreshold = confidenceThreshold,
+        )
+    }
+
+    fun decide(
+        farePaise: Long?,
+        confidence: Double,
+        minimumFarePaise: Long,
+        ambiguous: Boolean = false,
+        confidenceThreshold: Double = 0.6,
+    ): Eligibility {
+        if (minimumFarePaise <= 0L) return Eligibility.REJECTED
+        if (farePaise == null || farePaise <= 0L) return Eligibility.REJECTED
+        if (ambiguous || confidence < confidenceThreshold) return Eligibility.REJECTED
+        return if (farePaise < minimumFarePaise) Eligibility.IGNORED else Eligibility.ELIGIBLE
+    }
+
+    private fun parseAmountPaise(value: String?): Long? {
+        if (value.isNullOrBlank()) return null
+        val cleaned = value.replace(",", "").trim()
+        val match = Regex("""^(\d+)(?:\.(\d{1,2}))?$""").matchEntire(cleaned) ?: return null
+        val rupees = match.groupValues[1].toLongOrNull() ?: return null
+        val fraction = match.groupValues[2].padEnd(2, '0').toLongOrNull() ?: 0L
+        val total = rupees * 100L + fraction
+        return total.takeIf { it > 0L }
+    }
+
+    private fun rupeesToPaise(value: Double): Long =
+        kotlin.math.round(value * 100.0).toLong()
+
+    private val phrasePatterns = java.util.concurrent.ConcurrentHashMap<String, Regex>()
+
+    private fun phrasePattern(phrase: String): Regex {
+        val normalized = phrase.lowercase()
+        return phrasePatterns.computeIfAbsent(normalized) {
+            val escaped = Regex.escape(normalized)
+            Regex("(^|[^a-z0-9])$escaped([^a-z0-9]|\\s|$)")
+        }
+    }
+
+    private fun containsPhrase(context: String, phrase: String): Boolean {
+        return phrasePattern(phrase).containsMatchIn(context)
+    }
+
+    private fun containsNegative(context: String, keyword: String): Boolean {
+        val normalized = keyword.lowercase()
+        if (normalized.contains('/')) {
+            return context.contains(normalized)
+        }
+        return containsPhrase(context, normalized)
+    }
+}

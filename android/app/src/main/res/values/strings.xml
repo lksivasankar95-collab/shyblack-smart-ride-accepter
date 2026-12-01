@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">ShyBlack Smart Ride Accepter</string>
+    <string name="accessibility_service_description">ShyBlack reads visible fare text from the ride apps you enable (Rapido, Uber, Ola) to filter offers against your minimum fare. It does not take screenshots, upload screen content, or accept rides automatically.</string>
+</resources>

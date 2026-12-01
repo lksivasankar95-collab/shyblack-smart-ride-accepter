@@ -1,0 +1,561 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:intl/intl.dart';
+
+import '../../core/money.dart';
+import '../../core/providers.dart';
+import '../../core/theme/app_colors.dart';
+import '../../core/widgets/shy_widgets.dart';
+import '../../domain/entities/fare_decision.dart';
+import '../../domain/entities/ride_offer.dart';
+import '../../domain/entities/ride_platform.dart';
+
+enum HistoryRange { today, week, all }
+
+extension HistoryRangeX on HistoryRange {
+  String get label => switch (this) {
+    HistoryRange.today => 'Today',
+    HistoryRange.week => '7 days',
+    HistoryRange.all => 'All',
+  };
+}
+
+class RideHistoryPage extends ConsumerStatefulWidget {
+  const RideHistoryPage({super.key});
+
+  @override
+  ConsumerState<RideHistoryPage> createState() => _RideHistoryPageState();
+}
+
+class _RideHistoryPageState extends ConsumerState<RideHistoryPage> {
+  RidePlatform? _platform;
+  HistoryRange _range = HistoryRange.today;
+
+  DateTime get _cutoff {
+    final now = DateTime.now();
+    return switch (_range) {
+      HistoryRange.today => DateTime(now.year, now.month, now.day),
+      HistoryRange.week => now.subtract(const Duration(days: 7)),
+      HistoryRange.all => DateTime.fromMillisecondsSinceEpoch(0),
+    };
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final offersAsync = ref.watch(offersProvider);
+    final offers = (offersAsync.value ?? const <RideOffer>[])
+        .where(
+          (offer) =>
+              (_platform == null || offer.platform == _platform) &&
+              !offer.detectedAt.isBefore(_cutoff),
+        )
+        .toList();
+
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('Ride history'),
+        actions: [
+          IconButton(
+            tooltip: 'Refresh history',
+            onPressed: () => ref.read(offersProvider.notifier).refresh(),
+            icon: const Icon(Icons.refresh_rounded),
+          ),
+          const SizedBox(width: 4),
+        ],
+      ),
+      body: SafeArea(
+        top: false,
+        child: Column(
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 4, 20, 0),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const ScreenTitle(
+                    title: 'Detection log',
+                    subtitle:
+                        'Persistent record of every processed offer. Stored locally.',
+                  ),
+                  const SizedBox(height: 14),
+                  SingleChildScrollView(
+                    scrollDirection: Axis.horizontal,
+                    child: Row(
+                      children: [
+                        _FilterChip(
+                          label: 'All apps',
+                          selected: _platform == null,
+                          onTap: () => setState(() => _platform = null),
+                        ),
+                        for (final platform in RidePlatform.values) ...[
+                          const SizedBox(width: 7),
+                          _FilterChip(
+                            label: platform.label,
+                            selected: _platform == platform,
+                            onTap: () => setState(() => _platform = platform),
+                          ),
+                        ],
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  Row(
+                    children: [
+                      for (final range in HistoryRange.values) ...[
+                        _RangeChip(
+                          label: range.label,
+                          selected: _range == range,
+                          onTap: () => setState(() => _range = range),
+                        ),
+                        if (range != HistoryRange.values.last)
+                          const SizedBox(width: 7),
+                      ],
+                      const Spacer(),
+                      Text(
+                        '${offers.length} offers',
+                        style: const TextStyle(
+                          fontSize: 10,
+                          fontWeight: FontWeight.w700,
+                          color: AppColors.textMuted,
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 12),
+                ],
+              ),
+            ),
+            Expanded(
+              child: offersAsync.isLoading
+                  ? const Center(child: CircularProgressIndicator())
+                  : offers.isEmpty
+                  ? const EmptyState(
+                      icon: Icons.receipt_long_outlined,
+                      title: 'No offers recorded',
+                      message:
+                          'Detected ride offers will appear here with fare, eligibility, OCR confidence and driver confirmation.',
+                    )
+                  : RefreshIndicator(
+                      onRefresh: () =>
+                          ref.read(offersProvider.notifier).refresh(),
+                      child: ListView.separated(
+                        physics: const AlwaysScrollableScrollPhysics(),
+                        padding: const EdgeInsets.fromLTRB(20, 0, 20, 110),
+                        itemCount: offers.length,
+                        separatorBuilder: (_, _) => const SizedBox(height: 8),
+                        itemBuilder: (context, index) => _HistoryCard(
+                          offer: offers[index],
+                          onTap: () => _showDetails(offers[index]),
+                        ),
+                      ),
+                    ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  void _showDetails(RideOffer offer) {
+    showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: Colors.transparent,
+      isScrollControlled: true,
+      builder: (sheetContext) => _OfferDetailsSheet(
+        offer: offer,
+        onConfirm: (accepted) async {
+          await ref
+              .read(offersProvider.notifier)
+              .setDriverConfirmation(offer, accepted: accepted);
+          if (!sheetContext.mounted) return;
+          Navigator.pop(sheetContext);
+          if (!mounted) return;
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text(
+                accepted
+                    ? 'Marked as accepted by you. This is a driver-reported status.'
+                    : 'Offer dismissed. No action was sent to the platform.',
+              ),
+            ),
+          );
+        },
+      ),
+    );
+  }
+}
+
+class _HistoryCard extends StatelessWidget {
+  const _HistoryCard({required this.offer, required this.onTap});
+
+  final RideOffer offer;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final time = DateFormat('dd MMM • hh:mm a').format(offer.detectedAt);
+    return ShyCard(
+      padding: const EdgeInsets.all(14),
+      onTap: onTap,
+      child: Column(
+        children: [
+          Row(
+            children: [
+              Container(
+                width: 36,
+                height: 36,
+                decoration: BoxDecoration(
+                  color: AppColors.cardElevated,
+                  borderRadius: BorderRadius.circular(10),
+                  border: Border.all(color: AppColors.border),
+                ),
+                child: Center(child: PlatformDot(platform: offer.platform)),
+              ),
+              const SizedBox(width: 11),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      offer.platform.label,
+                      style: const TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      time,
+                      style: const TextStyle(
+                        fontSize: 10,
+                        color: AppColors.textMuted,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.end,
+                children: [
+                  Text(
+                    offer.fareLabel,
+                    style: TextStyle(
+                      fontSize: 19,
+                      height: 1,
+                      fontWeight: FontWeight.w900,
+                      letterSpacing: -0.6,
+                      color: offer.isEligible
+                          ? AppColors.neon
+                          : AppColors.textPrimary,
+                    ),
+                  ),
+                  const SizedBox(height: 5),
+                  EligibilityPill(eligibility: offer.eligibility),
+                ],
+              ),
+            ],
+          ),
+          const SizedBox(height: 11),
+          Row(
+            children: [
+              Icon(
+                offer.driverConfirmation == DriverConfirmation.confirmed
+                    ? Icons.check_circle_rounded
+                    : offer.driverConfirmation == DriverConfirmation.dismissed
+                    ? Icons.remove_circle_outline_rounded
+                    : Icons.schedule_rounded,
+                size: 13,
+                color: offer.driverConfirmation == DriverConfirmation.confirmed
+                    ? AppColors.neon
+                    : AppColors.textMuted,
+              ),
+              const SizedBox(width: 5),
+              Text(
+                offer.driverConfirmation.label,
+                style: const TextStyle(
+                  fontSize: 9.5,
+                  color: AppColors.textMuted,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+              const Spacer(),
+              Text(
+                '${(offer.confidence * 100).round()}% confidence',
+                style: const TextStyle(
+                  fontSize: 9.5,
+                  color: AppColors.textMuted,
+                ),
+              ),
+              const SizedBox(width: 3),
+              const Icon(
+                Icons.chevron_right_rounded,
+                size: 16,
+                color: AppColors.textMuted,
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _OfferDetailsSheet extends StatelessWidget {
+  const _OfferDetailsSheet({required this.offer, required this.onConfirm});
+
+  final RideOffer offer;
+  final Future<void> Function(bool accepted) onConfirm;
+
+  @override
+  Widget build(BuildContext context) {
+    final canConfirm =
+        offer.isEligible &&
+        offer.driverConfirmation == DriverConfirmation.pending &&
+        !offer.isExpiredAt(DateTime.now());
+    return Container(
+      decoration: const BoxDecoration(
+        color: AppColors.surface,
+        borderRadius: BorderRadius.vertical(top: Radius.circular(26)),
+        border: Border(top: BorderSide(color: AppColors.border)),
+      ),
+      padding: const EdgeInsets.fromLTRB(22, 12, 22, 28),
+      child: SafeArea(
+        top: false,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Center(
+              child: Container(
+                width: 38,
+                height: 4,
+                decoration: BoxDecoration(
+                  color: AppColors.border,
+                  borderRadius: BorderRadius.circular(4),
+                ),
+              ),
+            ),
+            const SizedBox(height: 20),
+            Row(
+              children: [
+                PlatformDot(platform: offer.platform, size: 10),
+                const SizedBox(width: 8),
+                Text(
+                  '${offer.platform.label} offer',
+                  style: const TextStyle(
+                    fontSize: 15,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+                const Spacer(),
+                EligibilityPill(eligibility: offer.eligibility),
+              ],
+            ),
+            const SizedBox(height: 14),
+            Text(
+              offer.fareLabel,
+              style: const TextStyle(
+                fontSize: 42,
+                height: 1,
+                fontWeight: FontWeight.w900,
+                letterSpacing: -2,
+              ),
+            ),
+            const SizedBox(height: 18),
+            _DetailRow(
+              label: 'Detected',
+              value: DateFormat(
+                'dd MMM yyyy • hh:mm:ss a',
+              ).format(offer.detectedAt),
+            ),
+            _DetailRow(label: 'Eligibility', value: offer.eligibility.label),
+            _DetailRow(
+              label: 'Detection confidence',
+              value: '${(offer.confidence * 100).round()}%',
+            ),
+            _DetailRow(label: 'Source', value: offer.source),
+            if (offer.minimumFarePaise != null)
+              _DetailRow(
+                label: 'Active minimum',
+                value: formatPaise(offer.minimumFarePaise!),
+              ),
+            if (offer.decisionReason != null)
+              _DetailRow(
+                label: 'Decision reason',
+                value: offer.decisionReason!,
+              ),
+            _DetailRow(
+              label: 'Acceptance state',
+              value: offer.resolvedAcceptanceState().label,
+            ),
+            _DetailRow(
+              label: 'Acceptance method',
+              value:
+                  offer.acceptanceMethod ??
+                  (offer.isEligible
+                      ? 'Notification + manual driver action'
+                      : 'None'),
+            ),
+            _DetailRow(
+              label: 'Driver confirmation',
+              value: offer.driverConfirmation.label,
+            ),
+            _DetailRow(
+              label: 'Acceptance result',
+              value: offer.acceptanceResult.label,
+            ),
+            if (offer.fingerprint.isNotEmpty)
+              _DetailRow(
+                label: 'Offer fingerprint',
+                value: offer.fingerprint.length > 26
+                    ? '${offer.fingerprint.substring(0, 26)}…'
+                    : offer.fingerprint,
+              ),
+            const SizedBox(height: 14),
+            const InfoBanner(
+              icon: Icons.pan_tool_alt_outlined,
+              color: AppColors.info,
+              message:
+                  'ShyBlack never taps Accept on a ride app. Confirmation below is a local, driver-reported status.',
+            ),
+            if (canConfirm) ...[
+              const SizedBox(height: 16),
+              Row(
+                children: [
+                  Expanded(
+                    child: OutlinedButton(
+                      onPressed: () => onConfirm(false),
+                      child: const Text('Not this one'),
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: PrimaryButton(
+                      label: 'I accepted in app',
+                      icon: Icons.task_alt_rounded,
+                      onPressed: () => onConfirm(true),
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _DetailRow extends StatelessWidget {
+  const _DetailRow({required this.label, required this.value});
+
+  final String label;
+  final String value;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 6),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          SizedBox(
+            width: 138,
+            child: Text(
+              label,
+              style: const TextStyle(fontSize: 11, color: AppColors.textMuted),
+            ),
+          ),
+          Expanded(
+            child: Text(
+              value,
+              style: const TextStyle(
+                fontSize: 11.5,
+                fontWeight: FontWeight.w600,
+                color: AppColors.textSecondary,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _FilterChip extends StatelessWidget {
+  const _FilterChip({
+    required this.label,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final String label;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return GestureDetector(
+      onTap: onTap,
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 7),
+        decoration: BoxDecoration(
+          color: selected
+              ? AppColors.neon.withValues(alpha: 0.12)
+              : AppColors.card,
+          borderRadius: BorderRadius.circular(20),
+          border: Border.all(
+            color: selected
+                ? AppColors.neon.withValues(alpha: 0.45)
+                : AppColors.border,
+          ),
+        ),
+        child: Text(
+          label,
+          style: TextStyle(
+            fontSize: 10.5,
+            fontWeight: FontWeight.w700,
+            color: selected ? AppColors.neon : AppColors.textSecondary,
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _RangeChip extends StatelessWidget {
+  const _RangeChip({
+    required this.label,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final String label;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return GestureDetector(
+      onTap: onTap,
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 5),
+        decoration: BoxDecoration(
+          color: selected ? AppColors.cardElevated : Colors.transparent,
+          borderRadius: BorderRadius.circular(7),
+          border: Border.all(
+            color: selected ? AppColors.border : Colors.transparent,
+          ),
+        ),
+        child: Text(
+          label,
+          style: TextStyle(
+            fontSize: 10,
+            fontWeight: FontWeight.w700,
+            color: selected ? AppColors.textPrimary : AppColors.textMuted,
+          ),
+        ),
+      ),
+    );
+  }
+}

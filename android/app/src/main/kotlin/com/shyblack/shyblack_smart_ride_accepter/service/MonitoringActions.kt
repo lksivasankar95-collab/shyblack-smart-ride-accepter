@@ -1,0 +1,9 @@
+package com.shyblack.shyblack_smart_ride_accepter.service
+
+object MonitoringActions {
+    const val ACTION_START = "com.shyblack.ride.action.START"
+    const val ACTION_PAUSE = "com.shyblack.ride.action.PAUSE"
+    const val ACTION_RESUME = "com.shyblack.ride.action.RESUME"
+    const val ACTION_STOP = "com.shyblack.ride.action.STOP"
+    const val ACTION_REFRESH = "com.shyblack.ride.action.REFRESH"
+}

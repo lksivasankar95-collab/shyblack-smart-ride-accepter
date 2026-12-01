@@ -1,0 +1,31 @@
+import '../entities/ride_offer.dart';
+import '../entities/ride_platform.dart';
+
+abstract class RideOfferRepository {
+  Future<void> insert(RideOffer offer);
+
+  Future<List<RideOffer>> query({
+    RidePlatform? platform,
+    DateTime? from,
+    DateTime? to,
+    int limit = 300,
+  });
+
+  Future<bool> existsRecent({
+    required String fingerprint,
+    required String platform,
+    double? fare,
+    required DateTime since,
+  });
+
+  Future<void> updateDriverConfirmation({
+    required String id,
+    required DriverConfirmation confirmation,
+    required AcceptanceResult acceptanceResult,
+    AcceptanceState? acceptanceState,
+  });
+
+  Future<void> clear();
+
+  Future<void> deleteOlderThan(DateTime cutoff);
+}

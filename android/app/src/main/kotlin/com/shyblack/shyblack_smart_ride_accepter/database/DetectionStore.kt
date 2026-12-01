@@ -1,0 +1,562 @@
+package com.shyblack.shyblack_smart_ride_accepter.database
+
+import android.content.Context
+import com.shyblack.shyblack_smart_ride_accepter.platform.RidePlatform
+import com.shyblack.shyblack_smart_ride_accepter.platform.SecureAppPolicy
+import org.json.JSONArray
+import org.json.JSONObject
+import java.util.UUID
+
+data class MonitoringSettings(
+    val minimumFarePaise: Long,
+    val platforms: Set<RidePlatform>,
+    val notificationsEnabled: Boolean,
+    val overlayEnabled: Boolean,
+    val protectedPackages: Set<String> = SecureAppPolicy.defaultPackages,
+    val protectedModeEnabled: Boolean = true,
+) {
+    val minimumFare: Double
+        get() = minimumFarePaise / 100.0
+}
+
+data class DetectionRecord(
+    val id: String,
+    val platform: RidePlatform,
+    val fare: Double?,
+    val farePaise: Long?,
+    val detectedAt: Long,
+    val eligibility: String,
+    val confidence: Double,
+    val fingerprint: String,
+    val source: String = "accessibility",
+    val acceptanceState: String = if (eligibility == "eligible") {
+        "driverActionRequired"
+    } else {
+        "rejected"
+    },
+    val minimumFarePaise: Long? = null,
+    val decisionReason: String? = null,
+) {
+    fun toJson(): JSONObject {
+        return JSONObject()
+            .put("id", id)
+            .put("platform", platform.wireName)
+            .put("fare", fare ?: JSONObject.NULL)
+            .put("farePaise", farePaise ?: JSONObject.NULL)
+            .put("detectedAt", detectedAt)
+            .put("eligibility", eligibility)
+            .put("confidence", confidence)
+            .put("fingerprint", fingerprint)
+            .put("source", source)
+            .put("acceptanceState", acceptanceState)
+            .put("minimumFarePaise", minimumFarePaise ?: JSONObject.NULL)
+            .put("decisionReason", decisionReason ?: JSONObject.NULL)
+    }
+
+    fun toMap(): Map<String, Any?> {
+        return mapOf(
+            "id" to id,
+            "platform" to platform.wireName,
+            "fare" to fare,
+            "farePaise" to farePaise,
+            "detectedAt" to detectedAt,
+            "eligibility" to eligibility,
+            "confidence" to confidence,
+            "fingerprint" to fingerprint,
+            "source" to source,
+            "acceptanceState" to acceptanceState,
+            "minimumFarePaise" to minimumFarePaise,
+            "decisionReason" to decisionReason,
+        )
+    }
+
+    companion object {
+        fun fromJson(json: JSONObject): DetectionRecord {
+            val platform = RidePlatform.fromWireName(json.optString("platform"))
+                ?: RidePlatform.RAPIDO
+            val eligibility = json.optString("eligibility", "rejected")
+            return DetectionRecord(
+                id = json.optString("id").ifBlank { UUID.randomUUID().toString() },
+                platform = platform,
+                fare = if (json.isNull("fare")) null else json.optDouble("fare"),
+                farePaise = if (json.isNull("farePaise")) null else json.optLong("farePaise"),
+                detectedAt = json.optLong("detectedAt", System.currentTimeMillis()),
+                eligibility = eligibility,
+                confidence = json.optDouble("confidence", 0.0),
+                fingerprint = json.optString("fingerprint", ""),
+                source = json.optString("source", "accessibility"),
+                acceptanceState = normalizeAcceptanceState(
+                    json.optString("acceptanceState"),
+                    eligibility,
+                ),
+                minimumFarePaise = if (json.isNull("minimumFarePaise")) {
+                    null
+                } else {
+                    json.optLong("minimumFarePaise")
+                },
+                decisionReason = if (json.isNull("decisionReason")) {
+                    null
+                } else {
+                    json.optString("decisionReason")
+                },
+            )
+        }
+
+        private fun normalizeAcceptanceState(value: String?, eligibility: String): String {
+            return when (value) {
+                "waitingForDriverAction" -> "driverActionRequired"
+                "driverConfirmed" -> "acceptedConfirmed"
+                "failed" -> "acceptanceFailed"
+                "detected" -> "offerDetected"
+                null, "" -> if (eligibility == "eligible") {
+                    "driverActionRequired"
+                } else {
+                    "rejected"
+                }
+                else -> value
+            }
+        }
+    }
+}
+
+class DetectionStore(context: Context) {
+    private val prefs =
+        context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+
+    @Synchronized
+    fun loadSettings(): MonitoringSettings {
+        val minimumFarePaise = if (prefs.contains(KEY_MINIMUM_FARE_PAISE)) {
+            prefs.getLong(KEY_MINIMUM_FARE_PAISE, DEFAULT_MINIMUM_FARE_PAISE)
+                .takeIf { it > 0 } ?: DEFAULT_MINIMUM_FARE_PAISE
+        } else {
+            prefs.getFloat(KEY_MINIMUM_FARE, DEFAULT_MINIMUM_FARE.toFloat())
+                .toDouble()
+                .takeIf { it > 0 && it.isFinite() }
+                ?.let { rupeesToPaise(it) }
+                ?: DEFAULT_MINIMUM_FARE_PAISE
+        }
+
+        val platforms = if (prefs.contains(KEY_PLATFORMS)) {
+            val csv = prefs.getString(KEY_PLATFORMS, "") ?: ""
+            csv.split(",")
+                .mapNotNull { RidePlatform.fromWireName(it) }
+                .toSet()
+        } else {
+            RidePlatform.entries.toSet()
+        }
+
+        val protectedPackages = if (prefs.contains(KEY_PROTECTED_PACKAGES)) {
+            val csv = prefs.getString(KEY_PROTECTED_PACKAGES, "") ?: ""
+            SecureAppPolicy.sanitize(csv.split(","))
+        } else {
+            SecureAppPolicy.defaultPackages
+        }
+
+        return MonitoringSettings(
+            minimumFarePaise = minimumFarePaise,
+            platforms = platforms,
+            notificationsEnabled = prefs.getBoolean(KEY_NOTIFICATIONS, true),
+            overlayEnabled = prefs.getBoolean(KEY_OVERLAY, true),
+            protectedPackages = protectedPackages,
+            protectedModeEnabled = prefs.getBoolean(KEY_PROTECTED_MODE, true),
+        )
+    }
+
+    @Synchronized
+    fun saveSettings(
+        minimumFare: Double,
+        platforms: Set<RidePlatform>,
+        notificationsEnabled: Boolean,
+        overlayEnabled: Boolean,
+        protectedPackages: Set<String> = SecureAppPolicy.defaultPackages,
+        protectedModeEnabled: Boolean = true,
+        minimumFarePaise: Long? = null,
+    ) {
+        val previousPaise = prefs.getLong(KEY_MINIMUM_FARE_PAISE, 0L)
+        val fallbackPaise = previousPaise.takeIf { it > 0L }
+            ?: DEFAULT_MINIMUM_FARE_PAISE
+        val safeFarePaise = if (minimumFarePaise != null && minimumFarePaise > 0L) {
+            minimumFarePaise
+        } else if (minimumFare > 0 && minimumFare.isFinite()) {
+            rupeesToPaise(minimumFare).takeIf { it > 0L } ?: fallbackPaise
+        } else {
+            fallbackPaise
+        }
+        val safePackages = SecureAppPolicy.sanitize(protectedPackages)
+        prefs.edit()
+            .putLong(KEY_MINIMUM_FARE_PAISE, safeFarePaise)
+            .putFloat(KEY_MINIMUM_FARE, (safeFarePaise / 100.0).toFloat())
+            .putString(KEY_PLATFORMS, platforms.joinToString(",") { it.wireName })
+            .putBoolean(KEY_NOTIFICATIONS, notificationsEnabled)
+            .putBoolean(KEY_OVERLAY, overlayEnabled)
+            .putString(KEY_PROTECTED_PACKAGES, safePackages.sorted().joinToString(","))
+            .putBoolean(KEY_PROTECTED_MODE, protectedModeEnabled)
+            .apply()
+    }
+
+    @Synchronized
+    fun status(): String {
+        return prefs.getString(KEY_STATUS, STATUS_STOPPED) ?: STATUS_STOPPED
+    }
+
+    @Synchronized
+    fun setStatus(status: String) {
+        prefs.edit().putString(KEY_STATUS, status).apply()
+    }
+
+    @Synchronized
+    fun touchHeartbeat(now: Long = System.currentTimeMillis()) {
+        prefs.edit().putLong(KEY_SERVICE_HEARTBEAT, now).apply()
+    }
+
+    @Synchronized
+    fun clearHeartbeat() {
+        prefs.edit().remove(KEY_SERVICE_HEARTBEAT).apply()
+    }
+
+    @Synchronized
+    fun isServiceAlive(now: Long = System.currentTimeMillis()): Boolean {
+        val heartbeat = prefs.getLong(KEY_SERVICE_HEARTBEAT, 0L)
+        if (heartbeat <= 0L) return false
+        val age = now - heartbeat
+        return age in 0..HEARTBEAT_TIMEOUT_MS
+    }
+
+    @Synchronized
+    fun isMonitoringActive(): Boolean =
+        status() == STATUS_RUNNING && isServiceAlive() && !isUpiProtectionActive()
+
+    @Synchronized
+    fun effectiveStatus(): String {
+        val current = status()
+        return if (
+            current != STATUS_STOPPED &&
+            current != STATUS_ERROR &&
+            !isServiceAlive()
+        ) {
+            STATUS_STOPPED
+        } else {
+            current
+        }
+    }
+
+    @Synchronized
+    fun setOverlayEnabled(enabled: Boolean) {
+        prefs.edit().putBoolean(KEY_OVERLAY, enabled).apply()
+    }
+
+    @Synchronized
+    fun isOverlayVisible(): Boolean = prefs.getBoolean(KEY_OVERLAY_VISIBLE, false)
+
+    @Synchronized
+    fun setOverlayVisible(visible: Boolean) {
+        prefs.edit().putBoolean(KEY_OVERLAY_VISIBLE, visible).apply()
+    }
+
+    @Synchronized
+    fun setSecureAppActive(active: Boolean, packageName: String? = null) {
+        prefs.edit()
+            .putBoolean(KEY_SECURE_APP_ACTIVE, active)
+            .putString(KEY_SECURE_APP_PACKAGE, if (active) packageName else null)
+            .apply()
+    }
+
+    @Synchronized
+    fun isSecureAppActive(): Boolean = prefs.getBoolean(KEY_SECURE_APP_ACTIVE, false)
+
+    @Synchronized
+    fun secureAppPackage(): String? = prefs.getString(KEY_SECURE_APP_PACKAGE, null)
+
+    @Synchronized
+    fun setManualUpiProtection(active: Boolean) {
+        prefs.edit().putBoolean(KEY_MANUAL_UPI_PROTECTION, active).apply()
+    }
+
+    @Synchronized
+    fun isManualUpiProtectionActive(): Boolean =
+        prefs.getBoolean(KEY_MANUAL_UPI_PROTECTION, false)
+
+    @Synchronized
+    fun isUpiProtectionActive(): Boolean =
+        isManualUpiProtectionActive() || isSecureAppActive()
+
+    @Synchronized
+    fun recordAccessibilityEvent(packageName: String?, eventType: Int, at: Long) {
+        prefs.edit()
+            .putLong(KEY_DIAG_LAST_EVENT_AT, at)
+            .putString(KEY_DIAG_LAST_EVENT_PACKAGE, packageName)
+            .putInt(KEY_DIAG_LAST_EVENT_TYPE, eventType)
+            .putLong(
+                KEY_DIAG_EVENT_COUNT,
+                prefs.getLong(KEY_DIAG_EVENT_COUNT, 0L) + 1L,
+            )
+            .apply()
+    }
+
+    @Synchronized
+    fun recordDetected(platform: RidePlatform, at: Long) {
+        prefs.edit()
+            .putString(KEY_DIAG_LAST_PLATFORM, platform.wireName)
+            .putLong(KEY_DIAG_LAST_DETECTED_AT, at)
+            .putLong(
+                KEY_DIAG_DETECTION_COUNT,
+                prefs.getLong(KEY_DIAG_DETECTION_COUNT, 0L) + 1L,
+            )
+            .apply()
+    }
+
+    @Synchronized
+    fun recordFareExtracted(
+        platform: RidePlatform,
+        fare: Double?,
+        farePaise: Long?,
+        confidence: Double,
+        reason: String,
+        at: Long,
+    ) {
+        prefs.edit()
+            .putString(KEY_DIAG_LAST_PLATFORM, platform.wireName)
+            .putLong(KEY_DIAG_LAST_FARE_PAISE, farePaise ?: 0L)
+            .putBoolean(KEY_DIAG_HAS_FARE, fare != null)
+            .putFloat(KEY_DIAG_LAST_CONFIDENCE, confidence.toFloat())
+            .putString(KEY_DIAG_LAST_FARE_REASON, reason)
+            .putLong(KEY_DIAG_LAST_EXTRACTED_AT, at)
+            .apply()
+    }
+
+    @Synchronized
+    fun recordDecision(
+        platform: RidePlatform,
+        fare: Double?,
+        farePaise: Long?,
+        minimumFare: Double,
+        minimumFarePaise: Long,
+        decision: String,
+        reason: String,
+        at: Long,
+        totalMs: Long,
+    ) {
+        val editor = prefs.edit()
+            .putString(KEY_DIAG_LAST_PLATFORM, platform.wireName)
+            .putLong(KEY_DIAG_LAST_FARE_PAISE, farePaise ?: 0L)
+            .putBoolean(KEY_DIAG_HAS_FARE, fare != null)
+            .putLong(KEY_DIAG_LAST_MINIMUM_PAISE, minimumFarePaise)
+            .putString(KEY_DIAG_LAST_DECISION, decision)
+            .putString(KEY_DIAG_LAST_DECISION_REASON, reason)
+            .putLong(KEY_DIAG_LAST_DECIDED_AT, at)
+            .putLong(KEY_DIAG_LAST_DURATION_MS, totalMs)
+        when (decision) {
+            "eligible" -> editor.putLong(
+                KEY_DIAG_ELIGIBLE_COUNT,
+                prefs.getLong(KEY_DIAG_ELIGIBLE_COUNT, 0L) + 1L,
+            )
+            "ignored" -> editor.putLong(
+                KEY_DIAG_IGNORED_COUNT,
+                prefs.getLong(KEY_DIAG_IGNORED_COUNT, 0L) + 1L,
+            )
+            else -> editor.putLong(
+                KEY_DIAG_REJECTED_COUNT,
+                prefs.getLong(KEY_DIAG_REJECTED_COUNT, 0L) + 1L,
+            )
+        }
+        editor.apply()
+    }
+
+    @Synchronized
+    fun recordPersisted(at: Long) {
+        prefs.edit()
+            .putLong(KEY_DIAG_LAST_PERSISTED_AT, at)
+            .putLong(
+                KEY_DIAG_PERSISTED_COUNT,
+                prefs.getLong(KEY_DIAG_PERSISTED_COUNT, 0L) + 1L,
+            )
+            .apply()
+    }
+
+    @Synchronized
+    fun recordNotified(at: Long) {
+        prefs.edit()
+            .putLong(KEY_DIAG_LAST_NOTIFIED_AT, at)
+            .putLong(
+                KEY_DIAG_NOTIFICATION_COUNT,
+                prefs.getLong(KEY_DIAG_NOTIFICATION_COUNT, 0L) + 1L,
+            )
+            .apply()
+    }
+
+    @Synchronized
+    fun recordError(message: String, at: Long = System.currentTimeMillis()) {
+        prefs.edit()
+            .putString(KEY_DIAG_LAST_ERROR, message)
+            .putLong(KEY_DIAG_LAST_ERROR_AT, at)
+            .putLong(
+                KEY_DIAG_ERROR_COUNT,
+                prefs.getLong(KEY_DIAG_ERROR_COUNT, 0L) + 1L,
+            )
+            .apply()
+    }
+
+    @Synchronized
+    fun diagnostics(): Map<String, Any?> {
+        val hasFare = prefs.getBoolean(KEY_DIAG_HAS_FARE, false)
+        val farePaise = prefs.getLong(KEY_DIAG_LAST_FARE_PAISE, 0L)
+        return mapOf(
+            "lastEventAt" to prefs.getLong(KEY_DIAG_LAST_EVENT_AT, 0L),
+            "lastEventPackage" to prefs.getString(KEY_DIAG_LAST_EVENT_PACKAGE, null),
+            "lastEventType" to prefs.getInt(KEY_DIAG_LAST_EVENT_TYPE, 0),
+            "eventCount" to prefs.getLong(KEY_DIAG_EVENT_COUNT, 0L),
+            "lastDetectedAt" to prefs.getLong(KEY_DIAG_LAST_DETECTED_AT, 0L),
+            "lastPlatform" to prefs.getString(KEY_DIAG_LAST_PLATFORM, null),
+            "detectionCount" to prefs.getLong(KEY_DIAG_DETECTION_COUNT, 0L),
+            "lastFare" to if (hasFare) farePaise / 100.0 else null,
+            "lastFarePaise" to if (hasFare) farePaise else null,
+            "lastConfidence" to prefs.getFloat(KEY_DIAG_LAST_CONFIDENCE, 0f).toDouble(),
+            "lastFareReason" to prefs.getString(KEY_DIAG_LAST_FARE_REASON, null),
+            "lastExtractedAt" to prefs.getLong(KEY_DIAG_LAST_EXTRACTED_AT, 0L),
+            "lastDecision" to prefs.getString(KEY_DIAG_LAST_DECISION, null),
+            "lastDecisionReason" to prefs.getString(KEY_DIAG_LAST_DECISION_REASON, null),
+            "lastDecidedAt" to prefs.getLong(KEY_DIAG_LAST_DECIDED_AT, 0L),
+            "lastMinimumFare" to prefs.getLong(KEY_DIAG_LAST_MINIMUM_PAISE, 0L) / 100.0,
+            "lastMinimumFarePaise" to prefs.getLong(KEY_DIAG_LAST_MINIMUM_PAISE, 0L),
+            "lastDurationMs" to prefs.getLong(KEY_DIAG_LAST_DURATION_MS, 0L),
+            "lastPersistedAt" to prefs.getLong(KEY_DIAG_LAST_PERSISTED_AT, 0L),
+            "persistedCount" to prefs.getLong(KEY_DIAG_PERSISTED_COUNT, 0L),
+            "lastNotifiedAt" to prefs.getLong(KEY_DIAG_LAST_NOTIFIED_AT, 0L),
+            "notificationCount" to prefs.getLong(KEY_DIAG_NOTIFICATION_COUNT, 0L),
+            "eligibleCount" to prefs.getLong(KEY_DIAG_ELIGIBLE_COUNT, 0L),
+            "ignoredCount" to prefs.getLong(KEY_DIAG_IGNORED_COUNT, 0L),
+            "rejectedCount" to prefs.getLong(KEY_DIAG_REJECTED_COUNT, 0L),
+            "errorCount" to prefs.getLong(KEY_DIAG_ERROR_COUNT, 0L),
+            "lastError" to prefs.getString(KEY_DIAG_LAST_ERROR, null),
+            "lastErrorAt" to prefs.getLong(KEY_DIAG_LAST_ERROR_AT, 0L),
+        )
+    }
+
+    @Synchronized
+    fun addPending(record: DetectionRecord): Boolean {
+        val existing = readPendingJson()
+        val now = record.detectedAt
+
+        for (index in 0 until existing.length()) {
+            val item = existing.optJSONObject(index) ?: continue
+            val itemPlatform = item.optString("platform")
+            if (itemPlatform != record.platform.wireName) continue
+            val itemFingerprint = item.optString("fingerprint")
+            val sameFingerprint = record.fingerprint.isNotEmpty() &&
+                itemFingerprint == record.fingerprint
+            val recent = kotlin.math.abs(now - item.optLong("detectedAt", 0L)) < 30_000L
+            if (recent && sameFingerprint) {
+                return false
+            }
+        }
+
+        existing.put(record.toJson())
+        while (existing.length() > MAX_PENDING) {
+            existing.remove(0)
+        }
+        prefs.edit().putString(KEY_PENDING, existing.toString()).apply()
+        return true
+    }
+
+    @Synchronized
+    fun peekPending(limit: Int = MAX_PENDING): List<Map<String, Any?>> {
+        val array = readPendingJson()
+        val result = mutableListOf<Map<String, Any?>>()
+        val count = minOf(array.length(), limit)
+        for (index in 0 until count) {
+            val item = array.optJSONObject(index) ?: continue
+            result.add(DetectionRecord.fromJson(item).toMap())
+        }
+        return result
+    }
+
+    @Synchronized
+    fun removePending(ids: Collection<String>) {
+        if (ids.isEmpty()) return
+        val idSet = ids.toSet()
+        val existing = readPendingJson()
+        val remaining = JSONArray()
+        for (index in 0 until existing.length()) {
+            val item = existing.optJSONObject(index) ?: continue
+            if (item.optString("id") in idSet) continue
+            remaining.put(item)
+        }
+        prefs.edit().putString(KEY_PENDING, remaining.toString()).apply()
+    }
+
+    @Synchronized
+    fun clearPending() {
+        prefs.edit().putString(KEY_PENDING, "[]").apply()
+    }
+
+    @Synchronized
+    fun pendingCount(): Int = readPendingJson().length()
+
+    private fun readPendingJson(): JSONArray {
+        val raw = prefs.getString(KEY_PENDING, "[]") ?: "[]"
+        return try {
+            JSONArray(raw)
+        } catch (_: Exception) {
+            JSONArray()
+        }
+    }
+
+    companion object {
+        const val STATUS_STOPPED = "stopped"
+        const val STATUS_STARTING = "starting"
+        const val STATUS_RUNNING = "running"
+        const val STATUS_PAUSED = "paused"
+        const val STATUS_ERROR = "error"
+
+        const val DEFAULT_MINIMUM_FARE = 50.0
+        const val DEFAULT_MINIMUM_FARE_PAISE = 5_000L
+        private const val MAX_PENDING = 200
+        private const val HEARTBEAT_TIMEOUT_MS = 20_000L
+
+        private const val PREFS_NAME = "shyblack_detection_store"
+        private const val KEY_MINIMUM_FARE = "minimum_fare"
+        private const val KEY_MINIMUM_FARE_PAISE = "minimum_fare_paise"
+        private const val KEY_PLATFORMS = "enabled_platforms"
+        private const val KEY_NOTIFICATIONS = "notifications_enabled"
+        private const val KEY_OVERLAY = "overlay_enabled"
+        private const val KEY_OVERLAY_VISIBLE = "overlay_visible"
+        private const val KEY_PROTECTED_PACKAGES = "protected_packages"
+        private const val KEY_PROTECTED_MODE = "protected_mode_enabled"
+        private const val KEY_SECURE_APP_ACTIVE = "secure_app_active"
+        private const val KEY_SECURE_APP_PACKAGE = "secure_app_package"
+        private const val KEY_MANUAL_UPI_PROTECTION = "manual_upi_protection"
+        private const val KEY_STATUS = "monitoring_status"
+        private const val KEY_SERVICE_HEARTBEAT = "service_heartbeat"
+        private const val KEY_PENDING = "pending_detections"
+
+        private const val KEY_DIAG_LAST_EVENT_AT = "diag_last_event_at"
+        private const val KEY_DIAG_LAST_EVENT_PACKAGE = "diag_last_event_package"
+        private const val KEY_DIAG_LAST_EVENT_TYPE = "diag_last_event_type"
+        private const val KEY_DIAG_EVENT_COUNT = "diag_event_count"
+        private const val KEY_DIAG_LAST_DETECTED_AT = "diag_last_detected_at"
+        private const val KEY_DIAG_LAST_PLATFORM = "diag_last_platform"
+        private const val KEY_DIAG_DETECTION_COUNT = "diag_detection_count"
+        private const val KEY_DIAG_LAST_FARE_PAISE = "diag_last_fare_paise"
+        private const val KEY_DIAG_HAS_FARE = "diag_has_fare"
+        private const val KEY_DIAG_LAST_CONFIDENCE = "diag_last_confidence"
+        private const val KEY_DIAG_LAST_FARE_REASON = "diag_last_fare_reason"
+        private const val KEY_DIAG_LAST_EXTRACTED_AT = "diag_last_extracted_at"
+        private const val KEY_DIAG_LAST_MINIMUM_PAISE = "diag_last_minimum_paise"
+        private const val KEY_DIAG_LAST_DECISION = "diag_last_decision"
+        private const val KEY_DIAG_LAST_DECISION_REASON = "diag_last_decision_reason"
+        private const val KEY_DIAG_LAST_DECIDED_AT = "diag_last_decided_at"
+        private const val KEY_DIAG_LAST_DURATION_MS = "diag_last_duration_ms"
+        private const val KEY_DIAG_LAST_PERSISTED_AT = "diag_last_persisted_at"
+        private const val KEY_DIAG_PERSISTED_COUNT = "diag_persisted_count"
+        private const val KEY_DIAG_LAST_NOTIFIED_AT = "diag_last_notified_at"
+        private const val KEY_DIAG_NOTIFICATION_COUNT = "diag_notification_count"
+        private const val KEY_DIAG_ELIGIBLE_COUNT = "diag_eligible_count"
+        private const val KEY_DIAG_IGNORED_COUNT = "diag_ignored_count"
+        private const val KEY_DIAG_REJECTED_COUNT = "diag_rejected_count"
+        private const val KEY_DIAG_ERROR_COUNT = "diag_error_count"
+        private const val KEY_DIAG_LAST_ERROR = "diag_last_error"
+        private const val KEY_DIAG_LAST_ERROR_AT = "diag_last_error_at"
+    }
+}
+
+private fun rupeesToPaise(value: Double): Long = kotlin.math.round(value * 100.0).toLong()
