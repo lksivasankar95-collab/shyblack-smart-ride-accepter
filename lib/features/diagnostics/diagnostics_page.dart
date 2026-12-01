@@ -49,7 +49,6 @@ class _DiagnosticsPageState extends ConsumerState<DiagnosticsPage> {
 
   @override
   Widget build(BuildContext context) {
-    final permissions = ref.watch(permissionsProvider).value;
     final monitoring = ref.watch(monitoringProvider);
     final settings = ref.watch(settingsProvider).value;
     final snapshot = _snapshot;
@@ -88,10 +87,10 @@ class _DiagnosticsPageState extends ConsumerState<DiagnosticsPage> {
                 children: [
                   _DiagRow(
                     label: 'Accessibility service',
-                    value: permissions?.accessibilityEnabled == true
-                        ? 'Enabled'
-                        : 'Off',
-                    color: permissions?.accessibilityEnabled == true
+                    value: snapshot.accessibilityConnected
+                        ? 'CONNECTED'
+                        : 'DISCONNECTED',
+                    color: snapshot.accessibilityConnected
                         ? AppColors.neon
                         : AppColors.warning,
                   ),
@@ -119,6 +118,69 @@ class _DiagnosticsPageState extends ConsumerState<DiagnosticsPage> {
                     color: monitoring.upiProtectionActive
                         ? AppColors.neon
                         : AppColors.textMuted,
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 22),
+            const SectionHeader(title: 'Native health'),
+            const SizedBox(height: 10),
+            ShyCard(
+              padding: EdgeInsets.zero,
+              child: Column(
+                children: [
+                  _DiagRow(
+                    label: 'Uber event reception',
+                    value: snapshot.uberEventReception,
+                    color: snapshot.uberEventReception == 'ACTIVE'
+                        ? AppColors.neon
+                        : AppColors.textMuted,
+                  ),
+                  const _DiagDivider(),
+                  _DiagRow(
+                    label: 'Window inspection',
+                    value: snapshot.windowInspection,
+                    color: snapshot.windowInspection == 'HEALTHY'
+                        ? AppColors.neon
+                        : AppColors.warning,
+                  ),
+                  const _DiagDivider(),
+                  _DiagRow(
+                    label: 'Detection engine',
+                    value: snapshot.detectionEngine,
+                    color: snapshot.detectionEngine == 'ACTIVE'
+                        ? AppColors.neon
+                        : AppColors.danger,
+                  ),
+                  const _DiagDivider(),
+                  _DiagRow(
+                    label: 'Last Uber window event',
+                    value: _timeLabel(snapshot.lastUberWindowEventTime),
+                  ),
+                  const _DiagDivider(),
+                  _DiagRow(
+                    label: 'Detection latency',
+                    value: snapshot.lastDetectionLatencyMs <= 0
+                        ? '—'
+                        : '${snapshot.lastDetectionLatencyMs} ms',
+                  ),
+                  const _DiagDivider(),
+                  _DiagRow(
+                    label: 'Latency p50 / p95 / p99',
+                    value:
+                        '${snapshot.p50LatencyMs} / '
+                        '${snapshot.p95LatencyMs} / '
+                        '${snapshot.p99LatencyMs} ms',
+                  ),
+                  const _DiagDivider(),
+                  _DiagRow(
+                    label: 'Maximum latency',
+                    value: '${snapshot.maxLatencyMs} ms',
+                  ),
+                  const _DiagDivider(),
+                  _DiagRow(
+                    label: 'Acceptance verification',
+                    value: snapshot.acceptanceVerification,
                   ),
                 ],
               ),

@@ -8,6 +8,7 @@ import android.os.SystemClock
 import android.util.Log
 import android.view.accessibility.AccessibilityEvent
 import android.view.accessibility.AccessibilityNodeInfo
+import android.view.accessibility.AccessibilityWindowInfo
 import com.shyblack.shyblack_smart_ride_accepter.database.DetectionRecord
 import com.shyblack.shyblack_smart_ride_accepter.database.DetectionStore
 import com.shyblack.shyblack_smart_ride_accepter.database.MonitoringSettings
@@ -18,9 +19,11 @@ import com.shyblack.shyblack_smart_ride_accepter.platform.RidePlatform
 import com.shyblack.shyblack_smart_ride_accepter.platform.SecureAppPolicy
 import com.shyblack.shyblack_smart_ride_accepter.platform.SecureAppSession
 import com.shyblack.shyblack_smart_ride_accepter.service.NotificationHelper
+import io.flutter.plugin.common.EventChannel
 import java.util.UUID
 import java.util.concurrent.Executors
 
+@Suppress("DEPRECATION")
 class ShyBlackAccessibilityService : AccessibilityService() {
     private val handler = Handler(Looper.getMainLooper())
     private val worker = Executors.newSingleThreadExecutor()
@@ -37,6 +40,8 @@ class ShyBlackAccessibilityService : AccessibilityService() {
     override fun onServiceConnected() {
         super.onServiceConnected()
         instance = this
+        store.recordAccessibilityConnected(true)
+        store.recordDetectionEngineState("ACTIVE", null)
         applyServiceInfo()
         SecureAppSession.packageName?.let { packageName ->
             val settings = store.loadSettings()
@@ -116,14 +121,17 @@ class ShyBlackAccessibilityService : AccessibilityService() {
 
         if (!store.isMonitoringActive()) return
 
-        val platform = RidePlatform.fromPackage(packageName) ?: return
-        if (platform !in settings.platforms) return
+        if (!isRelevantEvent(source.eventType)) return
 
-        if (source.eventType != AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED &&
-            source.eventType != AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED
-        ) {
-            return
-        }
+        val platformFromEvent = RidePlatform.fromPackage(packageName)
+        if (platformFromEvent != null && platformFromEvent !in settings.platforms) return
+
+        val windowId = source.windowId
+        store.recordUberWindowEventIfPackage(
+            packageName = packageName,
+            windowId = windowId,
+            eventType = source.eventType,
+        )
 
         val eventAt = SystemClock.elapsedRealtime()
         val generation = ++eventGeneration
@@ -131,14 +139,14 @@ class ShyBlackAccessibilityService : AccessibilityService() {
         val runnable = Runnable {
             captureScreen(
                 packageName = packageName,
-                platform = platform,
+                platform = platformFromEvent,
                 eventAt = eventAt,
                 generation = generation,
                 attempt = 0,
             )
         }
         scheduled = runnable
-        handler.postDelayed(runnable, SCREEN_SETTLE_MS)
+        handler.post(runnable)
     }
 
     override fun onInterrupt() {
@@ -146,6 +154,8 @@ class ShyBlackAccessibilityService : AccessibilityService() {
         scheduled?.let { handler.removeCallbacks(it) }
         scheduled = null
         cancelSecureExit()
+        store.recordAccessibilityConnected(false)
+        store.recordDetectionEngineState("ERROR", "Accessibility service interrupted")
     }
 
     override fun onDestroy() {
@@ -154,6 +164,8 @@ class ShyBlackAccessibilityService : AccessibilityService() {
         scheduled?.let { handler.removeCallbacks(it) }
         scheduled = null
         cancelSecureExit()
+        store.recordAccessibilityConnected(false)
+        store.recordDetectionEngineState("ERROR", "Accessibility service stopped")
         worker.shutdownNow()
         super.onDestroy()
     }
@@ -199,7 +211,6 @@ class ShyBlackAccessibilityService : AccessibilityService() {
 
     private fun recordDiagnosticEvent(packageName: String, eventType: Int) {
         val now = System.currentTimeMillis()
-        if (now - lastDiagEventAt < DIAG_EVENT_THROTTLE_MS) return
         lastDiagEventAt = now
         store.recordAccessibilityEvent(packageName, eventType, now)
     }
@@ -258,10 +269,9 @@ class ShyBlackAccessibilityService : AccessibilityService() {
         } else {
             ACCESSIBILITY_EVENT_TYPES
         }
-        info.packageNames = SecureAppPolicy.packagesForFilter(
-            protectedPackages = settings.protectedPackages,
-            protectionEnabled = settings.protectedModeEnabled,
-        ).toTypedArray()
+        // Listen to all packages because ride overlays can belong to an SDK or
+        // appear above another application. Filtering happens on extracted windows.
+        info.packageNames = null
         info.feedbackType = AccessibilityServiceInfo.FEEDBACK_GENERIC
         info.flags = ACCESSIBILITY_FLAGS
         info.notificationTimeout = NOTIFICATION_TIMEOUT_MS
@@ -270,7 +280,7 @@ class ShyBlackAccessibilityService : AccessibilityService() {
 
     private fun captureScreen(
         packageName: String,
-        platform: RidePlatform,
+        platform: RidePlatform?,
         eventAt: Long,
         generation: Long,
         attempt: Int,
@@ -285,57 +295,86 @@ class ShyBlackAccessibilityService : AccessibilityService() {
         ) {
             return
         }
-        if (platform !in settings.platforms) return
         if (guard.isExpired(eventAt, SystemClock.elapsedRealtime())) return
 
-        val root = activeRoot()
-        if (root == null) {
+        val inspectionStart = SystemClock.elapsedRealtime()
+        val captured = inspectRelevantWindows()
+        val inspectionMs = SystemClock.elapsedRealtime() - inspectionStart
+        store.recordWindowInspection(
+            healthy = captured.failureReason == null,
+            durationMs = inspectionMs,
+            reason = captured.failureReason,
+        )
+
+        if (captured.roots.isEmpty()) {
             retryCapture(packageName, platform, eventAt, generation, attempt)
             return
         }
-        val activePackage = root.packageName?.toString()
-        if (activePackage != null && activePackage != packageName) return
+        var foundRelevant = false
+        for (rootSnapshot in captured.roots) {
+            val text = rootSnapshot.text
+            if (text.length < MIN_TEXT_LENGTH) continue
+            if (FareExtractor.hasExpiredSignal(text)) continue
 
-        val builder = StringBuilder()
-        collectText(root, builder, 0)
-        val text = TextNormalizer.normalize(builder.toString())
-        if (text.length < MIN_TEXT_LENGTH) {
-            retryCapture(packageName, platform, eventAt, generation, attempt)
-            return
-        }
-        if (FareExtractor.hasExpiredSignal(text)) return
+            val detectedPlatform = rootSnapshot.platform
+                ?: platform
+                ?: RidePlatform.fromPackage(rootSnapshot.packageName)
+                ?: inferPlatform(text)
+            if (detectedPlatform == null || detectedPlatform !in settings.platforms) continue
 
-        if (!FareExtractor.looksLikeOffer(text, platform)) {
-            retryCapture(packageName, platform, eventAt, generation, attempt)
-            return
-        }
-
-        val identifiedAt = SystemClock.elapsedRealtime()
-        val signature = TextNormalizer.signature(text)
-        val inFlightKey = "$packageName|$signature"
-        if (!guard.tryBegin(inFlightKey)) return
-        worker.execute {
-            try {
-                evaluateAndRecord(
-                    packageName = packageName,
-                    platform = platform,
-                    text = text,
-                    signature = signature,
-                    eventAt = eventAt,
-                    identifiedAt = identifiedAt,
-                )
-            } catch (error: Exception) {
-                store.recordError("detection worker: ${error.message}")
-                Log.w(TIMING_TAG, "Detection worker failed", error)
-            } finally {
-                guard.finish(inFlightKey)
+            val confirmAvailable = rootSnapshot.confirmAvailable ||
+                hasConfirmNodeText(text)
+            val uberDetails = if (detectedPlatform == RidePlatform.UBER) {
+                UberOrderDetectionEngine.extract(text, confirmAvailable)
+            } else null
+            val looksLikeOffer = if (detectedPlatform == RidePlatform.UBER) {
+                UberOrderDetectionEngine.isUberOrderText(text, confirmAvailable) ||
+                    FareExtractor.looksLikeOffer(text, detectedPlatform)
+            } else {
+                FareExtractor.looksLikeOffer(text, detectedPlatform)
             }
+            if (!looksLikeOffer) continue
+            if (detectedPlatform == RidePlatform.UBER) {
+                store.recordUberWindowEventIfPackage(
+                    rootSnapshot.packageName ?: "com.ubercab",
+                    0,
+                    AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED,
+                )
+            }
+
+            foundRelevant = true
+            val identifiedAt = SystemClock.elapsedRealtime()
+            val signature = TextNormalizer.signature(text)
+            val inFlightKey = "$detectedPlatform|$signature"
+            if (!guard.tryBegin(inFlightKey)) continue
+            worker.execute {
+                try {
+                    evaluateAndRecord(
+                        packageName = rootSnapshot.packageName ?: packageName,
+                        platform = detectedPlatform,
+                        text = text,
+                        signature = signature,
+                        eventAt = eventAt,
+                        identifiedAt = identifiedAt,
+                        uberDetails = uberDetails,
+                    )
+                } catch (error: Exception) {
+                    store.recordError("detection worker: ${error.message}")
+                    store.recordDetectionEngineState("ERROR", error.message)
+                    Log.w(TIMING_TAG, "Detection worker failed", error)
+                } finally {
+                    guard.finish(inFlightKey)
+                }
+            }
+        }
+        if (!foundRelevant) {
+            retryCapture(packageName, platform, eventAt, generation, attempt)
         }
     }
 
     private fun retryCapture(
         packageName: String,
-        platform: RidePlatform,
+        platform: RidePlatform?,
         eventAt: Long,
         generation: Long,
         attempt: Int,
@@ -356,6 +395,7 @@ class ShyBlackAccessibilityService : AccessibilityService() {
         signature: String,
         eventAt: Long,
         identifiedAt: Long,
+        uberDetails: UberOrderDetails?,
     ) {
         if (securePackage != null || store.isSecureAppActive()) return
         if (!store.isMonitoringActive()) return
@@ -437,8 +477,12 @@ class ShyBlackAccessibilityService : AccessibilityService() {
         )
 
         if (!store.addPending(record)) return
+        publishDetection(record, uberDetails)
         val persistedAt = SystemClock.elapsedRealtime()
         store.recordPersisted(persistedAt)
+        val totalLatencyMs = (persistedAt - eventAt).coerceAtLeast(0L)
+        store.recordDetectionLatency(totalLatencyMs)
+        store.recordDetectionEngineState("ACTIVE", null)
 
         Log.d(
             TIMING_TAG,
@@ -459,16 +503,135 @@ class ShyBlackAccessibilityService : AccessibilityService() {
         }
     }
 
-    private fun activeRoot(): AccessibilityNodeInfo? = rootInActiveWindow
+    private data class WindowSnapshot(
+        val text: String,
+        val packageName: String?,
+        val platform: RidePlatform?,
+        val confirmAvailable: Boolean,
+    )
+
+    private data class WindowInspection(
+        val roots: List<WindowSnapshot>,
+        val failureReason: String?,
+    )
+
+    private fun inspectRelevantWindows(): WindowInspection {
+        val snapshots = mutableListOf<WindowSnapshot>()
+        val roots = mutableListOf<AccessibilityNodeInfo>()
+        var failureReason: String? = null
+
+        try {
+            val windows = getWindows()
+            if (!windows.isNullOrEmpty()) {
+                for (window in windows) {
+                    try {
+                        window.root?.let(roots::add)
+                    } catch (error: Exception) {
+                        failureReason = "Window root unavailable: ${error.message}"
+                    } finally {
+                        window.recycle()
+                    }
+                }
+            }
+        } catch (error: Exception) {
+            failureReason = "Window enumeration failed: ${error.message}"
+        }
+
+        try {
+            rootInActiveWindow?.let(roots::add)
+        } catch (error: Exception) {
+            failureReason = "Active window unavailable: ${error.message}"
+        }
+
+        if (roots.isEmpty()) {
+            return WindowInspection(emptyList(), failureReason ?: "No accessible windows")
+        }
+
+        val seenRoots = mutableSetOf<Int>()
+        for (root in roots) {
+            val identity = System.identityHashCode(root)
+            if (!seenRoots.add(identity)) continue
+            val builder = StringBuilder()
+            var confirmAvailable = false
+            try {
+                collectText(root, builder, 0, onConfirmNode = { confirmAvailable = true })
+                val packageName = root.packageName?.toString()
+                    ?.trim()
+                    ?.lowercase()
+                    ?.takeIf { it.isNotEmpty() }
+                val text = TextNormalizer.normalize(builder.toString())
+                val platform = RidePlatform.fromPackage(packageName)
+                    ?: inferPlatform(text)
+                snapshots.add(
+                    WindowSnapshot(
+                        text = text,
+                        packageName = packageName,
+                        platform = platform,
+                        confirmAvailable = confirmAvailable,
+                    ),
+                )
+            } catch (error: Exception) {
+                failureReason = "Node traversal failed: ${error.message}"
+            } finally {
+                if (root !== rootInActiveWindow) root.recycle()
+            }
+        }
+        return WindowInspection(
+            snapshots,
+            if (snapshots.isEmpty()) failureReason ?: "No window content" else null,
+        )
+    }
+
+    private fun inferPlatform(text: String): RidePlatform? {
+        val lower = text.lowercase()
+        return when {
+            lower.contains("uber") || lower.contains("trip request") ||
+                lower.contains("new request") -> RidePlatform.UBER
+            lower.contains("rapido") || lower.contains("ride request") ||
+                lower.contains("new ride") -> RidePlatform.RAPIDO
+            lower.contains("ola") -> RidePlatform.OLA
+            else -> null
+        }
+    }
+
+    private fun hasConfirmNodeText(text: String): Boolean {
+        val lower = text.lowercase()
+        return lower.contains("uber confirm") ||
+            lower.contains("confirm") ||
+            lower.contains("accept ride")
+    }
+
+    private fun publishDetection(record: DetectionRecord, details: UberOrderDetails?) {
+        val payload = record.toMap().toMutableMap()
+        payload["paymentType"] = details?.paymentType
+        payload["riderRating"] = details?.riderRating
+        payload["pickupTime"] = details?.pickupTime
+        payload["pickupDistance"] = details?.pickupDistance
+        payload["dropTime"] = details?.dropTime
+        payload["dropDistance"] = details?.dropDistance
+        payload["confirmAvailable"] = details?.confirmAvailable ?: false
+        handler.post {
+            eventSink?.success(payload)
+        }
+    }
 
     private fun collectText(
         node: AccessibilityNodeInfo,
         output: StringBuilder,
         depth: Int,
+        onConfirmNode: () -> Unit,
     ) {
         if (output.length >= MAX_TEXT_LENGTH || depth > MAX_DEPTH) return
         if (node.isPassword) return
 
+        val text = node.text?.toString().orEmpty()
+        val description = node.contentDescription?.toString().orEmpty()
+        val combined = "$text $description".lowercase()
+        if (node.isVisibleToUser &&
+            (combined.contains("confirm") || combined.contains("accept ride"))
+        ) {
+            onConfirmNode()
+        }
         if (node.isVisibleToUser) {
             appendText(output, node.text)
             appendText(output, node.contentDescription)
@@ -477,7 +640,11 @@ class ShyBlackAccessibilityService : AccessibilityService() {
 
         for (index in 0 until node.childCount) {
             val child = node.getChild(index) ?: continue
-            collectText(child, output, depth + 1)
+            try {
+                collectText(child, output, depth + 1, onConfirmNode)
+            } finally {
+                child.recycle()
+            }
         }
     }
 
@@ -487,19 +654,35 @@ class ShyBlackAccessibilityService : AccessibilityService() {
         output.append(value).append('\n')
     }
 
+    private fun isRelevantEvent(eventType: Int): Boolean {
+        val mask =
+            AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED or
+                AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED or
+                AccessibilityEvent.TYPE_WINDOWS_CHANGED or
+                AccessibilityEvent.TYPE_VIEW_SCROLLED or
+                AccessibilityEvent.TYPE_VIEW_CLICKED
+        return (eventType and mask) != 0
+    }
+
     companion object {
         @Volatile
         private var instance: ShyBlackAccessibilityService? = null
+        @Volatile
+        private var eventSink: EventChannel.EventSink? = null
 
         private val ACCESSIBILITY_EVENT_TYPES =
             AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED or
-                AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED
+                AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED or
+                AccessibilityEvent.TYPE_WINDOWS_CHANGED or
+                AccessibilityEvent.TYPE_VIEW_SCROLLED or
+                AccessibilityEvent.TYPE_VIEW_CLICKED
 
         private val ACCESSIBILITY_FLAGS =
-            AccessibilityServiceInfo.FLAG_INCLUDE_NOT_IMPORTANT_VIEWS
+            AccessibilityServiceInfo.FLAG_INCLUDE_NOT_IMPORTANT_VIEWS or
+                AccessibilityServiceInfo.FLAG_REPORT_VIEW_IDS or
+                AccessibilityServiceInfo.FLAG_RETRIEVE_INTERACTIVE_WINDOWS
 
-        private const val SCREEN_SETTLE_MS = 300L
-        private const val RETRY_SETTLE_MS = 350L
+        private const val RETRY_SETTLE_MS = 80L
         private const val MAX_CAPTURE_ATTEMPTS = 3
         private const val DIAG_EVENT_THROTTLE_MS = 1_000L
         private const val SECURE_EXIT_GRACE_MS = 300L
@@ -517,6 +700,10 @@ class ShyBlackAccessibilityService : AccessibilityService() {
 
         fun onUpiProtectionChanged() {
             instance?.handleUpiProtectionChanged()
+        }
+
+        fun setEventSink(sink: EventChannel.EventSink?) {
+            eventSink = sink
         }
     }
 }

@@ -31,8 +31,13 @@ class NativeBridge {
     : _channel = channel ?? const MethodChannel(channelName);
 
   static const String channelName = 'com.shyblack.ride/control';
+  static const EventChannel eventChannel =
+      EventChannel('com.shyblack.ride/events');
 
   final MethodChannel _channel;
+
+  Stream<Object?> get detectionEvents =>
+      eventChannel.receiveBroadcastStream();
 
   bool get _isAndroid =>
       !kIsWeb && defaultTargetPlatform == TargetPlatform.android;

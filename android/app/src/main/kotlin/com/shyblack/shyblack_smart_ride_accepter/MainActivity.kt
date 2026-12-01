@@ -24,6 +24,7 @@ import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodCall
 import io.flutter.plugin.common.MethodChannel
+import io.flutter.plugin.common.EventChannel
 
 class MainActivity : FlutterActivity() {
     private lateinit var store: DetectionStore
@@ -47,6 +48,18 @@ class MainActivity : FlutterActivity() {
                 result.error("native_error", error.message, null)
             }
         }
+        EventChannel(
+            flutterEngine.dartExecutor.binaryMessenger,
+            EVENTS_CHANNEL_NAME,
+        ).setStreamHandler(object : EventChannel.StreamHandler {
+            override fun onListen(arguments: Any?, events: EventChannel.EventSink?) {
+                ShyBlackAccessibilityService.setEventSink(events)
+            }
+
+            override fun onCancel(arguments: Any?) {
+                ShyBlackAccessibilityService.setEventSink(null)
+            }
+        })
     }
 
     private fun handleMethodCall(call: MethodCall, result: MethodChannel.Result) {
@@ -312,6 +325,7 @@ class MainActivity : FlutterActivity() {
 
     companion object {
         private const val CHANNEL_NAME = "com.shyblack.ride/control"
+        private const val EVENTS_CHANNEL_NAME = "com.shyblack.ride/events"
         private const val NOTIFICATION_PERMISSION_REQUEST = 9001
         private const val SHYBLACK_ACCESSIBILITY_SERVICE =
             "com.shyblack.shyblack_smart_ride_accepter.accessibility.ShyBlackAccessibilityService"

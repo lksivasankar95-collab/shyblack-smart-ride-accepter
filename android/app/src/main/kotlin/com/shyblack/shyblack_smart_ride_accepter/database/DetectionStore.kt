@@ -294,6 +294,86 @@ class DetectionStore(context: Context) {
     }
 
     @Synchronized
+    fun recordAccessibilityConnected(connected: Boolean) {
+        prefs.edit()
+            .putBoolean(KEY_HEALTH_ACCESSIBILITY_CONNECTED, connected)
+            .putLong(KEY_HEALTH_ACCESSIBILITY_CHANGED_AT, System.currentTimeMillis())
+            .apply()
+    }
+
+    @Synchronized
+    fun recordDetectionEngineState(state: String, reason: String?) {
+        prefs.edit()
+            .putString(KEY_HEALTH_DETECTION_ENGINE, state)
+            .putString(KEY_HEALTH_DETECTION_FAILURE, reason)
+            .apply()
+    }
+
+    @Synchronized
+    fun recordUberWindowEventIfPackage(
+        packageName: String?,
+        windowId: Int,
+        eventType: Int,
+    ) {
+        val normalized = packageName?.lowercase().orEmpty()
+        val isUber = normalized == "com.ubercab" ||
+            normalized == "com.ubercab.driver" ||
+            normalized.startsWith("com.ubercab.")
+        if (!isUber) return
+        prefs.edit()
+            .putLong(KEY_HEALTH_LAST_UBER_EVENT_AT, System.currentTimeMillis())
+            .putInt(KEY_HEALTH_LAST_UBER_WINDOW_ID, windowId)
+            .putInt(KEY_HEALTH_LAST_UBER_EVENT_TYPE, eventType)
+            .putString(KEY_HEALTH_UBER_EVENT_RECEPTION, "ACTIVE")
+            .apply()
+    }
+
+    @Synchronized
+    fun recordWindowInspection(healthy: Boolean, durationMs: Long, reason: String?) {
+        prefs.edit()
+            .putString(
+                KEY_HEALTH_WINDOW_INSPECTION,
+                if (healthy) "HEALTHY" else "FAILED",
+            )
+            .putLong(KEY_HEALTH_WINDOW_INSPECTION_DURATION_MS, durationMs)
+            .putString(KEY_HEALTH_WINDOW_FAILURE, reason)
+            .apply()
+    }
+
+    @Synchronized
+    fun recordDetectionLatency(latencyMs: Long) {
+        val raw = prefs.getString(KEY_HEALTH_LATENCY_HISTORY, "") ?: ""
+        val history = raw.split(',')
+            .mapNotNull { it.toLongOrNull() }
+            .toMutableList()
+        history.add(latencyMs.coerceAtLeast(0L))
+        while (history.size > 500) history.removeAt(0)
+        val sorted = history.sorted()
+        fun percentile(percentile: Double): Long {
+            if (sorted.isEmpty()) return 0L
+            val index = ((percentile * (sorted.size - 1)).toInt())
+                .coerceIn(0, sorted.size - 1)
+            return sorted[index]
+        }
+        prefs.edit()
+            .putString(KEY_HEALTH_LATENCY_HISTORY, history.joinToString(","))
+            .putLong(KEY_HEALTH_LAST_LATENCY_MS, latencyMs)
+            .putLong(KEY_HEALTH_P50_LATENCY_MS, percentile(0.50))
+            .putLong(KEY_HEALTH_P95_LATENCY_MS, percentile(0.95))
+            .putLong(KEY_HEALTH_P99_LATENCY_MS, percentile(0.99))
+            .putLong(KEY_HEALTH_MAX_LATENCY_MS, sorted.last())
+            .apply()
+    }
+
+    @Synchronized
+    fun recordDetectionFailure(reason: String) {
+        prefs.edit()
+            .putString(KEY_HEALTH_DETECTION_FAILURE, reason)
+            .putString(KEY_HEALTH_DETECTION_ENGINE, "ERROR")
+            .apply()
+    }
+
+    @Synchronized
     fun recordDetected(platform: RidePlatform, at: Long) {
         prefs.edit()
             .putString(KEY_DIAG_LAST_PLATFORM, platform.wireName)
@@ -429,6 +509,25 @@ class DetectionStore(context: Context) {
             "errorCount" to prefs.getLong(KEY_DIAG_ERROR_COUNT, 0L),
             "lastError" to prefs.getString(KEY_DIAG_LAST_ERROR, null),
             "lastErrorAt" to prefs.getLong(KEY_DIAG_LAST_ERROR_AT, 0L),
+            "accessibilityConnected" to prefs.getBoolean(KEY_HEALTH_ACCESSIBILITY_CONNECTED, false),
+            "accessibilityChangedAt" to prefs.getLong(KEY_HEALTH_ACCESSIBILITY_CHANGED_AT, 0L),
+            "uberEventReception" to prefs.getString(KEY_HEALTH_UBER_EVENT_RECEPTION, "INACTIVE"),
+            "lastUberWindowEventAt" to prefs.getLong(KEY_HEALTH_LAST_UBER_EVENT_AT, 0L),
+            "lastUberWindowId" to prefs.getInt(KEY_HEALTH_LAST_UBER_WINDOW_ID, 0),
+            "windowInspection" to prefs.getString(KEY_HEALTH_WINDOW_INSPECTION, "FAILED"),
+            "windowInspectionMs" to prefs.getLong(KEY_HEALTH_WINDOW_INSPECTION_DURATION_MS, 0L),
+            "detectionEngine" to prefs.getString(KEY_HEALTH_DETECTION_ENGINE, "ACTIVE"),
+            "detectionFailureReason" to prefs.getString(KEY_HEALTH_DETECTION_FAILURE, null),
+            "lastDetectionLatencyMs" to prefs.getLong(KEY_HEALTH_LAST_LATENCY_MS, 0L),
+            "p50LatencyMs" to prefs.getLong(KEY_HEALTH_P50_LATENCY_MS, 0L),
+            "p95LatencyMs" to prefs.getLong(KEY_HEALTH_P95_LATENCY_MS, 0L),
+            "p99LatencyMs" to prefs.getLong(KEY_HEALTH_P99_LATENCY_MS, 0L),
+            "maxLatencyMs" to prefs.getLong(KEY_HEALTH_MAX_LATENCY_MS, 0L),
+            "lastAcceptanceAttempt" to prefs.getLong(KEY_HEALTH_LAST_ACCEPTANCE_ATTEMPT, 0L),
+            "acceptanceVerification" to prefs.getString(
+                KEY_HEALTH_ACCEPTANCE_VERIFICATION,
+                "automaticAcceptanceUnavailable",
+            ),
         )
     }
 
@@ -556,6 +655,25 @@ class DetectionStore(context: Context) {
         private const val KEY_DIAG_ERROR_COUNT = "diag_error_count"
         private const val KEY_DIAG_LAST_ERROR = "diag_last_error"
         private const val KEY_DIAG_LAST_ERROR_AT = "diag_last_error_at"
+        private const val KEY_HEALTH_ACCESSIBILITY_CONNECTED = "health_accessibility_connected"
+        private const val KEY_HEALTH_ACCESSIBILITY_CHANGED_AT = "health_accessibility_changed_at"
+        private const val KEY_HEALTH_UBER_EVENT_RECEPTION = "health_uber_event_reception"
+        private const val KEY_HEALTH_LAST_UBER_EVENT_AT = "health_last_uber_event_at"
+        private const val KEY_HEALTH_LAST_UBER_WINDOW_ID = "health_last_uber_window_id"
+        private const val KEY_HEALTH_LAST_UBER_EVENT_TYPE = "health_last_uber_event_type"
+        private const val KEY_HEALTH_WINDOW_INSPECTION = "health_window_inspection"
+        private const val KEY_HEALTH_WINDOW_INSPECTION_DURATION_MS = "health_window_inspection_ms"
+        private const val KEY_HEALTH_WINDOW_FAILURE = "health_window_failure"
+        private const val KEY_HEALTH_DETECTION_ENGINE = "health_detection_engine"
+        private const val KEY_HEALTH_DETECTION_FAILURE = "health_detection_failure"
+        private const val KEY_HEALTH_LATENCY_HISTORY = "health_latency_history"
+        private const val KEY_HEALTH_LAST_LATENCY_MS = "health_last_latency_ms"
+        private const val KEY_HEALTH_P50_LATENCY_MS = "health_p50_latency_ms"
+        private const val KEY_HEALTH_P95_LATENCY_MS = "health_p95_latency_ms"
+        private const val KEY_HEALTH_P99_LATENCY_MS = "health_p99_latency_ms"
+        private const val KEY_HEALTH_MAX_LATENCY_MS = "health_max_latency_ms"
+        private const val KEY_HEALTH_LAST_ACCEPTANCE_ATTEMPT = "health_last_acceptance_attempt"
+        private const val KEY_HEALTH_ACCEPTANCE_VERIFICATION = "health_acceptance_verification"
     }
 }
 

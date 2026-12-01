@@ -28,6 +28,22 @@ class DiagnosticsSnapshot {
     this.errorCount = 0,
     this.lastError,
     this.lastErrorAt = 0,
+    this.accessibilityConnected = false,
+    this.accessibilityChangedAt = 0,
+    this.uberEventReception = 'INACTIVE',
+    this.lastUberWindowEventAt = 0,
+    this.lastUberWindowId = 0,
+    this.windowInspection = 'FAILED',
+    this.windowInspectionMs = 0,
+    this.detectionEngine = 'ACTIVE',
+    this.detectionFailureReason,
+    this.lastDetectionLatencyMs = 0,
+    this.p50LatencyMs = 0,
+    this.p95LatencyMs = 0,
+    this.p99LatencyMs = 0,
+    this.maxLatencyMs = 0,
+    this.lastAcceptanceAttempt = 0,
+    this.acceptanceVerification = 'automaticAcceptanceUnavailable',
   });
 
   final int lastEventAt;
@@ -58,6 +74,22 @@ class DiagnosticsSnapshot {
   final int errorCount;
   final String? lastError;
   final int lastErrorAt;
+  final bool accessibilityConnected;
+  final int accessibilityChangedAt;
+  final String uberEventReception;
+  final int lastUberWindowEventAt;
+  final int lastUberWindowId;
+  final String windowInspection;
+  final int windowInspectionMs;
+  final String detectionEngine;
+  final String? detectionFailureReason;
+  final int lastDetectionLatencyMs;
+  final int p50LatencyMs;
+  final int p95LatencyMs;
+  final int p99LatencyMs;
+  final int maxLatencyMs;
+  final int lastAcceptanceAttempt;
+  final String acceptanceVerification;
 
   DateTime? get lastEventTime => _time(lastEventAt);
   DateTime? get lastDetectedTime => _time(lastDetectedAt);
@@ -66,6 +98,9 @@ class DiagnosticsSnapshot {
   DateTime? get lastPersistedTime => _time(lastPersistedAt);
   DateTime? get lastNotifiedTime => _time(lastNotifiedAt);
   DateTime? get lastErrorTime => _time(lastErrorAt);
+  DateTime? get accessibilityChangedTime => _time(accessibilityChangedAt);
+  DateTime? get lastUberWindowEventTime => _time(lastUberWindowEventAt);
+  DateTime? get lastAcceptanceAttemptTime => _time(lastAcceptanceAttempt);
 
   static DateTime? _time(int millis) =>
       millis > 0 ? DateTime.fromMillisecondsSinceEpoch(millis) : null;
@@ -100,6 +135,24 @@ class DiagnosticsSnapshot {
       errorCount: _int(map['errorCount']),
       lastError: map['lastError'] as String?,
       lastErrorAt: _int(map['lastErrorAt']),
+      accessibilityConnected: map['accessibilityConnected'] as bool? ?? false,
+      accessibilityChangedAt: _int(map['accessibilityChangedAt']),
+      uberEventReception: map['uberEventReception'] as String? ?? 'INACTIVE',
+      lastUberWindowEventAt: _int(map['lastUberWindowEventAt']),
+      lastUberWindowId: _int(map['lastUberWindowId']),
+      windowInspection: map['windowInspection'] as String? ?? 'FAILED',
+      windowInspectionMs: _int(map['windowInspectionMs']),
+      detectionEngine: map['detectionEngine'] as String? ?? 'ACTIVE',
+      detectionFailureReason: map['detectionFailureReason'] as String?,
+      lastDetectionLatencyMs: _int(map['lastDetectionLatencyMs']),
+      p50LatencyMs: _int(map['p50LatencyMs']),
+      p95LatencyMs: _int(map['p95LatencyMs']),
+      p99LatencyMs: _int(map['p99LatencyMs']),
+      maxLatencyMs: _int(map['maxLatencyMs']),
+      lastAcceptanceAttempt: _int(map['lastAcceptanceAttempt']),
+      acceptanceVerification:
+          map['acceptanceVerification'] as String? ??
+          'automaticAcceptanceUnavailable',
     );
   }
 
