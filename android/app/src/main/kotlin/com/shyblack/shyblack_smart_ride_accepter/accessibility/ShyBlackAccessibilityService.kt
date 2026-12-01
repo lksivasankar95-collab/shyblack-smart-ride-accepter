@@ -324,8 +324,13 @@ class ShyBlackAccessibilityService : AccessibilityService() {
 
             val confirmAvailable = rootSnapshot.confirmAvailable ||
                 hasConfirmNodeText(text)
+            val actionLabel = rootSnapshot.actionLabel
             val uberDetails = if (detectedPlatform == RidePlatform.UBER) {
-                UberOrderDetectionEngine.extract(text, confirmAvailable)
+                UberOrderDetectionEngine.extract(
+                    text,
+                    confirmAvailable,
+                    actionLabel,
+                )
             } else null
             val looksLikeOffer = if (detectedPlatform == RidePlatform.UBER) {
                 UberOrderDetectionEngine.isUberOrderText(text, confirmAvailable) ||
@@ -346,7 +351,10 @@ class ShyBlackAccessibilityService : AccessibilityService() {
             val identifiedAt = SystemClock.elapsedRealtime()
             val signature = TextNormalizer.signature(text)
             val inFlightKey = "$detectedPlatform|$signature"
-            if (!guard.tryBegin(inFlightKey)) continue
+            if (!guard.tryBegin(inFlightKey)) {
+                rootSnapshot.actionNode?.recycle()
+                continue
+            }
             worker.execute {
                 try {
                     evaluateAndRecord(
@@ -357,6 +365,7 @@ class ShyBlackAccessibilityService : AccessibilityService() {
                         eventAt = eventAt,
                         identifiedAt = identifiedAt,
                         uberDetails = uberDetails,
+                        actionNode = rootSnapshot.actionNode,
                     )
                 } catch (error: Exception) {
                     store.recordError("detection worker: ${error.message}")
@@ -368,6 +377,9 @@ class ShyBlackAccessibilityService : AccessibilityService() {
             }
         }
         if (!foundRelevant) {
+            for (snapshot in captured.roots) {
+                snapshot.actionNode?.recycle()
+            }
             retryCapture(packageName, platform, eventAt, generation, attempt)
         }
     }
@@ -396,6 +408,7 @@ class ShyBlackAccessibilityService : AccessibilityService() {
         eventAt: Long,
         identifiedAt: Long,
         uberDetails: UberOrderDetails?,
+        actionNode: AccessibilityNodeInfo?,
     ) {
         if (securePackage != null || store.isSecureAppActive()) return
         if (!store.isMonitoringActive()) return
@@ -495,6 +508,15 @@ class ShyBlackAccessibilityService : AccessibilityService() {
 
         if (eligibility == Eligibility.ELIGIBLE &&
             reading.fare != null &&
+            platform == RidePlatform.UBER &&
+            settings.automaticAcceptanceEnabled &&
+            actionNode != null
+        ) {
+            executeUberAction(actionNode, uberDetails?.actionLabel)
+        }
+
+        if (eligibility == Eligibility.ELIGIBLE &&
+            reading.fare != null &&
             settings.notificationsEnabled &&
             store.isMonitoringActive()
         ) {
@@ -508,6 +530,8 @@ class ShyBlackAccessibilityService : AccessibilityService() {
         val packageName: String?,
         val platform: RidePlatform?,
         val confirmAvailable: Boolean,
+        val actionLabel: String?,
+        val actionNode: AccessibilityNodeInfo?,
     )
 
     private data class WindowInspection(
@@ -553,8 +577,19 @@ class ShyBlackAccessibilityService : AccessibilityService() {
             if (!seenRoots.add(identity)) continue
             val builder = StringBuilder()
             var confirmAvailable = false
+            var actionLabel: String? = null
+            var actionNode: AccessibilityNodeInfo? = null
             try {
-                collectText(root, builder, 0, onConfirmNode = { confirmAvailable = true })
+                collectText(
+                    root,
+                    builder,
+                    0,
+                    onConfirmNode = { confirmAvailable = true },
+                    onActionNode = { label, node ->
+                        actionLabel = label
+                        actionNode = node
+                    },
+                )
                 val packageName = root.packageName?.toString()
                     ?.trim()
                     ?.lowercase()
@@ -568,6 +603,8 @@ class ShyBlackAccessibilityService : AccessibilityService() {
                         packageName = packageName,
                         platform = platform,
                         confirmAvailable = confirmAvailable,
+                        actionLabel = actionLabel,
+                        actionNode = actionNode,
                     ),
                 )
             } catch (error: Exception) {
@@ -598,7 +635,87 @@ class ShyBlackAccessibilityService : AccessibilityService() {
         val lower = text.lowercase()
         return lower.contains("uber confirm") ||
             lower.contains("confirm") ||
+            lower.contains("match") ||
             lower.contains("accept ride")
+    }
+
+    private fun executeUberAction(
+        actionNode: AccessibilityNodeInfo,
+        actionLabel: String?,
+    ) {
+        val attemptAt = SystemClock.elapsedRealtime()
+        handler.post {
+            try {
+                if (!actionNode.isVisibleToUser ||
+                    !actionNode.isEnabled ||
+                    !actionNode.isClickable
+                ) {
+                    store.recordAcceptanceAttempt(
+                        attemptedAt = System.currentTimeMillis(),
+                        verification = "failed_node_not_actionable",
+                    )
+                    actionNode.recycle()
+                    return@post
+                }
+                val action = actionLabel?.uppercase()
+                    ?.takeIf { it == "MATCH" || it == "CONFIRM" }
+                    ?: "CONFIRM/MATCH"
+                store.recordAcceptanceAttempt(
+                    attemptedAt = System.currentTimeMillis(),
+                    verification = "click_attempted:$action",
+                )
+                val clicked = actionNode.performAction(
+                    AccessibilityNodeInfo.ACTION_CLICK,
+                )
+                if (!clicked) {
+                    store.recordAcceptanceAttempt(
+                        attemptedAt = System.currentTimeMillis(),
+                        verification = "failed_click_returned_false",
+                    )
+                    actionNode.recycle()
+                    return@post
+                }
+                val actionDuration = SystemClock.elapsedRealtime() - attemptAt
+                Log.d(
+                    TIMING_TAG,
+                    "Uber action=$action clickDurationMs=$actionDuration",
+                )
+                handler.postDelayed({
+                    verifyUberAction(action)
+                    actionNode.recycle()
+                }, ACCEPTANCE_VERIFY_DELAY_MS)
+            } catch (error: Exception) {
+                store.recordAcceptanceAttempt(
+                    attemptedAt = System.currentTimeMillis(),
+                    verification = "failed_exception:${error.message}",
+                )
+                actionNode.recycle()
+                Log.w(TIMING_TAG, "Uber action execution failed", error)
+            }
+        }
+    }
+
+    private fun verifyUberAction(action: String) {
+        val verifyStart = SystemClock.elapsedRealtime()
+        val roots = inspectRelevantWindows().roots
+        val stillShowingAction = roots.any { snapshot ->
+            val lower = snapshot.text.lowercase()
+            lower.contains(action.lowercase()) &&
+                (lower.contains("new request") ||
+                    lower.contains("trip request") ||
+                    lower.contains("bike") ||
+                    lower.contains("parcel"))
+        }
+        val verification = if (stillShowingAction) {
+            "pending_or_not_verified"
+        } else {
+            "action_disappeared_verification_needed"
+        }
+        val duration = SystemClock.elapsedRealtime() - verifyStart
+        store.recordAcceptanceAttempt(
+            attemptedAt = System.currentTimeMillis(),
+            verification = "$verification:$action:verifyMs=$duration",
+        )
     }
 
     private fun publishDetection(record: DetectionRecord, details: UberOrderDetails?) {
@@ -610,6 +727,13 @@ class ShyBlackAccessibilityService : AccessibilityService() {
         payload["dropTime"] = details?.dropTime
         payload["dropDistance"] = details?.dropDistance
         payload["confirmAvailable"] = details?.confirmAvailable ?: false
+        payload["category"] = details?.category
+        payload["taxPercent"] = details?.taxPercent
+        payload["earningPerKm"] = details?.earningPerKm
+        payload["pickupAddress"] = details?.pickupAddress
+        payload["dropAddress"] = details?.dropAddress
+        payload["premiumAmount"] = details?.premiumAmount
+        payload["actionLabel"] = details?.actionLabel
         handler.post {
             eventSink?.success(payload)
         }
@@ -620,6 +744,7 @@ class ShyBlackAccessibilityService : AccessibilityService() {
         output: StringBuilder,
         depth: Int,
         onConfirmNode: () -> Unit,
+        onActionNode: (String, AccessibilityNodeInfo) -> Unit,
     ) {
         if (output.length >= MAX_TEXT_LENGTH || depth > MAX_DEPTH) return
         if (node.isPassword) return
@@ -627,10 +752,17 @@ class ShyBlackAccessibilityService : AccessibilityService() {
         val text = node.text?.toString().orEmpty()
         val description = node.contentDescription?.toString().orEmpty()
         val combined = "$text $description".lowercase()
-        if (node.isVisibleToUser &&
-            (combined.contains("confirm") || combined.contains("accept ride"))
-        ) {
+        val isAction = combined.contains("confirm") ||
+            combined.contains("match") ||
+            combined.contains("accept ride")
+        if (node.isVisibleToUser && isAction) {
             onConfirmNode()
+            val label = when {
+                combined.contains("match") -> "MATCH"
+                combined.contains("confirm") -> "CONFIRM"
+                else -> "CONFIRM"
+            }
+            onActionNode(label, node)
         }
         if (node.isVisibleToUser) {
             appendText(output, node.text)
@@ -641,9 +773,26 @@ class ShyBlackAccessibilityService : AccessibilityService() {
         for (index in 0 until node.childCount) {
             val child = node.getChild(index) ?: continue
             try {
-                collectText(child, output, depth + 1, onConfirmNode)
+                collectText(
+                    child,
+                    output,
+                    depth + 1,
+                    onConfirmNode,
+                    onActionNode,
+                )
             } finally {
-                child.recycle()
+                val childText = (
+                    child.text?.toString().orEmpty() + " " +
+                        child.contentDescription?.toString().orEmpty()
+                    ).lowercase()
+                if (!(
+                    childText.contains("confirm") ||
+                        childText.contains("match") ||
+                        childText.contains("accept ride")
+                    )
+                ) {
+                    child.recycle()
+                }
             }
         }
     }
@@ -683,6 +832,7 @@ class ShyBlackAccessibilityService : AccessibilityService() {
                 AccessibilityServiceInfo.FLAG_RETRIEVE_INTERACTIVE_WINDOWS
 
         private const val RETRY_SETTLE_MS = 80L
+        private const val ACCEPTANCE_VERIFY_DELAY_MS = 120L
         private const val MAX_CAPTURE_ATTEMPTS = 3
         private const val DIAG_EVENT_THROTTLE_MS = 1_000L
         private const val SECURE_EXIT_GRACE_MS = 300L

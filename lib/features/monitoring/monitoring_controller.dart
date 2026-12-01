@@ -200,6 +200,7 @@ class MonitoringController extends Notifier<MonitoringState> {
       overlayEnabled: settings.overlayEnabled,
       securePackages: settings.securePackages,
       upiProtectionEnabled: settings.upiProtectionEnabled,
+      automaticAcceptanceEnabled: settings.automaticAcceptanceEnabled,
     );
     await bridge.setOverlayEnabled(settings.overlayEnabled);
   }

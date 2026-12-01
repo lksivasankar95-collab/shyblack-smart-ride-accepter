@@ -151,12 +151,15 @@ class SettingsPage extends ConsumerWidget {
                       indent: 62,
                       color: AppColors.border,
                     ),
-                    const _InfoTile(
+                    _SwitchTile(
                       icon: Icons.block_rounded,
                       title: 'Automatic acceptance',
                       subtitle:
-                          'Unavailable — platform policies do not authorise it',
-                      accent: AppColors.warning,
+                          'Opt in to Confirm/Match only for eligible Uber orders',
+                      value: settings.automaticAcceptanceEnabled,
+                      onChanged: (value) => ref
+                          .read(settingsProvider.notifier)
+                          .setAutomaticAcceptanceEnabled(value),
                     ),
                   ],
                 ),
@@ -260,7 +263,7 @@ class SettingsPage extends ConsumerWidget {
                     const Divider(height: 1, color: AppColors.border),
                     const SizedBox(height: 14),
                     const Text(
-                      'ShyBlack filters ride offers using the fare floor you configure. It reads visible text from enabled ride apps on your device, evaluates each offer locally, and never performs restricted interactions or automatic acceptance.',
+                      'ShyBlack filters ride offers using the fare floor you configure. Automatic acceptance is opt-in and occurs only after validation of an accessible Confirm/Match button.',
                       style: TextStyle(
                         fontSize: 11,
                         height: 1.5,
@@ -460,13 +463,11 @@ class _InfoTile extends StatelessWidget {
     required this.icon,
     required this.title,
     required this.subtitle,
-    this.accent,
   });
 
   final IconData icon;
   final String title;
   final String subtitle;
-  final Color? accent;
 
   @override
   Widget build(BuildContext context) {
@@ -474,7 +475,7 @@ class _InfoTile extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
       child: Row(
         children: [
-          Icon(icon, size: 20, color: accent ?? AppColors.textSecondary),
+          Icon(icon, size: 20, color: AppColors.textSecondary),
           const SizedBox(width: 14),
           Expanded(
             child: Column(

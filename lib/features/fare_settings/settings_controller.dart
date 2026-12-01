@@ -50,6 +50,12 @@ class SettingsController extends AsyncNotifier<AppSettings> {
     await _persist(current.copyWith(upiProtectionEnabled: enabled));
   }
 
+  Future<void> setAutomaticAcceptanceEnabled(bool enabled) async {
+    final current = state.value;
+    if (current == null) return;
+    await _persist(current.copyWith(automaticAcceptanceEnabled: enabled));
+  }
+
   Future<void> setSecurePackages(Iterable<String> packages) async {
     final current = state.value;
     if (current == null) return;

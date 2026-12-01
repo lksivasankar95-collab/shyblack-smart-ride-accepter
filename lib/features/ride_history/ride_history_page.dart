@@ -416,7 +416,7 @@ class _OfferDetailsSheet extends StatelessWidget {
               icon: Icons.pan_tool_alt_outlined,
               color: AppColors.info,
               message:
-                  'ShyBlack never taps Accept on a ride app. Confirmation below is a local, driver-reported status.',
+                  'Automatic acceptance is native and opt-in. Confirmation below is a local driver status.',
             ),
             if (canConfirm) ...[
               const SizedBox(height: 16),

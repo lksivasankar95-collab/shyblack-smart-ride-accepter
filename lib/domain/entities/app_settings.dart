@@ -14,6 +14,7 @@ class AppSettings {
     this.confidenceThreshold = 0.6,
     this.securePackages = defaultSecurePackages,
     this.upiProtectionEnabled = true,
+    this.automaticAcceptanceEnabled = false,
   });
 
   static const double defaultMinimumFare = 50;
@@ -45,6 +46,7 @@ class AppSettings {
   final double confidenceThreshold;
   final Set<String> securePackages;
   final bool upiProtectionEnabled;
+  final bool automaticAcceptanceEnabled;
 
   bool isPlatformEnabled(RidePlatform platform) =>
       enabledPlatforms.contains(platform);
@@ -63,6 +65,7 @@ class AppSettings {
     double? confidenceThreshold,
     Set<String>? securePackages,
     bool? upiProtectionEnabled,
+    bool? automaticAcceptanceEnabled,
   }) {
     return AppSettings(
       minimumFare: minimumFare ?? this.minimumFare,
@@ -72,6 +75,8 @@ class AppSettings {
       confidenceThreshold: confidenceThreshold ?? this.confidenceThreshold,
       securePackages: securePackages ?? this.securePackages,
       upiProtectionEnabled: upiProtectionEnabled ?? this.upiProtectionEnabled,
+      automaticAcceptanceEnabled:
+          automaticAcceptanceEnabled ?? this.automaticAcceptanceEnabled,
     );
   }
 

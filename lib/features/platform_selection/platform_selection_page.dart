@@ -56,7 +56,7 @@ class PlatformSelectionPage extends ConsumerWidget {
                 icon: Icons.policy_outlined,
                 color: AppColors.info,
                 message:
-                    'ShyBlack reads only visible offer text exposed through Android Accessibility for the apps you enable. Automatic acceptance is unavailable because Rapido, Uber and Ola do not authorise third-party accept automation. Eligible offers are surfaced for driver confirmation.',
+                    'ShyBlack reads visible offer text exposed through Android Accessibility. Automatic Confirm/Match is opt-in, disabled by default, and limited to successfully validated accessible action nodes.',
               ),
               const SizedBox(height: 18),
               const ShyCard(

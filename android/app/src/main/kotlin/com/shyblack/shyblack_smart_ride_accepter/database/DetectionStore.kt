@@ -14,6 +14,7 @@ data class MonitoringSettings(
     val overlayEnabled: Boolean,
     val protectedPackages: Set<String> = SecureAppPolicy.defaultPackages,
     val protectedModeEnabled: Boolean = true,
+    val automaticAcceptanceEnabled: Boolean = false,
 ) {
     val minimumFare: Double
         get() = minimumFarePaise / 100.0
@@ -159,6 +160,8 @@ class DetectionStore(context: Context) {
             overlayEnabled = prefs.getBoolean(KEY_OVERLAY, true),
             protectedPackages = protectedPackages,
             protectedModeEnabled = prefs.getBoolean(KEY_PROTECTED_MODE, true),
+            automaticAcceptanceEnabled =
+                prefs.getBoolean(KEY_AUTOMATIC_ACCEPTANCE, false),
         )
     }
 
@@ -171,6 +174,7 @@ class DetectionStore(context: Context) {
         protectedPackages: Set<String> = SecureAppPolicy.defaultPackages,
         protectedModeEnabled: Boolean = true,
         minimumFarePaise: Long? = null,
+        automaticAcceptanceEnabled: Boolean = false,
     ) {
         val previousPaise = prefs.getLong(KEY_MINIMUM_FARE_PAISE, 0L)
         val fallbackPaise = previousPaise.takeIf { it > 0L }
@@ -191,6 +195,7 @@ class DetectionStore(context: Context) {
             .putBoolean(KEY_OVERLAY, overlayEnabled)
             .putString(KEY_PROTECTED_PACKAGES, safePackages.sorted().joinToString(","))
             .putBoolean(KEY_PROTECTED_MODE, protectedModeEnabled)
+            .putBoolean(KEY_AUTOMATIC_ACCEPTANCE, automaticAcceptanceEnabled)
             .apply()
     }
 
@@ -370,6 +375,14 @@ class DetectionStore(context: Context) {
         prefs.edit()
             .putString(KEY_HEALTH_DETECTION_FAILURE, reason)
             .putString(KEY_HEALTH_DETECTION_ENGINE, "ERROR")
+            .apply()
+    }
+
+    @Synchronized
+    fun recordAcceptanceAttempt(attemptedAt: Long, verification: String) {
+        prefs.edit()
+            .putLong(KEY_HEALTH_LAST_ACCEPTANCE_ATTEMPT, attemptedAt)
+            .putString(KEY_HEALTH_ACCEPTANCE_VERIFICATION, verification)
             .apply()
     }
 
@@ -621,6 +634,7 @@ class DetectionStore(context: Context) {
         private const val KEY_OVERLAY_VISIBLE = "overlay_visible"
         private const val KEY_PROTECTED_PACKAGES = "protected_packages"
         private const val KEY_PROTECTED_MODE = "protected_mode_enabled"
+        private const val KEY_AUTOMATIC_ACCEPTANCE = "automatic_acceptance_enabled"
         private const val KEY_SECURE_APP_ACTIVE = "secure_app_active"
         private const val KEY_SECURE_APP_PACKAGE = "secure_app_package"
         private const val KEY_MANUAL_UPI_PROTECTION = "manual_upi_protection"

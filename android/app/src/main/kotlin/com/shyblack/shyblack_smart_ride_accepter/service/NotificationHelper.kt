@@ -151,7 +151,7 @@ object NotificationHelper {
                 NotificationCompat.BigTextStyle().bigText(
                     "$fareLabel offer on ${platform.displayName} meets your configured minimum. " +
                         "Tap to return to the ride app, inspect the offer and accept manually. " +
-                        "ShyBlack never taps Accept automatically.",
+                        "Automatic Confirm/Match runs only when you opt in.",
                 ),
             )
             .setContentIntent(returnIntent)

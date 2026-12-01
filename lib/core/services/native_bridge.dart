@@ -93,6 +93,7 @@ class NativeBridge {
     required bool overlayEnabled,
     required Set<String> securePackages,
     required bool upiProtectionEnabled,
+    bool automaticAcceptanceEnabled = false,
   }) async {
     if (!_isAndroid) return;
     await _invoke('syncSettings', {
@@ -103,6 +104,7 @@ class NativeBridge {
       'overlayEnabled': overlayEnabled,
       'securePackages': securePackages.toList(growable: false),
       'upiProtectionEnabled': upiProtectionEnabled,
+      'automaticAcceptanceEnabled': automaticAcceptanceEnabled,
     });
   }
 

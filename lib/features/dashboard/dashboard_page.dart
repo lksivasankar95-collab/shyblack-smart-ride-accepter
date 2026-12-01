@@ -203,7 +203,7 @@ class DashboardPage extends ConsumerWidget {
                           ),
                           SizedBox(height: 4),
                           Text(
-                            'Screen text is parsed on your phone. No screenshots are stored, no offer data is uploaded, and ShyBlack never taps Accept without driver action.',
+                            'Screen text is parsed on your phone. No screenshots are stored or uploaded. Automatic Confirm/Match remains disabled unless explicitly enabled.',
                             style: TextStyle(
                               fontSize: 11.5,
                               height: 1.45,

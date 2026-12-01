@@ -124,6 +124,8 @@ class MainActivity : FlutterActivity() {
                         ?: SecureAppPolicy.defaultPackages,
                 )
                 val protectedMode = call.argument<Boolean>("upiProtectionEnabled") ?: true
+                val automaticAcceptance =
+                    call.argument<Boolean>("automaticAcceptanceEnabled") ?: false
                 store.saveSettings(
                     minimumFare,
                     platforms,
@@ -132,6 +134,7 @@ class MainActivity : FlutterActivity() {
                     protectedPackages,
                     protectedMode,
                     minimumFarePaise,
+                    automaticAcceptance,
                 )
                 ShyBlackAccessibilityService.refreshEventFilter()
                 refreshServiceIfRunning()

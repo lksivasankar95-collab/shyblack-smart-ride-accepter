@@ -160,7 +160,7 @@ class MonitoringPage extends ConsumerWidget {
                 icon: Icons.pan_tool_alt_outlined,
                 color: AppColors.info,
                 message:
-                    'Eligible offers generate a local alert. Automatic acceptance is unavailable because the platforms do not authorise third-party accept automation. You stay in control.',
+                    'Eligible offers generate a local alert. Automatic Confirm/Match is opt-in and remains disabled unless you enable it.',
               ),
               const SizedBox(height: 22),
               SectionHeader(

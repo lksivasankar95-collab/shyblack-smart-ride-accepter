@@ -39,6 +39,8 @@ class SqliteSettingsRepository implements SettingsRepository {
       overlayEnabled: values['overlay_enabled'] != 'false',
       securePackages: securePackages,
       upiProtectionEnabled: values['upi_protection_enabled'] != 'false',
+      automaticAcceptanceEnabled:
+          values['automatic_acceptance_enabled'] == 'true',
     );
   }
 
@@ -63,6 +65,10 @@ class SqliteSettingsRepository implements SettingsRepository {
         (settings.securePackages.toList()..sort()).join(','),
       );
       put('upi_protection_enabled', settings.upiProtectionEnabled.toString());
+      put(
+        'automatic_acceptance_enabled',
+        settings.automaticAcceptanceEnabled.toString(),
+      );
       await batch.commit(noResult: true);
     });
   }
