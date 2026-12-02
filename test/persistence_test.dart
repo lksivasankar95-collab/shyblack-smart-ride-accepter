@@ -5,6 +5,7 @@ import 'package:shyblack_smart_ride_accepter/core/database/app_database.dart';
 import 'package:shyblack_smart_ride_accepter/data/repositories/sqlite_ride_offer_repository.dart';
 import 'package:shyblack_smart_ride_accepter/data/repositories/sqlite_settings_repository.dart';
 import 'package:shyblack_smart_ride_accepter/domain/entities/app_settings.dart';
+import 'package:shyblack_smart_ride_accepter/domain/entities/dashboard_stats.dart';
 import 'package:shyblack_smart_ride_accepter/domain/entities/fare_decision.dart';
 import 'package:shyblack_smart_ride_accepter/domain/entities/ride_offer.dart';
 import 'package:shyblack_smart_ride_accepter/domain/entities/ride_platform.dart';
@@ -162,8 +163,18 @@ void main() {
       databasePath: path,
       factory: databaseFactoryFfi,
     );
-    final offers = await SqliteRideOfferRepository(upgraded).query();
-    expect(offers.single.acceptanceState, AcceptanceState.driverActionRequired);
+    final repository = SqliteRideOfferRepository(upgraded);
+    // Pre-fix rows are preserved and backed up but hidden from live history.
+    expect(await repository.query(), isEmpty);
+    final legacyRows = await repository.query(includeLegacy: true);
+    expect(
+      legacyRows.single.acceptanceState,
+      AcceptanceState.driverActionRequired,
+    );
+    final backup = await upgraded.rawQuery(
+      'SELECT COUNT(*) AS count FROM offers_backup_v3',
+    );
+    expect(backup.first['count'], 1);
     await upgraded.close();
     await directory.delete(recursive: true);
   });
@@ -257,6 +268,113 @@ void main() {
       await offerRepository.insert(offer());
       await offerRepository.clear();
       expect(await offerRepository.query(), isEmpty);
+    });
+  });
+
+  group('Fare fidelity and acceptance verification', () {
+    RideOffer realUberOffer() {
+      return RideOffer(
+        id: 'real-8266',
+        platform: RidePlatform.uber,
+        fare: 82.66,
+        detectedAt: DateTime(2026, 12, 2, 9, 5),
+        eligibility: Eligibility.eligible,
+        confidence: 0.92,
+        fingerprint: 'uber|82.66|indiranagar-koramangala',
+        farePaise: 8266,
+        minimumFarePaise: 3000,
+        category: 'Bike',
+        paymentType: 'Cash',
+        riderRating: 4.89,
+        earningPerKm: '₹14.76/km',
+        premiumAmount: '₹10',
+        actionLabel: 'MATCH',
+      );
+    }
+
+    test('preserves the exact ₹82.66 fare and detail fields', () async {
+      await offerRepository.insert(realUberOffer());
+
+      final stored = (await offerRepository.query()).single;
+      expect(stored.fare, closeTo(82.66, 0.001));
+      expect(stored.resolvedFarePaise, 8266);
+      expect(stored.fare, isNot(30.0));
+      expect(stored.minimumFarePaise, 3000);
+      expect(stored.category, 'Bike');
+      expect(stored.paymentType, 'Cash');
+      expect(stored.riderRating, closeTo(4.89, 0.001));
+      expect(stored.earningPerKm, '₹14.76/km');
+      expect(stored.premiumAmount, '₹10');
+      expect(stored.actionLabel, 'MATCH');
+    });
+
+    test('driver-reported confirmation stays unverified', () async {
+      await offerRepository.insert(offer());
+      await offerRepository.updateDriverConfirmation(
+        id: 'offer-1',
+        confirmation: DriverConfirmation.confirmed,
+        acceptanceResult: AcceptanceResult.driverConfirmed,
+      );
+      final stored = (await offerRepository.query()).single;
+      expect(
+        stored.resolvedAcceptanceState(),
+        AcceptanceState.acceptanceUnverified,
+      );
+      expect(
+        stored.resolvedAcceptanceState(),
+        isNot(AcceptanceState.acceptedConfirmed),
+      );
+    });
+
+    test('same fingerprint is deduplicated across a 120s window', () async {
+      final existing = offer();
+      await offerRepository.insert(existing);
+      final at = existing.detectedAt;
+
+      expect(
+        await offerRepository.existsRecent(
+          fingerprint: existing.fingerprint,
+          platform: existing.platform.name,
+          fare: existing.fare,
+          since: at.subtract(const Duration(seconds: 120)),
+        ),
+        isTrue,
+      );
+      expect(
+        await offerRepository.existsRecent(
+          fingerprint: existing.fingerprint,
+          platform: existing.platform.name,
+          fare: existing.fare,
+          since: at.add(const Duration(seconds: 1)),
+        ),
+        isFalse,
+      );
+    });
+
+    test('dashboard counts only verified accepts', () async {
+      await offerRepository.insert(
+        offer(id: 'verified', fingerprint: 'verified').copyWith(
+          acceptanceState: AcceptanceState.acceptedConfirmed,
+        ),
+      );
+      await offerRepository.insert(
+        offer(
+          id: 'reported',
+          fingerprint: 'reported',
+          at: DateTime(2026, 11, 30, 10, 1),
+        ),
+      );
+      await offerRepository.updateDriverConfirmation(
+        id: 'reported',
+        confirmation: DriverConfirmation.confirmed,
+        acceptanceResult: AcceptanceResult.driverConfirmed,
+      );
+
+      final stats = DashboardStats.fromOffers(
+        await offerRepository.query(),
+        day: DateTime(2026, 11, 30),
+      );
+      expect(stats.accepted, 1);
     });
   });
 }

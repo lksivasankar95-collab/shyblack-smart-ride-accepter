@@ -87,4 +87,75 @@ class UberOrderDetectionEngineTest {
         assertEquals("₹20", details.premiumAmount)
         assertTrue(UberOrderDetectionEngine.isUberOrderText(text, true))
     }
+
+    @Test
+    fun picksTotalFareNotPerKmOrExtra() {
+        val text = """
+            Uber
+            Bike | 0% Tax
+            ₹82.66
+            ₹14.76/km
+            Cash
+            Rating: 4.91
+            Pickup: 6 min (1.4 km)
+            Drop: 14 mins (6.2 km)
+            ₹10 extra
+            Match
+        """.trimIndent()
+
+        val details = UberOrderDetectionEngine.extract(
+            text,
+            confirmAvailable = true,
+            actionLabel = "MATCH",
+        )
+
+        assertEquals(82.66, details.fare ?: 0.0, 0.001)
+        assertEquals(8266L, details.farePaise)
+        assertTrue(details.earningPerKm?.contains("14.76") == true)
+        assertEquals("₹10", details.premiumAmount)
+        assertTrue(UberOrderDetectionEngine.isUberOrderText(text, true))
+    }
+
+    @Test
+    fun ignoresPerKmWhenNoTotalFareIsVisible() {
+        val text = """
+            Uber
+            Bike
+            ₹14.76/km
+            ₹10 extra
+            Pickup: 6 min
+            Drop: 14 mins
+            Match
+        """.trimIndent()
+
+        val selection = UberOrderDetectionEngine.selectFare(text)
+        assertEquals(null, selection.farePaise)
+        assertTrue(!UberOrderDetectionEngine.isUberOrderText(text, true))
+    }
+
+    @Test
+    fun reportsAmbiguousWhenTwoTotalsConflict() {
+        val text = """
+            Uber
+            Bike
+            Fare ₹82.66
+            Fare ₹46.00
+            Pickup: 6 min
+            Drop: 14 mins
+            Match
+        """.trimIndent()
+
+        val selection = UberOrderDetectionEngine.selectFare(text)
+        assertTrue(selection.ambiguous)
+        assertEquals(null, selection.farePaise)
+    }
+
+    @Test
+    fun unknownFareIsNeverEligible() {
+        val reading = UberOrderDetectionEngine.toFareReading(
+            "Uber\nBike\nPickup: 6 min\nDrop: 14 mins\nMatch",
+        )
+        assertEquals(null, reading.fare)
+        assertEquals(null, reading.farePaise)
+    }
 }

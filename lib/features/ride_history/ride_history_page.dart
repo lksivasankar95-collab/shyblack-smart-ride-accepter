@@ -374,6 +374,21 @@ class _OfferDetailsSheet extends StatelessWidget {
               value: '${(offer.confidence * 100).round()}%',
             ),
             _DetailRow(label: 'Source', value: offer.source),
+            if (offer.category != null)
+              _DetailRow(label: 'Category', value: offer.category!),
+            if (offer.actionLabel != null)
+              _DetailRow(label: 'Action button', value: offer.actionLabel!),
+            if (offer.paymentType != null)
+              _DetailRow(label: 'Payment', value: offer.paymentType!),
+            if (offer.riderRating != null)
+              _DetailRow(
+                label: 'Rider rating',
+                value: offer.riderRating!.toStringAsFixed(2),
+              ),
+            if (offer.earningPerKm != null)
+              _DetailRow(label: 'Rate', value: offer.earningPerKm!),
+            if (offer.premiumAmount != null)
+              _DetailRow(label: 'Extra / premium', value: offer.premiumAmount!),
             if (offer.minimumFarePaise != null)
               _DetailRow(
                 label: 'Active minimum',

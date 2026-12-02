@@ -24,9 +24,14 @@ class SqliteRideOfferRepository implements RideOfferRepository {
     DateTime? from,
     DateTime? to,
     int limit = 300,
+    bool includeLegacy = false,
   }) async {
     final where = <String>[];
     final args = <Object?>[];
+    if (!includeLegacy) {
+      where.add('validity = ?');
+      args.add('genuine');
+    }
     if (platform != null) {
       where.add('platform = ?');
       args.add(platform.name);
@@ -60,12 +65,12 @@ class SqliteRideOfferRepository implements RideOfferRepository {
     final String where;
     final List<Object?> args;
     if (fingerprint.isNotEmpty) {
-      where = 'fingerprint = ? AND detected_at >= ?';
+      where = "fingerprint = ? AND detected_at >= ? AND validity = 'genuine'";
       args = [fingerprint, sinceMillis];
     } else if (fare != null) {
       where =
           'platform = ? AND fare IS NOT NULL AND ABS(fare - ?) < 0.01 '
-          'AND detected_at >= ?';
+          "AND detected_at >= ? AND validity = 'genuine'";
       args = [platform, fare, sinceMillis];
     } else {
       return false;
@@ -88,20 +93,22 @@ class SqliteRideOfferRepository implements RideOfferRepository {
     required AcceptanceResult acceptanceResult,
     AcceptanceState? acceptanceState,
   }) async {
+    // A driver-reported confirmation is not proof that Uber accepted the
+    // order, so it is recorded as unverified rather than as ACCEPTED.
     final state =
         acceptanceState ??
         (confirmation == DriverConfirmation.confirmed
-            ? AcceptanceState.acceptedConfirmed
-            : AcceptanceState.acceptanceFailed);
+            ? AcceptanceState.acceptanceUnverified
+            : AcceptanceState.dismissed);
     await _db.update(
       'offers',
       {
         'driver_confirmation': confirmation.name,
         'acceptance_result': acceptanceResult.name,
         'acceptance_state': state.storageValue,
-        'acceptance_method': 'driver-confirmation',
+        'acceptance_method': 'driver-reported',
         'confirmation_at': DateTime.now().millisecondsSinceEpoch,
-        if (state == AcceptanceState.acceptanceFailed)
+        if (state == AcceptanceState.dismissed)
           'failure_reason': 'Driver reported the offer was not accepted',
       },
       where: 'id = ?',

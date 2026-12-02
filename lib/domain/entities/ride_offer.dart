@@ -19,10 +19,14 @@ enum AcceptanceState {
   fareValidated,
   eligible,
   rejected,
+  ineligible,
   unknown,
   acceptancePending,
+  actionAttempted,
+  acceptanceUnverified,
   acceptedConfirmed,
   acceptanceFailed,
+  dismissed,
   driverActionRequired,
   expired,
   duplicate,
@@ -36,10 +40,14 @@ extension AcceptanceStateX on AcceptanceState {
     AcceptanceState.fareValidated => 'Fare validated',
     AcceptanceState.eligible => 'Eligible',
     AcceptanceState.rejected => 'Rejected',
+    AcceptanceState.ineligible => 'Ineligible',
     AcceptanceState.unknown => 'Unknown',
-    AcceptanceState.acceptancePending => 'Acceptance pending',
-    AcceptanceState.acceptedConfirmed => 'Accepted confirmed',
-    AcceptanceState.acceptanceFailed => 'Acceptance failed',
+    AcceptanceState.acceptancePending => 'Action pending',
+    AcceptanceState.actionAttempted => 'Action attempted',
+    AcceptanceState.acceptanceUnverified => 'Acceptance unverified',
+    AcceptanceState.acceptedConfirmed => 'Accepted (verified)',
+    AcceptanceState.acceptanceFailed => 'Action failed',
+    AcceptanceState.dismissed => 'Dismissed',
     AcceptanceState.driverActionRequired => 'Driver action required',
     AcceptanceState.expired => 'Expired',
     AcceptanceState.duplicate => 'Duplicate',
@@ -53,6 +61,8 @@ extension AcceptanceStateX on AcceptanceState {
       'driverConfirmed' => AcceptanceState.acceptedConfirmed,
       'failed' => AcceptanceState.acceptanceFailed,
       'detected' => AcceptanceState.offerDetected,
+      'actionPending' => AcceptanceState.acceptancePending,
+      'accepted' => AcceptanceState.acceptedConfirmed,
       _ => null,
     };
     if (legacy != null) return legacy;
@@ -60,7 +70,7 @@ extension AcceptanceStateX on AcceptanceState {
       if (entry.name == value) return entry;
     }
     return eligible == true
-        ? AcceptanceState.driverActionRequired
+        ? AcceptanceState.acceptancePending
         : AcceptanceState.rejected;
   }
 }
@@ -101,6 +111,12 @@ class RideOffer {
     this.acceptanceAttemptedAt,
     this.confirmationAt,
     this.failureReason,
+    this.category,
+    this.paymentType,
+    this.riderRating,
+    this.earningPerKm,
+    this.premiumAmount,
+    this.actionLabel,
   });
 
   final String id;
@@ -121,6 +137,12 @@ class RideOffer {
   final DateTime? acceptanceAttemptedAt;
   final DateTime? confirmationAt;
   final String? failureReason;
+  final String? category;
+  final String? paymentType;
+  final double? riderRating;
+  final String? earningPerKm;
+  final String? premiumAmount;
+  final String? actionLabel;
 
   static const Duration driverActionWindow = Duration(minutes: 2);
 
@@ -136,13 +158,26 @@ class RideOffer {
           now.difference(detectedAt) > driverActionWindow);
 
   AcceptanceState resolvedAcceptanceState({DateTime? now}) {
-    if (driverConfirmation == DriverConfirmation.confirmed ||
-        acceptanceState == AcceptanceState.acceptedConfirmed) {
+    // Only evidence captured from Uber's own UI may mark an offer accepted.
+    if (acceptanceState == AcceptanceState.acceptedConfirmed) {
       return AcceptanceState.acceptedConfirmed;
     }
+    // A driver tapping "I accepted" is a local report, not Uber evidence.
+    if (driverConfirmation == DriverConfirmation.confirmed) {
+      return AcceptanceState.acceptanceUnverified;
+    }
     if (driverConfirmation == DriverConfirmation.dismissed ||
-        acceptanceState == AcceptanceState.acceptanceFailed) {
+        acceptanceState == AcceptanceState.dismissed) {
+      return AcceptanceState.dismissed;
+    }
+    if (acceptanceState == AcceptanceState.acceptanceFailed) {
       return AcceptanceState.acceptanceFailed;
+    }
+    if (acceptanceState == AcceptanceState.actionAttempted) {
+      return AcceptanceState.actionAttempted;
+    }
+    if (acceptanceState == AcceptanceState.acceptanceUnverified) {
+      return AcceptanceState.acceptanceUnverified;
     }
     if (acceptanceState == AcceptanceState.duplicate) {
       return AcceptanceState.duplicate;
@@ -155,10 +190,7 @@ class RideOffer {
       return AcceptanceState.expired;
     }
     if (!isEligible) return AcceptanceState.rejected;
-    if (acceptanceState == AcceptanceState.acceptancePending) {
-      return AcceptanceState.acceptancePending;
-    }
-    return AcceptanceState.driverActionRequired;
+    return AcceptanceState.acceptancePending;
   }
 
   RideOffer copyWith({
@@ -180,6 +212,12 @@ class RideOffer {
     DateTime? acceptanceAttemptedAt,
     DateTime? confirmationAt,
     String? failureReason,
+    String? category,
+    String? paymentType,
+    double? riderRating,
+    String? earningPerKm,
+    String? premiumAmount,
+    String? actionLabel,
   }) {
     return RideOffer(
       id: id ?? this.id,
@@ -201,6 +239,12 @@ class RideOffer {
           acceptanceAttemptedAt ?? this.acceptanceAttemptedAt,
       confirmationAt: confirmationAt ?? this.confirmationAt,
       failureReason: failureReason ?? this.failureReason,
+      category: category ?? this.category,
+      paymentType: paymentType ?? this.paymentType,
+      riderRating: riderRating ?? this.riderRating,
+      earningPerKm: earningPerKm ?? this.earningPerKm,
+      premiumAmount: premiumAmount ?? this.premiumAmount,
+      actionLabel: actionLabel ?? this.actionLabel,
     );
   }
 
@@ -224,6 +268,12 @@ class RideOffer {
       'acceptance_attempted_at': acceptanceAttemptedAt?.millisecondsSinceEpoch,
       'confirmation_at': confirmationAt?.millisecondsSinceEpoch,
       'failure_reason': failureReason,
+      'category': category,
+      'payment_type': paymentType,
+      'rider_rating': riderRating,
+      'earning_per_km': earningPerKm,
+      'premium_amount': premiumAmount,
+      'action_label': actionLabel,
     };
   }
 
@@ -277,6 +327,12 @@ class RideOffer {
           ? null
           : DateTime.fromMillisecondsSinceEpoch(confirmedAt),
       failureReason: map['failure_reason'] as String?,
+      category: map['category'] as String?,
+      paymentType: map['payment_type'] as String?,
+      riderRating: (map['rider_rating'] as num?)?.toDouble(),
+      earningPerKm: map['earning_per_km'] as String?,
+      premiumAmount: map['premium_amount'] as String?,
+      actionLabel: map['action_label'] as String?,
     );
   }
 

@@ -1,5 +1,7 @@
 package com.shyblack.shyblack_smart_ride_accepter.accessibility
 
+import com.shyblack.shyblack_smart_ride_accepter.platform.FareReading
+
 data class UberOrderDetails(
     val fare: Double?,
     val farePaise: Long?,
@@ -19,9 +21,16 @@ data class UberOrderDetails(
     val confirmAvailable: Boolean,
 )
 
+data class FareSelection(
+    val farePaise: Long?,
+    val ambiguous: Boolean,
+    val reason: String,
+    val confidence: Double,
+)
+
 object UberOrderDetectionEngine {
-    private val fareRegex = Regex(
-        """(?:₹|rs\.?|inr)\s*([0-9][0-9,]*(?:\.[0-9]{1,2})?)""",
+    private val currencyRegex = Regex(
+        """(?:₹|ரூபாய்|ரூ\.?|rs\.?|inr|rupees?)\s*([0-9][0-9,]*(?:\.[0-9]{1,2})?)""",
         RegexOption.IGNORE_CASE,
     )
     private val valueAfterLabel = Regex(
@@ -39,16 +48,151 @@ object UberOrderDetectionEngine {
     private val addressAfterLabel = Regex(
         """(?is)(?:pickup|drop(?:\s*off)?).{0,180}?([A-Za-z][^\n]{8,100})""",
     )
+    private val premiumRegex = Regex(
+        """(?:premium|bonus)\s*:?\s*(?:₹|rs\.?|inr)?\s*([0-9][0-9,]*(?:\.[0-9]{1,2})?)""",
+        RegexOption.IGNORE_CASE,
+    )
+    private val extraRegex = Regex(
+        """(?:₹|rs\.?|inr)\s*([0-9][0-9,]*(?:\.[0-9]{1,2})?)\s*(?:extra|premium|bonus)""",
+        RegexOption.IGNORE_CASE,
+    )
+
+    private val fareLabels = listOf(
+        "total fare",
+        "trip fare",
+        "ride fare",
+        "fare",
+        "you earn",
+        "your earnings",
+        "earn",
+        "payout",
+        "கட்டணம்",
+        "வருமானம்",
+    )
+
+    /**
+     * Amounts that sit next to these words are not the trip fare. This is what
+     * keeps ₹14.76/km and the ₹10 extra from being recorded as the fare.
+     */
+    private val nonFareKeywords = listOf(
+        "/km",
+        "per km",
+        "/கி.மீ",
+        "ஒரு கி.மீ",
+        "extra",
+        "bonus",
+        "premium",
+        "min",
+        "minimum",
+        "tax",
+        "surge",
+        "toll",
+        "cashback",
+        "wallet",
+        "off",
+        "coupon",
+        "discount",
+        "saved",
+        "balance",
+        "credit",
+        "coins",
+        "rate card",
+        "pickup charge",
+        "%",
+    )
+
+    fun selectFare(text: String): FareSelection {
+        if (text.isBlank()) {
+            return FareSelection(null, false, "Empty offer text", 0.0)
+        }
+        val normalized = text.replace('\u00A0', ' ')
+        val candidates = mutableListOf<Pair<Long, IntRange>>()
+        for (match in currencyRegex.findAll(normalized)) {
+            val paise = parseAmountPaise(match.groupValues[1]) ?: continue
+            candidates.add(paise to match.range)
+        }
+        if (candidates.isEmpty()) {
+            return FareSelection(null, false, "No currency-denominated fare found", 0.0)
+        }
+
+        data class Scored(val farePaise: Long, val score: Int)
+        val scored = mutableListOf<Scored>()
+        for ((paise, range) in candidates) {
+            val lineStart = normalized.lastIndexOf('\n', (range.first - 1).coerceAtLeast(0))
+                .let { if (it < 0) 0 else it + 1 }
+            val lineEnd = normalized.indexOf('\n', range.last + 1)
+                .let { if (it < 0) normalized.length else it }
+            val before = normalized.substring(lineStart, range.first).lowercase()
+            val after = normalized.substring(range.last + 1, lineEnd).lowercase()
+            val previousLineStart = normalized.lastIndexOf(
+                '\n',
+                (lineStart - 2).coerceAtLeast(0),
+            ).let { if (it < 0) 0 else it + 1 }
+            val previousLine = normalized
+                .substring(previousLineStart, (lineStart - 1).coerceAtLeast(previousLineStart))
+                .lowercase()
+            // Non-fare words only exclude an amount on the same line, so a
+            // "0% Tax" badge on a previous line cannot hide the real fare.
+            if (nonFareKeywords.any { containsKeyword(before, it) || containsKeyword(after, it) }) {
+                continue
+            }
+            var score = 1
+            val labelContext = "$before $previousLine $after"
+            if (fareLabels.any { containsKeyword(labelContext, it) }) {
+                score += 4
+            }
+            if (containsKeyword(before, "total") || containsKeyword(after, "total")) {
+                score += 2
+            }
+            scored.add(Scored(paise, score))
+        }
+
+        if (scored.isEmpty()) {
+            return FareSelection(
+                null,
+                false,
+                "Only promotional or non-fare amounts were visible",
+                0.2,
+            )
+        }
+
+        val bestScore = scored.maxOf { it.score }
+        val top = scored.filter { it.score == bestScore }
+        val distinct = top.map { it.farePaise }.distinct()
+        if (distinct.size > 1) {
+            return FareSelection(
+                null,
+                true,
+                "Multiple conflicting fare amounts; manual review required",
+                0.32,
+            )
+        }
+        return FareSelection(
+            farePaise = distinct.single(),
+            ambiguous = false,
+            reason = "Total fare selected from a unique non-promotional amount",
+            confidence = 0.9,
+        )
+    }
+
+    fun toFareReading(text: String): FareReading {
+        val selection = selectFare(text)
+        return FareReading(
+            fare = selection.farePaise?.div(100.0),
+            confidence = selection.confidence,
+            reason = selection.reason,
+            ambiguous = selection.ambiguous,
+            farePaise = selection.farePaise,
+        )
+    }
 
     fun extract(
         text: String,
         confirmAvailable: Boolean,
         actionLabel: String? = null,
     ): UberOrderDetails {
-        val fareMatch = fareRegex.find(text)
-        val farePaise = fareMatch?.groupValues?.get(1)?.replace(",", "")?.let {
-            (it.toDoubleOrNull()?.times(100)?.toLong())
-        }
+        val selection = selectFare(text)
+        val farePaise = selection.farePaise
         val pickup = findPickup(text)
         val drop = findDrop(text)
         val rating = ratingRegex.find(text)?.groupValues?.get(1)?.toDoubleOrNull()
@@ -62,15 +206,14 @@ object UberOrderDetectionEngine {
         }
         val category = when {
             lower.contains("parcel") -> "Parcel"
+            lower.contains("saver") -> "Saver"
             lower.contains("bike") -> "Bike"
             else -> null
         }
         val pickupAddress = extractAddress(text, "pickup")
         val dropAddress = extractAddress(text, "drop")
-        val premium = Regex(
-            """(?:premium|bonus)\s*:?\s*(?:₹|rs\.?|inr)?\s*([0-9][0-9,]*(?:\.[0-9]{1,2})?)""",
-            RegexOption.IGNORE_CASE,
-        ).find(text)?.groupValues?.get(1)?.let { "₹$it" }
+        val premium = premiumRegex.find(text)?.groupValues?.get(1)?.let { "₹$it" }
+        val extra = extraRegex.find(text)?.groupValues?.get(1)?.let { "₹$it" }
 
         return UberOrderDetails(
             fare = farePaise?.div(100.0),
@@ -86,25 +229,27 @@ object UberOrderDetectionEngine {
             dropTime = drop?.first,
             dropDistance = drop?.second,
             dropAddress = dropAddress,
-            premiumAmount = premium,
+            premiumAmount = premium ?: extra,
             actionLabel = actionLabel,
             confirmAvailable = confirmAvailable,
         )
     }
 
     fun isUberOrderText(text: String, actionAvailable: Boolean): Boolean {
+        if (!actionAvailable) return false
         val lower = text.lowercase()
+        val hasRoute = lower.contains("pickup") && lower.contains("drop")
+        val hasCategory = lower.contains("bike") ||
+            lower.contains("parcel") ||
+            lower.contains("saver")
         val hasUberSignal = lower.contains("uber") ||
             lower.contains("trip request") ||
             lower.contains("new request") ||
-            lower.contains("new trip") ||
-            lower.contains("bike") ||
-            lower.contains("parcel")
-        val hasFare = fareRegex.containsMatchIn(text)
-        val hasAddress = lower.contains("pickup") && lower.contains("drop")
-        val hasAction = lower.contains("confirm") || lower.contains("match")
-        return actionAvailable && hasUberSignal && hasFare &&
-            (hasAddress || hasAction)
+            lower.contains("new trip")
+        if (!hasRoute && !hasCategory && !hasUberSignal) return false
+        val selection = selectFare(text)
+        if (selection.farePaise == null) return false
+        return hasRoute || hasCategory || hasUberSignal
     }
 
     private fun findPickup(text: String): Pair<String?, String?>? {
@@ -133,5 +278,29 @@ object UberOrderDetectionEngine {
             ?.replace(Regex("""\s+"""), " ")
             ?.trim()
             ?.takeIf { it.isNotBlank() }
+    }
+
+    private fun parseAmountPaise(value: String?): Long? {
+        if (value.isNullOrBlank()) return null
+        val cleaned = value.replace(",", "").trim()
+        val match = Regex("""^(\d+)(?:\.(\d{1,2}))?$""").matchEntire(cleaned) ?: return null
+        val rupees = match.groupValues[1].toLongOrNull() ?: return null
+        val fraction = match.groupValues[2].padEnd(2, '0').toLongOrNull() ?: 0L
+        val total = rupees * 100L + fraction
+        return total.takeIf { it > 0L }
+    }
+
+    private val phrasePatterns = java.util.concurrent.ConcurrentHashMap<String, Regex>()
+
+    private fun containsKeyword(context: String, keyword: String): Boolean {
+        val normalized = keyword.lowercase()
+        if (normalized.any { !it.isLetterOrDigit() }) {
+            return context.contains(normalized)
+        }
+        val pattern = phrasePatterns.computeIfAbsent(normalized) {
+            val escaped = Regex.escape(normalized)
+            Regex("(^|[^a-z0-9])$escaped([^a-z0-9]|$)")
+        }
+        return pattern.containsMatchIn(context)
     }
 }

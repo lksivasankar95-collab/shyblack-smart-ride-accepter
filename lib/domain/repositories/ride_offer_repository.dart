@@ -9,6 +9,7 @@ abstract class RideOfferRepository {
     DateTime? from,
     DateTime? to,
     int limit = 300,
+    bool includeLegacy = false,
   });
 
   Future<bool> existsRecent({

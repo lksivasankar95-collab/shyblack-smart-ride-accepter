@@ -16,6 +16,12 @@ class NativeDetection {
     this.farePaise,
     this.minimumFarePaise,
     this.decisionReason,
+    this.category,
+    this.paymentType,
+    this.riderRating,
+    this.earningPerKm,
+    this.premiumAmount,
+    this.actionLabel,
   });
 
   final String id;
@@ -30,6 +36,12 @@ class NativeDetection {
   final int? farePaise;
   final int? minimumFarePaise;
   final String? decisionReason;
+  final String? category;
+  final String? paymentType;
+  final double? riderRating;
+  final String? earningPerKm;
+  final String? premiumAmount;
+  final String? actionLabel;
 
   factory NativeDetection.fromMap(Map<Object?, Object?> map) {
     final platformName = (map['platform'] as String?) ?? 'rapido';
@@ -61,6 +73,12 @@ class NativeDetection {
       farePaise: (map['farePaise'] as num?)?.toInt(),
       minimumFarePaise: (map['minimumFarePaise'] as num?)?.toInt(),
       decisionReason: map['decisionReason'] as String?,
+      category: map['category'] as String?,
+      paymentType: map['paymentType'] as String?,
+      riderRating: (map['riderRating'] as num?)?.toDouble(),
+      earningPerKm: map['earningPerKm'] as String?,
+      premiumAmount: map['premiumAmount'] as String?,
+      actionLabel: map['actionLabel'] as String?,
     );
   }
 
@@ -79,11 +97,17 @@ class NativeDetection {
       acceptanceState:
           acceptanceState ??
           (eligibility == Eligibility.eligible
-              ? AcceptanceState.driverActionRequired
+              ? AcceptanceState.acceptancePending
               : AcceptanceState.rejected),
       farePaise: farePaise,
       minimumFarePaise: minimumFarePaise,
       decisionReason: decisionReason,
+      category: category,
+      paymentType: paymentType,
+      riderRating: riderRating,
+      earningPerKm: earningPerKm,
+      premiumAmount: premiumAmount,
+      actionLabel: actionLabel,
     );
   }
 }

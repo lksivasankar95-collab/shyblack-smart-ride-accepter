@@ -43,7 +43,8 @@ class DashboardStats {
         case Eligibility.manualReview:
           rejected++;
       }
-      if (offer.driverConfirmation == DriverConfirmation.confirmed) {
+      if (offer.resolvedAcceptanceState() ==
+          AcceptanceState.acceptedConfirmed) {
         accepted++;
       }
     }

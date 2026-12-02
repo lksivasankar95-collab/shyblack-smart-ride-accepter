@@ -37,6 +37,12 @@ data class DetectionRecord(
     },
     val minimumFarePaise: Long? = null,
     val decisionReason: String? = null,
+    val category: String? = null,
+    val paymentType: String? = null,
+    val riderRating: Double? = null,
+    val earningPerKm: String? = null,
+    val premiumAmount: String? = null,
+    val actionLabel: String? = null,
 ) {
     fun toJson(): JSONObject {
         return JSONObject()
@@ -52,6 +58,12 @@ data class DetectionRecord(
             .put("acceptanceState", acceptanceState)
             .put("minimumFarePaise", minimumFarePaise ?: JSONObject.NULL)
             .put("decisionReason", decisionReason ?: JSONObject.NULL)
+            .put("category", category ?: JSONObject.NULL)
+            .put("paymentType", paymentType ?: JSONObject.NULL)
+            .put("riderRating", riderRating ?: JSONObject.NULL)
+            .put("earningPerKm", earningPerKm ?: JSONObject.NULL)
+            .put("premiumAmount", premiumAmount ?: JSONObject.NULL)
+            .put("actionLabel", actionLabel ?: JSONObject.NULL)
     }
 
     fun toMap(): Map<String, Any?> {
@@ -68,6 +80,12 @@ data class DetectionRecord(
             "acceptanceState" to acceptanceState,
             "minimumFarePaise" to minimumFarePaise,
             "decisionReason" to decisionReason,
+            "category" to category,
+            "paymentType" to paymentType,
+            "riderRating" to riderRating,
+            "earningPerKm" to earningPerKm,
+            "premiumAmount" to premiumAmount,
+            "actionLabel" to actionLabel,
         )
     }
 
@@ -99,6 +117,32 @@ data class DetectionRecord(
                     null
                 } else {
                     json.optString("decisionReason")
+                },
+                category = if (json.isNull("category")) null else json.optString("category"),
+                paymentType = if (json.isNull("paymentType")) {
+                    null
+                } else {
+                    json.optString("paymentType")
+                },
+                riderRating = if (json.isNull("riderRating")) {
+                    null
+                } else {
+                    json.optDouble("riderRating")
+                },
+                earningPerKm = if (json.isNull("earningPerKm")) {
+                    null
+                } else {
+                    json.optString("earningPerKm")
+                },
+                premiumAmount = if (json.isNull("premiumAmount")) {
+                    null
+                } else {
+                    json.optString("premiumAmount")
+                },
+                actionLabel = if (json.isNull("actionLabel")) {
+                    null
+                } else {
+                    json.optString("actionLabel")
                 },
             )
         }
@@ -287,6 +331,7 @@ class DetectionStore(context: Context) {
 
     @Synchronized
     fun recordAccessibilityEvent(packageName: String?, eventType: Int, at: Long) {
+        val isRideEvent = RidePlatform.fromPackage(packageName) != null
         prefs.edit()
             .putLong(KEY_DIAG_LAST_EVENT_AT, at)
             .putString(KEY_DIAG_LAST_EVENT_PACKAGE, packageName)
@@ -294,6 +339,10 @@ class DetectionStore(context: Context) {
             .putLong(
                 KEY_DIAG_EVENT_COUNT,
                 prefs.getLong(KEY_DIAG_EVENT_COUNT, 0L) + 1L,
+            )
+            .putLong(
+                KEY_DIAG_RIDE_EVENT_COUNT,
+                prefs.getLong(KEY_DIAG_RIDE_EVENT_COUNT, 0L) + if (isRideEvent) 1L else 0L,
             )
             .apply()
     }
@@ -342,6 +391,107 @@ class DetectionStore(context: Context) {
             )
             .putLong(KEY_HEALTH_WINDOW_INSPECTION_DURATION_MS, durationMs)
             .putString(KEY_HEALTH_WINDOW_FAILURE, reason)
+            .putLong(
+                KEY_DIAG_WINDOW_INSPECTION_COUNT,
+                prefs.getLong(KEY_DIAG_WINDOW_INSPECTION_COUNT, 0L) + 1L,
+            )
+            .apply()
+    }
+
+    @Synchronized
+    fun recordRideContext(packageName: String?, at: Long = System.currentTimeMillis()) {
+        val normalized = packageName?.trim()?.lowercase().orEmpty()
+        if (normalized.isBlank() || RidePlatform.fromPackage(normalized) == null) return
+        prefs.edit()
+            .putString(KEY_RIDE_CONTEXT_PACKAGE, normalized)
+            .putLong(KEY_RIDE_CONTEXT_AT, at)
+            .apply()
+    }
+
+    @Synchronized
+    fun lastRideContext(): Pair<String, Long>? {
+        val packageName = prefs.getString(KEY_RIDE_CONTEXT_PACKAGE, null)
+            ?.takeIf { it.isNotBlank() }
+            ?: return null
+        val at = prefs.getLong(KEY_RIDE_CONTEXT_AT, 0L)
+        if (at <= 0L) return null
+        return packageName to at
+    }
+
+    @Synchronized
+    fun recordUberWindowSeen(
+        windowId: Int,
+        windowType: Int,
+        packageName: String?,
+        left: Int,
+        top: Int,
+        right: Int,
+        bottom: Int,
+        rootAvailable: Boolean,
+        textLength: Int,
+    ) {
+        val normalized = packageName?.trim()?.lowercase().orEmpty()
+        val isUber = normalized == "com.ubercab" ||
+            normalized == "com.ubercab.driver" ||
+            normalized.startsWith("com.ubercab.")
+        if (!isUber) return
+        prefs.edit()
+            .putString(KEY_HEALTH_LAST_UBER_WINDOW_BOUNDS, "$left,$top,$right,$bottom")
+            .putInt(KEY_HEALTH_LAST_UBER_WINDOW_ID, windowId)
+            .putInt(KEY_HEALTH_LAST_UBER_WINDOW_TYPE, windowType)
+            .putString(KEY_HEALTH_LAST_UBER_WINDOW_PACKAGE, normalized)
+            .putBoolean(KEY_HEALTH_LAST_UBER_WINDOW_ROOT, rootAvailable)
+            .putInt(KEY_HEALTH_LAST_UBER_WINDOW_TEXT_LEN, textLength)
+            .putLong(KEY_HEALTH_LAST_UBER_WINDOW_AT, System.currentTimeMillis())
+            .apply()
+    }
+
+    @Synchronized
+    fun recordOcrInvocation(crop: String, source: String) {
+        prefs.edit()
+            .putLong(
+                KEY_DIAG_OCR_INVOCATION_COUNT,
+                prefs.getLong(KEY_DIAG_OCR_INVOCATION_COUNT, 0L) + 1L,
+            )
+            .putString(KEY_DIAG_LAST_OCR_CROP, crop)
+            .putString(KEY_DIAG_LAST_OCR_SOURCE, source)
+            .putLong(KEY_DIAG_LAST_OCR_AT, System.currentTimeMillis())
+            .apply()
+    }
+
+    @Synchronized
+    fun recordOcrCompletion(success: Boolean, textLength: Int, reason: String?) {
+        val editor = prefs.edit()
+            .putLong(
+                KEY_DIAG_OCR_COMPLETION_COUNT,
+                prefs.getLong(KEY_DIAG_OCR_COMPLETION_COUNT, 0L) + 1L,
+            )
+            .putInt(KEY_DIAG_LAST_OCR_TEXT_LEN, textLength)
+            .putString(KEY_DIAG_LAST_OCR_REASON, reason)
+            .putLong(KEY_DIAG_LAST_OCR_COMPLETION_AT, System.currentTimeMillis())
+        if (success) {
+            editor.putLong(
+                KEY_DIAG_OCR_SUCCESS_COUNT,
+                prefs.getLong(KEY_DIAG_OCR_SUCCESS_COUNT, 0L) + 1L,
+            )
+        } else {
+            editor.putLong(
+                KEY_DIAG_OCR_FAILURE_COUNT,
+                prefs.getLong(KEY_DIAG_OCR_FAILURE_COUNT, 0L) + 1L,
+            )
+        }
+        editor.apply()
+    }
+
+    @Synchronized
+    fun recordOcrRejection(reason: String) {
+        prefs.edit()
+            .putLong(
+                KEY_DIAG_OCR_REJECTION_COUNT,
+                prefs.getLong(KEY_DIAG_OCR_REJECTION_COUNT, 0L) + 1L,
+            )
+            .putString(KEY_DIAG_LAST_OCR_REJECTION, reason)
+            .putLong(KEY_DIAG_LAST_OCR_REJECTION_AT, System.currentTimeMillis())
             .apply()
     }
 
@@ -498,6 +648,38 @@ class DetectionStore(context: Context) {
             "lastEventPackage" to prefs.getString(KEY_DIAG_LAST_EVENT_PACKAGE, null),
             "lastEventType" to prefs.getInt(KEY_DIAG_LAST_EVENT_TYPE, 0),
             "eventCount" to prefs.getLong(KEY_DIAG_EVENT_COUNT, 0L),
+            "rideEventCount" to prefs.getLong(KEY_DIAG_RIDE_EVENT_COUNT, 0L),
+            "windowInspectionCount" to prefs.getLong(KEY_DIAG_WINDOW_INSPECTION_COUNT, 0L),
+            "ocrInvocationCount" to prefs.getLong(KEY_DIAG_OCR_INVOCATION_COUNT, 0L),
+            "ocrCompletionCount" to prefs.getLong(KEY_DIAG_OCR_COMPLETION_COUNT, 0L),
+            "ocrSuccessCount" to prefs.getLong(KEY_DIAG_OCR_SUCCESS_COUNT, 0L),
+            "ocrFailureCount" to prefs.getLong(KEY_DIAG_OCR_FAILURE_COUNT, 0L),
+            "ocrRejectionCount" to prefs.getLong(KEY_DIAG_OCR_REJECTION_COUNT, 0L),
+            "lastOcrAt" to prefs.getLong(KEY_DIAG_LAST_OCR_AT, 0L),
+            "lastOcrSource" to prefs.getString(KEY_DIAG_LAST_OCR_SOURCE, null),
+            "lastOcrCrop" to prefs.getString(KEY_DIAG_LAST_OCR_CROP, null),
+            "lastOcrTextLength" to prefs.getInt(KEY_DIAG_LAST_OCR_TEXT_LEN, 0),
+            "lastOcrReason" to prefs.getString(KEY_DIAG_LAST_OCR_REASON, null),
+            "lastOcrCompletionAt" to prefs.getLong(KEY_DIAG_LAST_OCR_COMPLETION_AT, 0L),
+            "lastOcrRejection" to prefs.getString(KEY_DIAG_LAST_OCR_REJECTION, null),
+            "lastOcrRejectionAt" to prefs.getLong(KEY_DIAG_LAST_OCR_REJECTION_AT, 0L),
+            "lastUberWindowBounds" to prefs.getString(KEY_HEALTH_LAST_UBER_WINDOW_BOUNDS, null),
+            "lastUberWindowType" to prefs.getInt(KEY_HEALTH_LAST_UBER_WINDOW_TYPE, 0),
+            "lastUberWindowPackage" to prefs.getString(
+                KEY_HEALTH_LAST_UBER_WINDOW_PACKAGE,
+                null,
+            ),
+            "lastUberWindowRootAvailable" to prefs.getBoolean(
+                KEY_HEALTH_LAST_UBER_WINDOW_ROOT,
+                false,
+            ),
+            "lastUberWindowTextLength" to prefs.getInt(
+                KEY_HEALTH_LAST_UBER_WINDOW_TEXT_LEN,
+                -1,
+            ),
+            "lastUberWindowAt" to prefs.getLong(KEY_HEALTH_LAST_UBER_WINDOW_AT, 0L),
+            "rideContextPackage" to prefs.getString(KEY_RIDE_CONTEXT_PACKAGE, null),
+            "rideContextAt" to prefs.getLong(KEY_RIDE_CONTEXT_AT, 0L),
             "lastDetectedAt" to prefs.getLong(KEY_DIAG_LAST_DETECTED_AT, 0L),
             "lastPlatform" to prefs.getString(KEY_DIAG_LAST_PLATFORM, null),
             "detectionCount" to prefs.getLong(KEY_DIAG_DETECTION_COUNT, 0L),
@@ -556,8 +738,16 @@ class DetectionStore(context: Context) {
             val itemFingerprint = item.optString("fingerprint")
             val sameFingerprint = record.fingerprint.isNotEmpty() &&
                 itemFingerprint == record.fingerprint
-            val recent = kotlin.math.abs(now - item.optLong("detectedAt", 0L)) < 30_000L
-            if (recent && sameFingerprint) {
+            val age = kotlin.math.abs(now - item.optLong("detectedAt", 0L))
+            // The same stable fingerprint inside two minutes is the same offer
+            // being re-inspected (ETAs and timers change, the card does not).
+            if (sameFingerprint && age < 120_000L) {
+                return false
+            }
+            // Short safety net for identical fares delivered by duplicate
+            // accessibility events before the fingerprint stabilises.
+            val itemFare = if (item.isNull("farePaise")) null else item.optLong("farePaise")
+            if (record.farePaise != null && itemFare == record.farePaise && age < 12_000L) {
                 return false
             }
         }
@@ -646,6 +836,21 @@ class DetectionStore(context: Context) {
         private const val KEY_DIAG_LAST_EVENT_PACKAGE = "diag_last_event_package"
         private const val KEY_DIAG_LAST_EVENT_TYPE = "diag_last_event_type"
         private const val KEY_DIAG_EVENT_COUNT = "diag_event_count"
+        private const val KEY_DIAG_RIDE_EVENT_COUNT = "diag_ride_event_count"
+        private const val KEY_DIAG_WINDOW_INSPECTION_COUNT = "diag_window_inspection_count"
+        private const val KEY_DIAG_OCR_INVOCATION_COUNT = "diag_ocr_invocation_count"
+        private const val KEY_DIAG_OCR_COMPLETION_COUNT = "diag_ocr_completion_count"
+        private const val KEY_DIAG_OCR_SUCCESS_COUNT = "diag_ocr_success_count"
+        private const val KEY_DIAG_OCR_FAILURE_COUNT = "diag_ocr_failure_count"
+        private const val KEY_DIAG_OCR_REJECTION_COUNT = "diag_ocr_rejection_count"
+        private const val KEY_DIAG_LAST_OCR_AT = "diag_last_ocr_at"
+        private const val KEY_DIAG_LAST_OCR_SOURCE = "diag_last_ocr_source"
+        private const val KEY_DIAG_LAST_OCR_CROP = "diag_last_ocr_crop"
+        private const val KEY_DIAG_LAST_OCR_TEXT_LEN = "diag_last_ocr_text_len"
+        private const val KEY_DIAG_LAST_OCR_REASON = "diag_last_ocr_reason"
+        private const val KEY_DIAG_LAST_OCR_COMPLETION_AT = "diag_last_ocr_completion_at"
+        private const val KEY_DIAG_LAST_OCR_REJECTION = "diag_last_ocr_rejection"
+        private const val KEY_DIAG_LAST_OCR_REJECTION_AT = "diag_last_ocr_rejection_at"
         private const val KEY_DIAG_LAST_DETECTED_AT = "diag_last_detected_at"
         private const val KEY_DIAG_LAST_PLATFORM = "diag_last_platform"
         private const val KEY_DIAG_DETECTION_COUNT = "diag_detection_count"
@@ -675,6 +880,15 @@ class DetectionStore(context: Context) {
         private const val KEY_HEALTH_LAST_UBER_EVENT_AT = "health_last_uber_event_at"
         private const val KEY_HEALTH_LAST_UBER_WINDOW_ID = "health_last_uber_window_id"
         private const val KEY_HEALTH_LAST_UBER_EVENT_TYPE = "health_last_uber_event_type"
+        private const val KEY_HEALTH_LAST_UBER_WINDOW_BOUNDS = "health_last_uber_window_bounds"
+        private const val KEY_HEALTH_LAST_UBER_WINDOW_TYPE = "health_last_uber_window_type"
+        private const val KEY_HEALTH_LAST_UBER_WINDOW_PACKAGE = "health_last_uber_window_package"
+        private const val KEY_HEALTH_LAST_UBER_WINDOW_ROOT = "health_last_uber_window_root"
+        private const val KEY_HEALTH_LAST_UBER_WINDOW_TEXT_LEN =
+            "health_last_uber_window_text_len"
+        private const val KEY_HEALTH_LAST_UBER_WINDOW_AT = "health_last_uber_window_at"
+        private const val KEY_RIDE_CONTEXT_PACKAGE = "ride_context_package"
+        private const val KEY_RIDE_CONTEXT_AT = "ride_context_at"
         private const val KEY_HEALTH_WINDOW_INSPECTION = "health_window_inspection"
         private const val KEY_HEALTH_WINDOW_INSPECTION_DURATION_MS = "health_window_inspection_ms"
         private const val KEY_HEALTH_WINDOW_FAILURE = "health_window_failure"

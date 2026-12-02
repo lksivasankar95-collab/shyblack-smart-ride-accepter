@@ -386,7 +386,7 @@ class _StatsGrid extends StatelessWidget {
           value: '${stats.accepted}',
           icon: Icons.task_alt_rounded,
           accent: AppColors.warning,
-          caption: 'Driver-reported',
+          caption: 'Verified by Uber',
         ),
       ],
     );

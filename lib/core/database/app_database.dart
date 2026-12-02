@@ -5,7 +5,7 @@ class AppDatabase {
   const AppDatabase._();
 
   static const String fileName = 'shyblack_smart_ride.db';
-  static const int version = 3;
+  static const int version = 4;
 
   static Future<Database> open({
     String? databasePath,
@@ -53,7 +53,14 @@ class AppDatabase {
         acceptance_method TEXT,
         acceptance_attempted_at INTEGER,
         confirmation_at INTEGER,
-        failure_reason TEXT
+        failure_reason TEXT,
+        category TEXT,
+        payment_type TEXT,
+        rider_rating REAL,
+        earning_per_km TEXT,
+        premium_amount TEXT,
+        action_label TEXT,
+        validity TEXT NOT NULL DEFAULT 'genuine'
       )
     ''');
     await db.execute(
@@ -64,6 +71,9 @@ class AppDatabase {
     );
     await db.execute(
       'CREATE INDEX idx_offers_fingerprint ON offers (fingerprint)',
+    );
+    await db.execute(
+      'CREATE INDEX idx_offers_validity ON offers (validity, detected_at DESC)',
     );
   }
 
@@ -106,6 +116,32 @@ class AppDatabase {
         "WHEN driver_confirmation = 'dismissed' THEN 'acceptanceFailed' "
         "WHEN eligibility != 'eligible' THEN 'rejected' "
         'ELSE acceptance_state END',
+      );
+    }
+    if (oldVersion < 4) {
+      // Preserve every existing row before reclassifying anything.
+      await db.execute(
+        'CREATE TABLE IF NOT EXISTS offers_backup_v3 AS SELECT * FROM offers',
+      );
+      await db.execute('ALTER TABLE offers ADD COLUMN category TEXT');
+      await db.execute('ALTER TABLE offers ADD COLUMN payment_type TEXT');
+      await db.execute('ALTER TABLE offers ADD COLUMN rider_rating REAL');
+      await db.execute('ALTER TABLE offers ADD COLUMN earning_per_km TEXT');
+      await db.execute('ALTER TABLE offers ADD COLUMN premium_amount TEXT');
+      await db.execute('ALTER TABLE offers ADD COLUMN action_label TEXT');
+      await db.execute(
+        "ALTER TABLE offers ADD COLUMN validity TEXT NOT NULL "
+        "DEFAULT 'genuine'",
+      );
+      // Every row written before this release came from the detection
+      // pipeline that could read ShyBlack's own dashboard as an Uber offer.
+      // They are kept (and backed up) but hidden from counts and history.
+      await db.execute(
+        "UPDATE offers SET validity = 'legacy_self_detection_unverified'",
+      );
+      await db.execute(
+        'CREATE INDEX IF NOT EXISTS idx_offers_validity '
+        'ON offers (validity, detected_at DESC)',
       );
     }
   }

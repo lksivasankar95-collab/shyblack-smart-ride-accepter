@@ -28,7 +28,7 @@ void main() {
     test('eligible offer waits for driver action', () {
       expect(
         offer().resolvedAcceptanceState(now: now),
-        AcceptanceState.driverActionRequired,
+        AcceptanceState.acceptancePending,
       );
     });
 
@@ -56,22 +56,22 @@ void main() {
       );
     });
 
-    test('driver confirmation transitions to confirmed', () {
+    test('driver confirmation is unverified, never accepted', () {
       expect(
         offer(
           confirmation: DriverConfirmation.confirmed,
           detectedAt: now.subtract(const Duration(minutes: 10)),
         ).resolvedAcceptanceState(now: now),
-        AcceptanceState.acceptedConfirmed,
+        AcceptanceState.acceptanceUnverified,
       );
     });
 
-    test('driver dismissal transitions to failed', () {
+    test('driver dismissal transitions to dismissed', () {
       expect(
         offer(
           confirmation: DriverConfirmation.dismissed,
         ).resolvedAcceptanceState(now: now),
-        AcceptanceState.acceptanceFailed,
+        AcceptanceState.dismissed,
       );
     });
 
