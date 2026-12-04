@@ -79,6 +79,117 @@ class _DiagnosticsPageState extends ConsumerState<DiagnosticsPage> {
               const Center(child: CircularProgressIndicator()),
               const SizedBox(height: 20),
             ],
+            if (snapshot.autoAcceptTestMode) ...[
+              InfoBanner(
+                icon: Icons.science_outlined,
+                color: AppColors.warning,
+                message:
+                    'Auto Accept TEST MODE is ON. Production auto accept is '
+                    '${snapshot.productionAutoAcceptEnabled ? 'ON' : 'OFF'}. '
+                    'Real platform actions are '
+                    '${snapshot.realPlatformActionsAllowed ? 'ALLOWED' : 'BLOCKED'}. '
+                    'Outcome: ${snapshot.autoAcceptStatus}.',
+              ),
+              const SizedBox(height: 22),
+            ],
+            const SectionHeader(title: 'Auto Accept isolation'),
+            const SizedBox(height: 10),
+            ShyCard(
+              padding: EdgeInsets.zero,
+              child: Column(
+                children: [
+                  _DiagRow(
+                    label: 'Test mode',
+                    value: snapshot.autoAcceptTestMode ? 'ON' : 'OFF',
+                    color: snapshot.autoAcceptTestMode
+                        ? AppColors.warning
+                        : AppColors.textMuted,
+                  ),
+                  const _DiagDivider(),
+                  _DiagRow(
+                    label: 'Production auto accept',
+                    value: snapshot.productionAutoAcceptEnabled ? 'ON' : 'OFF',
+                    color: snapshot.productionAutoAcceptEnabled
+                        ? AppColors.warning
+                        : AppColors.textMuted,
+                  ),
+                  const _DiagDivider(),
+                  _DiagRow(
+                    label: 'Test decision flag',
+                    value: snapshot.autoAcceptTestDecisionEnabled
+                        ? 'ON'
+                        : 'OFF',
+                    color: snapshot.autoAcceptTestDecisionEnabled
+                        ? AppColors.neon
+                        : AppColors.textMuted,
+                  ),
+                  const _DiagDivider(),
+                  _DiagRow(
+                    label: 'Real platform actions',
+                    value: snapshot.realPlatformActionsAllowed
+                        ? 'ALLOWED'
+                        : 'BLOCKED',
+                    color: snapshot.realPlatformActionsAllowed
+                        ? AppColors.danger
+                        : AppColors.neon,
+                  ),
+                  const _DiagDivider(),
+                  _DiagRow(
+                    label: 'Test scenario',
+                    value: snapshot.autoAcceptTestScenario,
+                  ),
+                  const _DiagDivider(),
+                  _DiagRow(
+                    label: 'Test results recorded',
+                    value: '${snapshot.autoAcceptTestResultCount}',
+                  ),
+                  const _DiagDivider(),
+                  _DiagRow(
+                    label: 'Last test decision',
+                    value: snapshot.autoAcceptLastDecision == null
+                        ? '—'
+                        : (snapshot.autoAcceptLastDecision! ? 'TRUE' : 'FALSE'),
+                    color: snapshot.autoAcceptLastDecision == true
+                        ? AppColors.neon
+                        : AppColors.textMuted,
+                  ),
+                  const _DiagDivider(),
+                  _DiagRow(
+                    label: 'Last test fare',
+                    value: snapshot.autoAcceptLastFare == null
+                        ? '—'
+                        : formatRupees(snapshot.autoAcceptLastFare!),
+                  ),
+                  const _DiagDivider(),
+                  _DiagRow(
+                    label: 'Last dispatch result',
+                    value: snapshot.autoAcceptLastDispatchResult ?? '—',
+                    color:
+                        snapshot.autoAcceptLastDispatchResult ==
+                            'blocked_by_safety_gate'
+                        ? AppColors.warning
+                        : null,
+                  ),
+                  const _DiagDivider(),
+                  _DiagRow(
+                    label: 'Safety gate result',
+                    value: snapshot.autoAcceptLastGateResult ?? '—',
+                    color: snapshot.autoAcceptLastGateResult == 'blocked'
+                        ? AppColors.warning
+                        : null,
+                  ),
+                  const _DiagDivider(),
+                  _DiagRow(
+                    label: 'Auto Accept outcome',
+                    value: snapshot.autoAcceptStatus,
+                    color: snapshot.autoAcceptStatus == 'TEST_DISPATCH_BLOCKED'
+                        ? AppColors.warning
+                        : AppColors.neon,
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 22),
             const SectionHeader(title: 'Service state'),
             const SizedBox(height: 10),
             ShyCard(

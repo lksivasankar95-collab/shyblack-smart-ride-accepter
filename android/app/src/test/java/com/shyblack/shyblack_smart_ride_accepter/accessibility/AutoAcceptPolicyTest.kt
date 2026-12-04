@@ -1,5 +1,7 @@
 package com.shyblack.shyblack_smart_ride_accepter.accessibility
 
+import com.shyblack.shyblack_smart_ride_accepter.database.OfferDedupePolicy
+import com.shyblack.shyblack_smart_ride_accepter.ocr.TextNormalizer
 import com.shyblack.shyblack_smart_ride_accepter.platform.Eligibility
 import com.shyblack.shyblack_smart_ride_accepter.platform.RidePlatform
 import org.junit.Assert.assertEquals
@@ -146,6 +148,45 @@ class AutoAcceptPolicyTest {
         assertFalse(decision.autoAcceptDecision)
         assertFalse(decision.dispatchReached)
         assertFalse(decision.realPlatformActionBlocked)
+    }
+
+    @Test
+    fun `same offer with ocr variations dedupes and never dispatches twice`() {
+        val firstText =
+            "Uber Bike fare \u20B958 pickup 12 Main St drop 5 Park Ave order 1234567890"
+        val secondText =
+            "Uber Bike fare \u20B958.00 pickup 12 Main St drop 5 Park Ave order 9876543210"
+        val firstFingerprint = TextNormalizer.fingerprint(
+            RidePlatform.UBER,
+            5_800L,
+            firstText,
+        )
+        val secondFingerprint = TextNormalizer.fingerprint(
+            RidePlatform.UBER,
+            5_800L,
+            secondText,
+        )
+
+        assertEquals(firstFingerprint, secondFingerprint)
+        val duplicate = OfferDedupePolicy.isDuplicate(
+            platform = "uber",
+            fingerprint = secondFingerprint,
+            detectedAt = 1_000_000L,
+            existing = sequenceOf(
+                OfferDedupePolicy.Entry(
+                    platform = "uber",
+                    fingerprint = firstFingerprint,
+                    detectedAt = 999_000L,
+                ),
+            ),
+        )
+        assertTrue(duplicate)
+
+        val decision = evaluate(duplicate = duplicate)
+        assertTrue(decision.duplicate)
+        assertFalse(decision.autoAcceptDecision)
+        assertFalse(decision.dispatchReached)
+        assertEquals("not_reached", AutoAcceptPolicy.safetyGateResult(decision))
     }
 
     @Test

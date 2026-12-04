@@ -56,6 +56,7 @@ class ShyBlackAccessibilityService : AccessibilityService() {
     private var lastRidePackage: String? = null
     private var lastRidePlatform: RidePlatform? = null
     private var lastRideContextAt = 0L
+    private var lastEventCaptureAt = 0L
     private var lastWindowLogAt = 0L
     private var lastUberWindowSignature: String? = null
     private val periodicInspection = object : Runnable {
@@ -76,7 +77,7 @@ class ShyBlackAccessibilityService : AccessibilityService() {
                     if (contextFresh) {
                         captureScreen(
                             packageName = lastRidePackage
-                                ?: contextPlatform!!.packageNames.first(),
+                                ?: contextPlatform.packageNames.first(),
                             eventAt = now,
                             generation = eventGeneration,
                             attempt = 0,
@@ -206,6 +207,17 @@ class ShyBlackAccessibilityService : AccessibilityService() {
         val platformFromEvent = eventPlatform
         if (platformFromEvent != null && platformFromEvent !in settings.platforms) return
 
+        val eventAt = SystemClock.elapsedRealtime()
+        // Ride-platform events are always processed immediately. Other apps can
+        // emit hundreds of content-change events per second; throttle them to
+        // the periodic cadence so window inspection and OCR stay bounded.
+        if (eventPlatform == null &&
+            eventAt - lastEventCaptureAt < EVENT_CAPTURE_MIN_INTERVAL_MS
+        ) {
+            return
+        }
+        lastEventCaptureAt = eventAt
+
         val windowId = source.windowId
         store.recordUberWindowEventIfPackage(
             packageName = packageName,
@@ -213,7 +225,6 @@ class ShyBlackAccessibilityService : AccessibilityService() {
             eventType = source.eventType,
         )
 
-        val eventAt = SystemClock.elapsedRealtime()
         val generation = ++eventGeneration
         scheduled?.let { handler.removeCallbacks(it) }
         val runnable = Runnable {
@@ -393,6 +404,7 @@ class ShyBlackAccessibilityService : AccessibilityService() {
         )
 
         val activePackage = activeWindowPackage()
+        val display = displayBounds()?.toWindowRect()
         var foundRelevant = false
         for (rootSnapshot in captured.roots) {
             val sourcePackage = rootSnapshot.packageName
@@ -401,10 +413,18 @@ class ShyBlackAccessibilityService : AccessibilityService() {
                 rootSnapshot.actionNode?.recycle()
                 continue
             }
-            val allowedByFocus = sourcePackage == activePackage
-            val allowedByEvent = trigger != "periodic" && sourcePackage == packageName
-            if (!allowedByFocus && !allowedByEvent) {
-                logNodeSkip(rootSnapshot, "background-window")
+            val eligible = WindowInspectionPolicy.shouldInspect(
+                packageName = sourcePackage,
+                platform = rootSnapshot.platform,
+                activePackage = activePackage,
+                eventPackage = packageName,
+                trigger = trigger,
+                enabledPlatforms = settings.platforms,
+                bounds = rootSnapshot.bounds?.toWindowRect(),
+                display = display,
+            )
+            if (!eligible) {
+                logNodeSkip(rootSnapshot, "not-visible-ride-window")
                 rootSnapshot.actionNode?.recycle()
                 continue
             }
@@ -452,7 +472,7 @@ class ShyBlackAccessibilityService : AccessibilityService() {
             }
             if (detectedPlatform == RidePlatform.UBER) {
                 store.recordUberWindowEventIfPackage(
-                    rootSnapshot.packageName ?: "com.ubercab",
+                    sourcePackage,
                     0,
                     AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED,
                 )
@@ -470,7 +490,7 @@ class ShyBlackAccessibilityService : AccessibilityService() {
             worker.execute {
                 try {
                     evaluateAndRecord(
-                        packageName = rootSnapshot.packageName ?: packageName,
+                        packageName = sourcePackage,
                         platform = detectedPlatform,
                         text = text,
                         signature = signature,
@@ -489,13 +509,14 @@ class ShyBlackAccessibilityService : AccessibilityService() {
             }
         }
         if (!foundRelevant) {
-            val display = displayBounds()?.toWindowRect()
-            // Only OCR the window that currently owns the foreground. Anything
-            // else (background ride app, notification shade, IME) is rejected
-            // so unrelated apps can never be attributed to a ride platform.
-            val ocrCandidates = captured.ocrCandidates.filter {
-                it.packageName == activePackage
-            }
+            // Inspect every visible ride-platform window, not just the window
+            // that currently owns the foreground. Home Screen and other apps
+            // must not hide a ride offer overlay. Launcher/System UI windows are
+            // never candidates because attribution is package-based.
+            val ocrCandidates = WindowInspectionPolicy.ocrCandidates(
+                captured.ocrCandidates,
+                settings.platforms,
+            )
             val plan = OcrTargetSelector.select(ocrCandidates, display)
             val planPackage = plan?.packageName
             val planPlatform = plan?.platform
@@ -503,8 +524,7 @@ class ShyBlackAccessibilityService : AccessibilityService() {
                 planPackage != null &&
                 planPlatform != null &&
                 RidePlatform.fromPackage(planPackage) == planPlatform &&
-                planPlatform in settings.platforms &&
-                planPackage == activePackage
+                planPlatform in settings.platforms
             if (verified) {
                 val started = tryOcrFallback(
                     packageName = planPackage,
@@ -528,7 +548,9 @@ class ShyBlackAccessibilityService : AccessibilityService() {
                     when {
                         plan == null -> "no-verified-window"
                         planPackage == null || planPlatform == null -> "no-platform"
-                        planPackage != activePackage -> "source-not-foreground"
+                        RidePlatform.fromPackage(planPackage) != planPlatform ->
+                            "platform-mismatch"
+                        planPlatform !in settings.platforms -> "platform-disabled"
                         else -> "no-target"
                     },
                 )
@@ -758,7 +780,7 @@ class ShyBlackAccessibilityService : AccessibilityService() {
     private fun copyScreenshot(
         result: AccessibilityService.ScreenshotResult,
     ): Bitmap? {
-        val buffer = result.hardwareBuffer ?: return null
+        val buffer = result.hardwareBuffer
         var hardware: Bitmap? = null
         return try {
             hardware = Bitmap.wrapHardwareBuffer(buffer, result.colorSpace)
@@ -1289,6 +1311,30 @@ class ShyBlackAccessibilityService : AccessibilityService() {
                                 ),
                             )
                         }
+                        // Overlay offer windows frequently expose no
+                        // accessibility root. Keep the window metadata so the
+                        // screenshot/OCR fallback can still inspect it even when
+                        // the launcher or another app owns the foreground.
+                        if (!self &&
+                            root == null &&
+                            platform != null &&
+                            platform in settings.platforms &&
+                            bounds != null &&
+                            isOcrAreaEligible(bounds)
+                        ) {
+                            candidates.add(
+                                WindowCandidate(
+                                    windowId = window.id,
+                                    windowType = window.type,
+                                    packageName = packageName,
+                                    platform = platform,
+                                    bounds = bounds.toWindowRect(),
+                                    rootAvailable = false,
+                                    textLength = -1,
+                                    isSelf = false,
+                                ),
+                            )
+                        }
                         if (root != null) {
                             rootEntries.add(
                                 RootEntry(root, bounds, window.id, window.type),
@@ -1765,7 +1811,8 @@ class ShyBlackAccessibilityService : AccessibilityService() {
         private const val SERVICE_RECONCILE_DELAY_MS = 600L
         private const val NOTIFICATION_TIMEOUT_MS = 250L
         private const val SIGNATURE_DEDUPE_MS = 20_000L
-        private const val PERIODIC_INSPECTION_MS = 1_800L
+        private const val PERIODIC_INSPECTION_MS = 800L
+        private const val EVENT_CAPTURE_MIN_INTERVAL_MS = 800L
         private const val OCR_MIN_INTERVAL_MS = 1_500L
         private const val WINDOW_LOG_INTERVAL_MS = 2_000L
         private const val RIDE_CONTEXT_TTL_MS = 3_600_000L

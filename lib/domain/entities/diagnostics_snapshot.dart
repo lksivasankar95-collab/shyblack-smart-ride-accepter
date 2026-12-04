@@ -44,6 +44,17 @@ class DiagnosticsSnapshot {
     this.maxLatencyMs = 0,
     this.lastAcceptanceAttempt = 0,
     this.acceptanceVerification = 'automaticAcceptanceUnavailable',
+    this.productionAutoAcceptEnabled = false,
+    this.autoAcceptTestMode = false,
+    this.autoAcceptTestDecisionEnabled = false,
+    this.realPlatformActionsAllowed = false,
+    this.autoAcceptTestScenario = 'unset',
+    this.autoAcceptTestResultCount = 0,
+    this.autoAcceptLastDecision,
+    this.autoAcceptLastFare,
+    this.autoAcceptLastDispatchResult,
+    this.autoAcceptLastGateResult,
+    this.autoAcceptStatus = 'UNKNOWN',
   });
 
   final int lastEventAt;
@@ -90,6 +101,17 @@ class DiagnosticsSnapshot {
   final int maxLatencyMs;
   final int lastAcceptanceAttempt;
   final String acceptanceVerification;
+  final bool productionAutoAcceptEnabled;
+  final bool autoAcceptTestMode;
+  final bool autoAcceptTestDecisionEnabled;
+  final bool realPlatformActionsAllowed;
+  final String autoAcceptTestScenario;
+  final int autoAcceptTestResultCount;
+  final bool? autoAcceptLastDecision;
+  final double? autoAcceptLastFare;
+  final String? autoAcceptLastDispatchResult;
+  final String? autoAcceptLastGateResult;
+  final String autoAcceptStatus;
 
   DateTime? get lastEventTime => _time(lastEventAt);
   DateTime? get lastDetectedTime => _time(lastDetectedAt);
@@ -153,6 +175,22 @@ class DiagnosticsSnapshot {
       acceptanceVerification:
           map['acceptanceVerification'] as String? ??
           'automaticAcceptanceUnavailable',
+      productionAutoAcceptEnabled:
+          map['productionAutoAcceptEnabled'] as bool? ?? false,
+      autoAcceptTestMode: map['autoAcceptTestMode'] as bool? ?? false,
+      autoAcceptTestDecisionEnabled:
+          map['autoAcceptTestDecisionEnabled'] as bool? ?? false,
+      realPlatformActionsAllowed:
+          map['realPlatformActionsAllowed'] as bool? ?? false,
+      autoAcceptTestScenario:
+          map['autoAcceptTestScenario'] as String? ?? 'unset',
+      autoAcceptTestResultCount: _int(map['autoAcceptTestResultCount']),
+      autoAcceptLastDecision: map['autoAcceptLastDecision'] as bool?,
+      autoAcceptLastFare: _double(map['autoAcceptLastFare']),
+      autoAcceptLastDispatchResult:
+          map['autoAcceptLastDispatchResult'] as String?,
+      autoAcceptLastGateResult: map['autoAcceptLastGateResult'] as String?,
+      autoAcceptStatus: map['autoAcceptStatus'] as String? ?? 'UNKNOWN',
     );
   }
 

@@ -671,9 +671,8 @@ class DetectionStore(context: Context) {
         textLength: Int,
     ) {
         val normalized = packageName?.trim()?.lowercase().orEmpty()
-        val isUber = normalized == "com.ubercab" ||
-            normalized == "com.ubercab.driver" ||
-            normalized.startsWith("com.ubercab.")
+        val isUber = normalized == "com.ubercab.driver" ||
+            normalized.startsWith("com.ubercab.driver.")
         if (!isUber) return
         prefs.edit()
             .putString(KEY_HEALTH_LAST_UBER_WINDOW_BOUNDS, "$left,$top,$right,$bottom")

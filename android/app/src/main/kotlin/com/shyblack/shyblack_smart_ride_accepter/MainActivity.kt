@@ -222,7 +222,7 @@ class MainActivity : FlutterActivity() {
                 )
             }
 
-            "getDiagnostics" -> result.success(store.diagnostics())
+            "getDiagnostics" -> result.success(diagnosticsForUi())
 
             "getPendingDetections" -> result.success(store.peekPending())
 
@@ -300,6 +300,40 @@ class MainActivity : FlutterActivity() {
             "realPlatformActionsAllowed" to config.realPlatformActionsAllowed,
             "scenario" to config.scenario,
             "productionAutoAcceptEnabled" to store.loadSettings().automaticAcceptanceEnabled,
+        )
+    }
+
+    private fun diagnosticsForUi(): Map<String, Any?> {
+        val diagnostics = store.diagnostics()
+        val settings = store.loadSettings()
+        val latest = store.peekAutoAcceptTestResults().lastOrNull()
+        val testMode = settings.autoAcceptTestMode
+        val realActionsAllowed = settings.realPlatformActionsAllowed
+        val lastDecision = latest?.get("autoAcceptDecision") as? Boolean
+        val lastDispatch = diagnostics["autoAcceptLastDispatchResult"] as? String
+        val lastGate = diagnostics["autoAcceptLastGateResult"] as? String
+        val status = when {
+            testMode && realActionsAllowed -> "TEST_REAL_ACTIONS_ENABLED"
+            testMode && lastGate == "blocked" -> "TEST_DISPATCH_BLOCKED"
+            testMode && lastDecision == true -> "SIMULATED_ACCEPTANCE_ONLY"
+            testMode -> "TEST_MODE_ON"
+            settings.automaticAcceptanceEnabled && !realActionsAllowed ->
+                "PRODUCTION_DECISION_ON_ACTIONS_BLOCKED"
+            settings.automaticAcceptanceEnabled -> "PRODUCTION_ON"
+            else -> "PRODUCTION_OFF"
+        }
+        return diagnostics + mapOf(
+            "productionAutoAcceptEnabled" to settings.automaticAcceptanceEnabled,
+            "autoAcceptTestMode" to testMode,
+            "autoAcceptTestDecisionEnabled" to settings.autoAcceptDecisionEnabled,
+            "realPlatformActionsAllowed" to realActionsAllowed,
+            "autoAcceptTestScenario" to settings.autoAcceptTestScenario,
+            "autoAcceptTestResultCount" to store.autoAcceptTestResultCount(),
+            "autoAcceptLastDecision" to lastDecision,
+            "autoAcceptLastFare" to (latest?.get("fare") as? Number)?.toDouble(),
+            "autoAcceptLastDispatchResult" to lastDispatch,
+            "autoAcceptLastGateResult" to lastGate,
+            "autoAcceptStatus" to status,
         )
     }
 
