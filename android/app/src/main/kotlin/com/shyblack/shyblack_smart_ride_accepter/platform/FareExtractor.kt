@@ -131,8 +131,10 @@ object FareExtractor {
         val lower = normalized.lowercase()
         val candidates = mutableListOf<Candidate>()
         val occupied = mutableSetOf<Int>()
+        val markedRanges = mutableListOf<IntRange>()
 
         for (match in currencyBefore.findAll(normalized)) {
+            markedRanges.add(match.range)
             val farePaise = parseAmountPaise(match.groupValues[1]) ?: continue
             if (occupied.add(match.range.first)) {
                 candidates.add(
@@ -145,6 +147,7 @@ object FareExtractor {
             }
         }
         for (match in currencyAfter.findAll(normalized)) {
+            markedRanges.add(match.range)
             val farePaise = parseAmountPaise(match.groupValues[1]) ?: continue
             if (occupied.add(match.range.first)) {
                 candidates.add(
@@ -157,8 +160,34 @@ object FareExtractor {
             }
         }
 
+        val markedPaise = candidates.map { it.farePaise }.toSet()
+        val recovery = RupeeMisreadRecovery.analyze(
+            normalized,
+            markedPaise,
+            markedRanges,
+        )
+        for (recovered in recovery.recovered) {
+            if (occupied.add(recovered.range.first)) {
+                candidates.add(
+                    Candidate(
+                        farePaise = recovered.paise,
+                        start = recovered.range.first,
+                        end = recovered.range.last + 1,
+                    ),
+                )
+            }
+        }
+
         if (candidates.isEmpty()) {
-            return FareReading(null, 0.0, "No currency-denominated fare found")
+            return FareReading(
+                null,
+                0.0,
+                if (recovery.hasUncorroborated) {
+                    "Unverified rupee-glyph amount; manual review required"
+                } else {
+                    "No currency-denominated fare found"
+                },
+            )
         }
 
         for (candidate in candidates) {

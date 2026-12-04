@@ -9,10 +9,10 @@ enum class RidePlatform(
 ) {
     RAPIDO(
         displayName = "Rapido",
+        // Only verified captain/driver packages are monitored. The rider and
+        // passenger apps (com.rapido.rider / com.rapido.passenger) must never
+        // be classified as driver offers, so they are intentionally omitted.
         packageNames = setOf(
-            "com.rapido.passenger",
-            "com.rapido.rider",
-            "com.rapido.driver",
             "com.rapido.captain",
         ),
         strongOfferKeywords = listOf(
@@ -58,9 +58,10 @@ enum class RidePlatform(
     ),
     UBER(
         displayName = "Uber",
+        // Only the driver app is monitored. The rider app (com.ubercab) must
+        // never be attributed as a driver offer source.
         packageNames = setOf(
             "com.ubercab.driver",
-            "com.ubercab",
         ),
         strongOfferKeywords = listOf(
             "new request",
@@ -103,9 +104,9 @@ enum class RidePlatform(
     ),
     OLA(
         displayName = "Ola",
+        // Rider-side customer app is excluded; only driver packages are eligible.
         packageNames = setOf(
             "com.olacabs.driver",
-            "com.olacabs.customer",
             "com.olacabs.oladriver",
         ),
         strongOfferKeywords = listOf(

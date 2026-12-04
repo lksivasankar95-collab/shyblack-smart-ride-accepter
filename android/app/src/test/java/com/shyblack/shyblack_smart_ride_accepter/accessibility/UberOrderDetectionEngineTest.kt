@@ -1,6 +1,7 @@
 package com.shyblack.shyblack_smart_ride_accepter.accessibility
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -157,5 +158,132 @@ class UberOrderDetectionEngineTest {
         )
         assertEquals(null, reading.fare)
         assertEquals(null, reading.farePaise)
+    }
+
+    @Test
+    fun recoversFareWhenRupeeGlyphIsMisread() {
+        val text = """
+            Parcel
+            7 116.93
+            Cash
+            Rating: 4.77
+            Pickup: 21 min (4.2 km)
+            Drop: 29 mins (10.2 km)
+            7 8.00 Premium
+            Match
+        """.trimIndent()
+
+        val details = UberOrderDetectionEngine.extract(
+            text,
+            confirmAvailable = true,
+            actionLabel = "MATCH",
+        )
+
+        assertEquals(116.93, details.fare ?: 0.0, 0.001)
+        assertEquals(11693L, details.farePaise)
+        assertTrue(UberOrderDetectionEngine.isUberOrderText(text, true))
+    }
+
+    @Test
+    fun recoversGluedRupeeGlyphUsingPerKmEstimate() {
+        val text = """
+            uber
+            Bike | 0% Tax
+            761.91
+            15.48/km est.
+            Cash payment
+            Rating: 4.73
+            Includes 10 extra
+            Pickup: 11 min (2.1 km)
+            Drop: 9 mins (4.0 km)
+            Match
+        """.trimIndent()
+
+        val details = UberOrderDetectionEngine.extract(
+            text,
+            confirmAvailable = true,
+            actionLabel = "MATCH",
+        )
+
+        assertEquals(61.91, details.fare ?: 0.0, 0.001)
+        assertEquals(6191L, details.farePaise)
+    }
+
+    @Test
+    fun recoversGluedIntegerRupeeGlyphUsingPerKmEstimate() {
+        val text = """
+            uber
+            Bike | 0% Tax
+            750
+            14.76/km
+            Cash
+            Pickup: 6 min (1.4 km)
+            Drop: 12 mins (3.4 km)
+            Match
+        """.trimIndent()
+
+        val selection = UberOrderDetectionEngine.selectFare(text)
+
+        assertEquals(5000L, selection.farePaise)
+        assertEquals(50.0, selection.farePaise!! / 100.0, 0.001)
+    }
+
+    @Test
+    fun keepsMarkedSevenHundredFiftyFare() {
+        val text = """
+            Uber
+            Bike
+            Fare ₹750
+            Pickup: 6 min (1.4 km)
+            Drop: 12 mins (3.4 km)
+            Match
+        """.trimIndent()
+
+        assertEquals(75000L, UberOrderDetectionEngine.selectFare(text).farePaise)
+    }
+
+    @Test
+    fun keepsMarkedSevenSixtyOneNinetyOneFare() {
+        val text = """
+            Uber
+            Bike
+            Fare ₹761.91
+            Pickup: 11 min (2.1 km)
+            Drop: 9 mins (4.0 km)
+            Match
+        """.trimIndent()
+
+        assertEquals(76191L, UberOrderDetectionEngine.selectFare(text).farePaise)
+    }
+
+    @Test
+    fun preservesDecimalFareThatDoesNotNeedRecovery() {
+        val text = """
+            Uber
+            Bike
+            ₹129.59
+            Pickup: 7 min
+            Drop: 12 mins
+            Match
+        """.trimIndent()
+
+        assertEquals(12959L, UberOrderDetectionEngine.selectFare(text).farePaise)
+    }
+
+    @Test
+    fun dropsUncorroboratedGluedAmount() {
+        val text = """
+            uber
+            Bike
+            750
+            Cash
+            Pickup: 6 min
+            Drop: 14 mins
+            Match
+        """.trimIndent()
+
+        val selection = UberOrderDetectionEngine.selectFare(text)
+        assertNull(selection.farePaise)
+        assertTrue(!UberOrderDetectionEngine.isUberOrderText(text, true))
     }
 }

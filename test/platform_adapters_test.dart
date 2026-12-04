@@ -4,11 +4,7 @@ import 'package:shyblack_smart_ride_accepter/features/fare_detection/adapters/pl
 
 void main() {
   group('PlatformRegistry', () {
-    test('identifies known packages', () {
-      expect(
-        PlatformRegistry.fromPackageName('com.rapido.passenger'),
-        RidePlatform.rapido,
-      );
+    test('identifies known driver packages', () {
       expect(
         PlatformRegistry.fromPackageName('com.rapido.captain'),
         RidePlatform.rapido,
@@ -21,6 +17,14 @@ void main() {
         PlatformRegistry.fromPackageName('com.olacabs.oladriver'),
         RidePlatform.ola,
       );
+    });
+
+    test('rejects rider and passenger apps', () {
+      expect(PlatformRegistry.fromPackageName('com.rapido.passenger'), isNull);
+      expect(PlatformRegistry.fromPackageName('com.rapido.rider'), isNull);
+      expect(PlatformRegistry.fromPackageName('com.olacabs.customer'), isNull);
+      expect(PlatformRegistry.fromPackageName('com.ubercab'), isNull);
+      expect(PlatformRegistry.fromPackageName('com.android.systemui'), isNull);
     });
 
     test('ignores unknown packages', () {

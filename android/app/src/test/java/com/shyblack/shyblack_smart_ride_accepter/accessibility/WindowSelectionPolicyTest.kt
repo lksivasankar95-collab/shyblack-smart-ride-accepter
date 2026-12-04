@@ -38,19 +38,19 @@ class WindowSelectionPolicyTest {
         assertEquals("large-window", plan?.source)
         assertEquals(7, plan?.candidateWindowId)
         assertEquals(false, plan?.candidateRootAvailable)
+        assertEquals(RidePlatform.UBER, plan?.platform)
+        assertEquals("com.ubercab.driver", plan?.packageName)
     }
 
     @Test
-    fun neverSelectsThe131Bubble() {
+    fun failsClosedWhenOnlyThe131BubbleExists() {
         val display = WindowRect(0, 0, 1080, 2400)
         val plan = OcrTargetSelector.select(
             listOf(candidate(9, 131, 131, root = false)),
             display,
         )
 
-        assertNotNull(plan)
-        assertEquals("bottom-fallback", plan?.source)
-        assertNull(plan?.candidateWindowId)
+        assertNull(plan)
     }
 
     @Test

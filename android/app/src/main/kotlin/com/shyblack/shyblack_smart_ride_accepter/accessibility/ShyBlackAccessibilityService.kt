@@ -16,11 +16,11 @@ import android.view.Display
 import android.view.WindowManager
 import android.view.accessibility.AccessibilityEvent
 import android.view.accessibility.AccessibilityNodeInfo
-import android.view.accessibility.AccessibilityWindowInfo
 import com.google.mlkit.vision.common.InputImage
 import com.google.mlkit.vision.text.TextRecognition
 import com.google.mlkit.vision.text.TextRecognizer
 import com.google.mlkit.vision.text.latin.TextRecognizerOptions
+import com.shyblack.shyblack_smart_ride_accepter.database.AutoAcceptTestResult
 import com.shyblack.shyblack_smart_ride_accepter.database.DetectionRecord
 import com.shyblack.shyblack_smart_ride_accepter.database.DetectionStore
 import com.shyblack.shyblack_smart_ride_accepter.database.MonitoringSettings
@@ -77,7 +77,6 @@ class ShyBlackAccessibilityService : AccessibilityService() {
                         captureScreen(
                             packageName = lastRidePackage
                                 ?: contextPlatform!!.packageNames.first(),
-                            platform = contextPlatform,
                             eventAt = now,
                             generation = eventGeneration,
                             attempt = 0,
@@ -220,7 +219,6 @@ class ShyBlackAccessibilityService : AccessibilityService() {
         val runnable = Runnable {
             captureScreen(
                 packageName = packageName,
-                platform = platformFromEvent,
                 eventAt = eventAt,
                 generation = generation,
                 attempt = 0,
@@ -367,7 +365,6 @@ class ShyBlackAccessibilityService : AccessibilityService() {
 
     private fun captureScreen(
         packageName: String,
-        platform: RidePlatform?,
         eventAt: Long,
         generation: Long,
         attempt: Int,
@@ -386,11 +383,8 @@ class ShyBlackAccessibilityService : AccessibilityService() {
         }
         if (guard.isExpired(eventAt, SystemClock.elapsedRealtime())) return
 
-        val contextPlatform = platform
-            ?: lastRidePlatform
-            ?: settings.platforms.singleOrNull()
         val inspectionStart = SystemClock.elapsedRealtime()
-        val captured = inspectRelevantWindows(contextPlatform, packageName)
+        val captured = inspectRelevantWindows()
         val inspectionMs = SystemClock.elapsedRealtime() - inspectionStart
         store.recordWindowInspection(
             healthy = captured.failureReason == null,
@@ -398,8 +392,22 @@ class ShyBlackAccessibilityService : AccessibilityService() {
             reason = captured.failureReason,
         )
 
+        val activePackage = activeWindowPackage()
         var foundRelevant = false
         for (rootSnapshot in captured.roots) {
+            val sourcePackage = rootSnapshot.packageName
+            if (sourcePackage == null) {
+                logNodeSkip(rootSnapshot, "unknown-source")
+                rootSnapshot.actionNode?.recycle()
+                continue
+            }
+            val allowedByFocus = sourcePackage == activePackage
+            val allowedByEvent = trigger != "periodic" && sourcePackage == packageName
+            if (!allowedByFocus && !allowedByEvent) {
+                logNodeSkip(rootSnapshot, "background-window")
+                rootSnapshot.actionNode?.recycle()
+                continue
+            }
             val text = rootSnapshot.text
             if (text.length < MIN_TEXT_LENGTH) {
                 logNodeSkip(rootSnapshot, "short-text")
@@ -481,15 +489,26 @@ class ShyBlackAccessibilityService : AccessibilityService() {
             }
         }
         if (!foundRelevant) {
-            val ocrPlatform = contextPlatform
-                ?: captured.ocrCandidates.firstNotNullOfOrNull { it.platform }
             val display = displayBounds()?.toWindowRect()
-            val plan = OcrTargetSelector.select(captured.ocrCandidates, display)
-            if (ocrPlatform != null && plan != null) {
-                val ocrPackage = plan.packageName ?: packageName
+            // Only OCR the window that currently owns the foreground. Anything
+            // else (background ride app, notification shade, IME) is rejected
+            // so unrelated apps can never be attributed to a ride platform.
+            val ocrCandidates = captured.ocrCandidates.filter {
+                it.packageName == activePackage
+            }
+            val plan = OcrTargetSelector.select(ocrCandidates, display)
+            val planPackage = plan?.packageName
+            val planPlatform = plan?.platform
+            val verified = plan != null &&
+                planPackage != null &&
+                planPlatform != null &&
+                RidePlatform.fromPackage(planPackage) == planPlatform &&
+                planPlatform in settings.platforms &&
+                planPackage == activePackage
+            if (verified) {
                 val started = tryOcrFallback(
-                    packageName = ocrPackage,
-                    platform = ocrPlatform,
+                    packageName = planPackage,
+                    platform = planPlatform,
                     crop = plan.crop.toRect(),
                     masks = plan.masks.map { it.toRect() },
                     source = plan.source,
@@ -506,18 +525,32 @@ class ShyBlackAccessibilityService : AccessibilityService() {
                 store.recordOcrRejection("ocr-not-started")
             } else {
                 store.recordOcrRejection(
-                    if (ocrPlatform == null) "no-platform" else "no-target",
+                    when {
+                        plan == null -> "no-verified-window"
+                        planPackage == null || planPlatform == null -> "no-platform"
+                        planPackage != activePackage -> "source-not-foreground"
+                        else -> "no-target"
+                    },
                 )
             }
             if (allowRetry && trigger != "periodic") {
-                retryCapture(packageName, platform, eventAt, generation, attempt)
+                retryCapture(packageName, eventAt, generation, attempt)
             }
         }
     }
 
+    private fun activeWindowPackage(): String? = try {
+        rootInActiveWindow?.packageName
+            ?.toString()
+            ?.trim()
+            ?.lowercase()
+            ?.takeIf { it.isNotEmpty() }
+    } catch (_: Exception) {
+        null
+    }
+
     private fun retryCapture(
         packageName: String,
-        platform: RidePlatform?,
         eventAt: Long,
         generation: Long,
         attempt: Int,
@@ -527,7 +560,6 @@ class ShyBlackAccessibilityService : AccessibilityService() {
         val retry = Runnable {
             captureScreen(
                 packageName = packageName,
-                platform = platform,
                 eventAt = eventAt,
                 generation = generation,
                 attempt = attempt + 1,
@@ -797,6 +829,23 @@ class ShyBlackAccessibilityService : AccessibilityService() {
         text: String,
         eventAt: Long,
     ) {
+        // The OCR source package must map to the same platform it is being
+        // attributed to. This blocks system UI, IMEs and unrelated foreground
+        // apps from ever being reported as a ride offer.
+        val sourcePlatform = RidePlatform.fromPackage(packageName)
+        if (sourcePlatform == null || sourcePlatform != platform) {
+            store.recordOcrRejection("source-platform-mismatch")
+            Log.d(
+                DIAG_TAG,
+                "ocr-reject pkg=$packageName platform=${platform.wireName} " +
+                    "reason=source-platform-mismatch",
+            )
+            return
+        }
+        if (SecureAppPolicy.isTransient(packageName)) {
+            store.recordOcrRejection("transient-source")
+            return
+        }
         val clean = OcrOfferPolicy.sanitize(text)
         if (clean.length < MIN_TEXT_LENGTH) {
             store.recordOcrRejection("short-ocr-text")
@@ -958,16 +1007,35 @@ class ShyBlackAccessibilityService : AccessibilityService() {
 
         signatureDedupe.commit(signature, now)
 
-        val autoAcceptWouldRun = eligibility == Eligibility.ELIGIBLE &&
-            reading.fare != null &&
-            platform == RidePlatform.UBER &&
-            settings.automaticAcceptanceEnabled &&
-            actionNode != null
+        val testMode = settings.autoAcceptTestMode
+        val decisionEnabled = AutoAcceptPolicy.decisionEnabled(
+            testMode = testMode,
+            testDecisionEnabled = settings.autoAcceptDecisionEnabled,
+            productionEnabled = settings.automaticAcceptanceEnabled,
+        )
+        val fingerprint = TextNormalizer.fingerprint(platform, reading.farePaise, text)
+        val duplicate = if (testMode) {
+            store.isDuplicateTestOffer(platform.wireName, fingerprint, now)
+        } else {
+            false
+        }
+        val autoAccept = AutoAcceptPolicy.evaluate(
+            eligibility = eligibility,
+            platform = platform,
+            farePaise = reading.farePaise,
+            decisionEnabled = decisionEnabled,
+            duplicate = duplicate,
+            realPlatformActionsAllowed = settings.realPlatformActionsAllowed,
+            hasActionNode = actionNode != null,
+        )
+        val gateResult = AutoAcceptPolicy.safetyGateResult(autoAccept)
+        val dispatchResult = AutoAcceptPolicy.dispatchResult(autoAccept, actionNode != null)
         val acceptanceState = when {
             // A click is only ever recorded as unverified until Uber's own UI
             // confirms it. It is never written as accepted here.
-            eligibility == Eligibility.ELIGIBLE && autoAcceptWouldRun ->
+            autoAccept.autoAcceptDecision && autoAccept.realPlatformActionPerformed ->
                 "acceptanceUnverified"
+            autoAccept.autoAcceptDecision -> "acceptancePending"
             eligibility == Eligibility.ELIGIBLE -> "acceptancePending"
             eligibility == Eligibility.IGNORED -> "ineligible"
             else -> "rejected"
@@ -980,7 +1048,7 @@ class ShyBlackAccessibilityService : AccessibilityService() {
             detectedAt = now,
             eligibility = eligibility.wireName,
             confidence = reading.confidence,
-            fingerprint = TextNormalizer.fingerprint(platform, reading.farePaise, text),
+            fingerprint = fingerprint,
             acceptanceState = acceptanceState,
             minimumFarePaise = settings.minimumFarePaise,
             decisionReason = decisionReason,
@@ -992,25 +1060,40 @@ class ShyBlackAccessibilityService : AccessibilityService() {
             actionLabel = uberDetails?.actionLabel,
         )
 
-        val accepted = store.addPending(record)
+        val accepted = if (testMode) {
+            // The isolated test configuration never writes to production
+            // history. The audit record is written to the test store below.
+            true
+        } else {
+            store.addPending(record)
+        }
         Log.d(
             DIAG_TAG,
             "detect pkg=$packageName platform=${platform.wireName} " +
                 "farePaise=${reading.farePaise} minimumPaise=${settings.minimumFarePaise} " +
-                "eligibility=${eligibility.wireName} duplicate=${!accepted} " +
+                "eligibility=${eligibility.wireName} testMode=$testMode " +
+                "duplicate=${!accepted || duplicate} " +
                 "fingerprint=${record.fingerprint} action=${record.actionLabel} " +
-                "state=$acceptanceState reason=$decisionReason",
+                "decision=${autoAccept.autoAcceptDecision} gate=$gateResult " +
+                "dispatch=$dispatchResult state=$acceptanceState reason=$decisionReason",
         )
         if (!accepted) {
             abandon()
             return
         }
-        publishDetection(record, uberDetails)
+        if (!testMode) {
+            publishDetection(record, uberDetails)
+        }
         val persistedAt = SystemClock.elapsedRealtime()
         store.recordPersisted(persistedAt)
         val totalLatencyMs = (persistedAt - eventAt).coerceAtLeast(0L)
         store.recordDetectionLatency(totalLatencyMs)
         store.recordDetectionEngineState("ACTIVE", null)
+        store.recordAutoAcceptDispatch(
+            dispatchResult = dispatchResult,
+            gateResult = gateResult,
+            blocked = autoAccept.realPlatformActionBlocked,
+        )
 
         Log.d(
             TIMING_TAG,
@@ -1021,18 +1104,78 @@ class ShyBlackAccessibilityService : AccessibilityService() {
                 "totalMs=${persistedAt - eventAt}",
         )
 
-        if (autoAcceptWouldRun && actionNode != null) {
-            executeUberAction(actionNode, uberDetails?.actionLabel)
+        if (autoAccept.autoAcceptDecision) {
+            when {
+                autoAccept.realPlatformActionBlocked -> {
+                    // Execution reached the dispatch boundary, but the safety
+                    // gate refused the real Match/Accept/Confirm tap.
+                    store.recordAcceptanceAttempt(
+                        attemptedAt = System.currentTimeMillis(),
+                        verification = "blocked_by_safety_gate",
+                    )
+                    abandon()
+                }
+                actionNode == null -> {
+                    store.recordAcceptanceAttempt(
+                        attemptedAt = System.currentTimeMillis(),
+                        verification = "no_action_node",
+                    )
+                    abandon()
+                }
+                else -> executeUberAction(actionNode, uberDetails?.actionLabel)
+            }
         } else {
             abandon()
         }
 
-        if (eligibility == Eligibility.ELIGIBLE &&
-            reading.fare != null &&
+        if (testMode) {
+            val decisionWallAt = System.currentTimeMillis()
+            store.addAutoAcceptTestResult(
+                AutoAcceptTestResult(
+                    id = record.id,
+                    scenario = settings.autoAcceptTestScenario,
+                    platform = platform.wireName,
+                    fare = reading.fare,
+                    farePaise = reading.farePaise,
+                    confidence = reading.confidence,
+                    eligibility = eligibility.wireName,
+                    autoAcceptDecision = autoAccept.autoAcceptDecision,
+                    dispatchReached = autoAccept.dispatchReached,
+                    safetyGateResult = gateResult,
+                    realPlatformActionBlocked = autoAccept.realPlatformActionBlocked,
+                    realPlatformActionPerformed = autoAccept.realPlatformActionPerformed,
+                    duplicate = duplicate,
+                    detectedAt = now,
+                    decisionAt = decisionWallAt,
+                    detectionLatencyMs = (decidedAt - eventAt).coerceAtLeast(0L),
+                    decisionLatencyMs = (decidedAt - extractedAt).coerceAtLeast(0L),
+                    sourcePackage = packageName,
+                    fingerprint = record.fingerprint,
+                    reason = decisionReason,
+                    actionLabel = uberDetails?.actionLabel,
+                ),
+            )
+            Log.i(
+                AUTO_ACCEPT_TEST_TAG,
+                "RESULT scenario=${settings.autoAcceptTestScenario} " +
+                    "platform=${platform.wireName} farePaise=${reading.farePaise} " +
+                    "confidence=${reading.confidence} eligibility=${eligibility.wireName} " +
+                    "decision=${autoAccept.autoAcceptDecision} " +
+                    "dispatch=${autoAccept.dispatchReached} gate=$gateResult " +
+                    "blocked=${autoAccept.realPlatformActionBlocked} " +
+                    "duplicate=$duplicate recordId=${record.id}",
+            )
+        }
+
+        val notifiedPaise = record.farePaise
+        if (!testMode &&
+            eligibility == Eligibility.ELIGIBLE &&
+            notifiedPaise != null &&
+            notifiedPaise > 0L &&
             settings.notificationsEnabled &&
             store.isMonitoringActive()
         ) {
-            NotificationHelper.showEligibleOffer(this, platform, reading.fare, packageName)
+            NotificationHelper.showEligibleOffer(this, platform, notifiedPaise, packageName)
             store.recordNotified(System.currentTimeMillis())
         }
     }
@@ -1075,10 +1218,7 @@ class ShyBlackAccessibilityService : AccessibilityService() {
         val failureReason: String?,
     )
 
-    private fun inspectRelevantWindows(
-        contextPlatform: RidePlatform? = null,
-        contextPackage: String? = null,
-    ): WindowInspection {
+    private fun inspectRelevantWindows(): WindowInspection {
         val snapshots = mutableListOf<WindowSnapshot>()
         val candidates = mutableListOf<WindowCandidate>()
         val metadata = mutableListOf<WindowMeta>()
@@ -1107,23 +1247,17 @@ class ShyBlackAccessibilityService : AccessibilityService() {
                             ?.trim()
                             ?.lowercase()
                             ?.takeIf { it.isNotEmpty() }
-                        val titlePlatform = platformFromWindowTitle(window.title)
+                        // Platform identity is derived only from the verified
+                        // package name. Window titles are user/app-controlled
+                        // and must never be trusted to attribute a platform.
                         val platform = RidePlatform.fromPackage(packageName)
-                            ?: titlePlatform
                         val self = isSelfPackage(packageName) ||
                             isSelfWindowTitle(window.title)
-                        val potentialOverlay = !self &&
-                            root == null &&
-                            bounds != null &&
-                            isOcrAreaEligible(bounds) &&
-                            isOverlayWindow(window.type)
-                        val inferredPlatform = platform
-                            ?: if (potentialOverlay) contextPlatform else null
                         val skipReason = when {
                             self -> "self"
-                            root == null && potentialOverlay &&
-                                inferredPlatform != null -> "null-root-candidate"
-                            root == null -> "null-root-no-context"
+                            root == null -> "null-root"
+                            packageName != null &&
+                                SecureAppPolicy.isTransient(packageName) -> "transient"
                             platform == null -> "non-ride"
                             platform !in settings.platforms -> "platform-disabled"
                             bounds == null -> "no-bounds"
@@ -1137,7 +1271,7 @@ class ShyBlackAccessibilityService : AccessibilityService() {
                                 bounds = bounds,
                                 rootAvailable = root != null,
                                 isSelf = self,
-                                platform = inferredPlatform,
+                                platform = platform,
                                 skipReason = skipReason,
                             ),
                         )
@@ -1159,26 +1293,6 @@ class ShyBlackAccessibilityService : AccessibilityService() {
                             rootEntries.add(
                                 RootEntry(root, bounds, window.id, window.type),
                             )
-                        } else if (potentialOverlay &&
-                            inferredPlatform != null &&
-                            bounds != null
-                        ) {
-                            val key = "${bounds.left},${bounds.top}," +
-                                "${bounds.right},${bounds.bottom}"
-                            if (seenBounds.add(key)) {
-                                candidates.add(
-                                    WindowCandidate(
-                                        windowId = window.id,
-                                        windowType = window.type,
-                                        packageName = packageName ?: contextPackage,
-                                        platform = inferredPlatform,
-                                        bounds = bounds.toWindowRect(),
-                                        rootAvailable = false,
-                                        textLength = -1,
-                                        isSelf = false,
-                                    ),
-                                )
-                            }
                         }
                     } catch (error: Exception) {
                         failureReason = "Window metadata failed: ${error.message}"
@@ -1419,24 +1533,9 @@ class ShyBlackAccessibilityService : AccessibilityService() {
         }
     }
 
-    private fun isOverlayWindow(windowType: Int): Boolean {
-        return windowType == AccessibilityWindowInfo.TYPE_APPLICATION ||
-            windowType == AccessibilityWindowInfo.TYPE_SYSTEM ||
-            windowType == AccessibilityWindowInfo.TYPE_ACCESSIBILITY_OVERLAY
-    }
-
     private fun isSelfWindowTitle(title: CharSequence?): Boolean {
         val lower = title?.toString()?.trim()?.lowercase().orEmpty()
         return lower.contains("shyblack")
-    }
-
-    private fun platformFromWindowTitle(title: CharSequence?): RidePlatform? {
-        val lower = title?.toString()?.trim()?.lowercase().orEmpty()
-        if (lower.isEmpty()) return null
-        return RidePlatform.entries.firstOrNull { platform ->
-            lower.contains(platform.wireName) ||
-                platform.packageNames.any { lower.contains(it) }
-        }
     }
 
     private fun isSelfPackage(packageName: String?): Boolean {
@@ -1678,6 +1777,7 @@ class ShyBlackAccessibilityService : AccessibilityService() {
         private const val MIN_TEXT_LENGTH = 6
         private const val TIMING_TAG = "ShyBlackTiming"
         private const val DIAG_TAG = "ShyBlackDiag"
+        private const val AUTO_ACCEPT_TEST_TAG = "ShyBlackAutoAcceptTest"
 
         private val UBER_AMOUNT_REGEX = Regex(
             """(?:₹|rs\.?|inr)\s*([0-9][0-9,]*(?:\.[0-9]{1,2})?)""",

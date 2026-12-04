@@ -274,10 +274,49 @@ class FareExtractorTest {
 
     @Test
     fun `platform identification maps known packages`() {
-        assertEquals(RidePlatform.RAPIDO, RidePlatform.fromPackage("com.rapido.passenger"))
         assertEquals(RidePlatform.RAPIDO, RidePlatform.fromPackage("com.rapido.captain"))
         assertEquals(RidePlatform.UBER, RidePlatform.fromPackage("com.ubercab.driver"))
         assertEquals(RidePlatform.OLA, RidePlatform.fromPackage("com.olacabs.oladriver"))
         assertNull(RidePlatform.fromPackage("com.example.notarideapp"))
+    }
+
+    @Test
+    fun `rider and passenger apps are never driver platforms`() {
+        assertNull(RidePlatform.fromPackage("com.rapido.rider"))
+        assertNull(RidePlatform.fromPackage("com.rapido.passenger"))
+        assertNull(RidePlatform.fromPackage("com.olacabs.customer"))
+        assertNull(RidePlatform.fromPackage("com.android.systemui"))
+    }
+
+    @Test
+    fun `spaced rupee glyph is recovered in generic extraction`() {
+        val reading = FareExtractor.extract(
+            "New ride request. Total fare 7 58. Accept ride.",
+            RidePlatform.RAPIDO,
+        )
+
+        assertEquals(58.0, reading.fare!!, 0.001)
+        assertEquals(5800L, reading.farePaise)
+    }
+
+    @Test
+    fun `marked fare is never stripped`() {
+        val reading = FareExtractor.extract(
+            "Total fare \u20B9 750. Accept ride.",
+            RidePlatform.RAPIDO,
+        )
+
+        assertEquals(750.0, reading.fare!!, 0.001)
+        assertEquals(75000L, reading.farePaise)
+    }
+
+    @Test
+    fun `uncorroborated glued glyph fails closed`() {
+        val reading = FareExtractor.extract(
+            "New ride request. Total fare 750. Accept ride.",
+            RidePlatform.RAPIDO,
+        )
+
+        assertNull(reading.fare)
     }
 }

@@ -15,9 +15,134 @@ data class MonitoringSettings(
     val protectedPackages: Set<String> = SecureAppPolicy.defaultPackages,
     val protectedModeEnabled: Boolean = true,
     val automaticAcceptanceEnabled: Boolean = false,
+    val autoAcceptTestMode: Boolean = false,
+    val autoAcceptDecisionEnabled: Boolean = false,
+    val realPlatformActionsAllowed: Boolean = false,
+    val autoAcceptTestScenario: String = "unset",
 ) {
     val minimumFare: Double
         get() = minimumFarePaise / 100.0
+}
+
+data class AutoAcceptTestConfig(
+    val testMode: Boolean,
+    val decisionEnabled: Boolean,
+    val realPlatformActionsAllowed: Boolean,
+    val scenario: String,
+)
+
+data class AutoAcceptTestResult(
+    val id: String,
+    val scenario: String,
+    val platform: String,
+    val fare: Double?,
+    val farePaise: Long?,
+    val confidence: Double,
+    val eligibility: String,
+    val autoAcceptDecision: Boolean,
+    val dispatchReached: Boolean,
+    val safetyGateResult: String,
+    val realPlatformActionBlocked: Boolean,
+    val realPlatformActionPerformed: Boolean,
+    val duplicate: Boolean,
+    val detectedAt: Long,
+    val decisionAt: Long,
+    val detectionLatencyMs: Long,
+    val decisionLatencyMs: Long,
+    val sourcePackage: String?,
+    val fingerprint: String,
+    val reason: String?,
+    val actionLabel: String?,
+) {
+    fun toJson(): JSONObject {
+        return JSONObject()
+            .put("id", id)
+            .put("scenario", scenario)
+            .put("platform", platform)
+            .put("fare", fare ?: JSONObject.NULL)
+            .put("farePaise", farePaise ?: JSONObject.NULL)
+            .put("confidence", confidence)
+            .put("eligibility", eligibility)
+            .put("autoAcceptDecision", autoAcceptDecision)
+            .put("dispatchReached", dispatchReached)
+            .put("safetyGateResult", safetyGateResult)
+            .put("realPlatformActionBlocked", realPlatformActionBlocked)
+            .put("realPlatformActionPerformed", realPlatformActionPerformed)
+            .put("duplicate", duplicate)
+            .put("detectedAt", detectedAt)
+            .put("decisionAt", decisionAt)
+            .put("detectionLatencyMs", detectionLatencyMs)
+            .put("decisionLatencyMs", decisionLatencyMs)
+            .put("sourcePackage", sourcePackage ?: JSONObject.NULL)
+            .put("fingerprint", fingerprint)
+            .put("reason", reason ?: JSONObject.NULL)
+            .put("actionLabel", actionLabel ?: JSONObject.NULL)
+    }
+
+    fun toMap(): Map<String, Any?> {
+        return mapOf(
+            "id" to id,
+            "scenario" to scenario,
+            "platform" to platform,
+            "fare" to fare,
+            "farePaise" to farePaise,
+            "confidence" to confidence,
+            "eligibility" to eligibility,
+            "autoAcceptDecision" to autoAcceptDecision,
+            "dispatchReached" to dispatchReached,
+            "safetyGateResult" to safetyGateResult,
+            "realPlatformActionBlocked" to realPlatformActionBlocked,
+            "realPlatformActionPerformed" to realPlatformActionPerformed,
+            "duplicate" to duplicate,
+            "detectedAt" to detectedAt,
+            "decisionAt" to decisionAt,
+            "detectionLatencyMs" to detectionLatencyMs,
+            "decisionLatencyMs" to decisionLatencyMs,
+            "sourcePackage" to sourcePackage,
+            "fingerprint" to fingerprint,
+            "reason" to reason,
+            "actionLabel" to actionLabel,
+        )
+    }
+
+    companion object {
+        fun fromJson(json: JSONObject): AutoAcceptTestResult {
+            return AutoAcceptTestResult(
+                id = json.optString("id"),
+                scenario = json.optString("scenario", "unset"),
+                platform = json.optString("platform"),
+                fare = if (json.isNull("fare")) null else json.optDouble("fare"),
+                farePaise = if (json.isNull("farePaise")) null else json.optLong("farePaise"),
+                confidence = json.optDouble("confidence", 0.0),
+                eligibility = json.optString("eligibility", "rejected"),
+                autoAcceptDecision = json.optBoolean("autoAcceptDecision", false),
+                dispatchReached = json.optBoolean("dispatchReached", false),
+                safetyGateResult = json.optString("safetyGateResult", "not_reached"),
+                realPlatformActionBlocked = json.optBoolean("realPlatformActionBlocked", false),
+                realPlatformActionPerformed = json.optBoolean(
+                    "realPlatformActionPerformed",
+                    false,
+                ),
+                duplicate = json.optBoolean("duplicate", false),
+                detectedAt = json.optLong("detectedAt", 0L),
+                decisionAt = json.optLong("decisionAt", 0L),
+                detectionLatencyMs = json.optLong("detectionLatencyMs", 0L),
+                decisionLatencyMs = json.optLong("decisionLatencyMs", 0L),
+                sourcePackage = if (json.isNull("sourcePackage")) {
+                    null
+                } else {
+                    json.optString("sourcePackage")
+                },
+                fingerprint = json.optString("fingerprint", ""),
+                reason = if (json.isNull("reason")) null else json.optString("reason"),
+                actionLabel = if (json.isNull("actionLabel")) {
+                    null
+                } else {
+                    json.optString("actionLabel")
+                },
+            )
+        }
+    }
 }
 
 data class DetectionRecord(
@@ -206,6 +331,14 @@ class DetectionStore(context: Context) {
             protectedModeEnabled = prefs.getBoolean(KEY_PROTECTED_MODE, true),
             automaticAcceptanceEnabled =
                 prefs.getBoolean(KEY_AUTOMATIC_ACCEPTANCE, false),
+            autoAcceptTestMode = prefs.getBoolean(KEY_TEST_MODE, false),
+            autoAcceptDecisionEnabled = prefs.getBoolean(KEY_TEST_DECISION, false),
+            // Never allow real taps unless the isolated test configuration has
+            // explicitly opted in. Defaults to false and is forced false by
+            // enableAutoAcceptTestMode().
+            realPlatformActionsAllowed =
+                prefs.getBoolean(KEY_REAL_PLATFORM_ACTIONS_ALLOWED, false),
+            autoAcceptTestScenario = prefs.getString(KEY_TEST_SCENARIO, "unset") ?: "unset",
         )
     }
 
@@ -241,6 +374,113 @@ class DetectionStore(context: Context) {
             .putBoolean(KEY_PROTECTED_MODE, protectedModeEnabled)
             .putBoolean(KEY_AUTOMATIC_ACCEPTANCE, automaticAcceptanceEnabled)
             .apply()
+    }
+
+    @Synchronized
+    fun autoAcceptTestConfig(): AutoAcceptTestConfig = AutoAcceptTestConfig(
+        testMode = prefs.getBoolean(KEY_TEST_MODE, false),
+        decisionEnabled = prefs.getBoolean(KEY_TEST_DECISION, false),
+        realPlatformActionsAllowed =
+            prefs.getBoolean(KEY_REAL_PLATFORM_ACTIONS_ALLOWED, false),
+        scenario = prefs.getString(KEY_TEST_SCENARIO, "unset") ?: "unset",
+    )
+
+    /**
+     * Enables the isolated Auto Accept test decision. Real platform actions are
+     * always forced OFF, so the pipeline can reach the execution-dispatch
+     * boundary while the safety gate blocks every real Match/Accept/Confirm tap.
+     * Production preferences are not modified by this method.
+     */
+    @Synchronized
+    fun enableAutoAcceptTestMode(scenario: String? = null) {
+        prefs.edit()
+            .putBoolean(KEY_TEST_MODE, true)
+            .putBoolean(KEY_TEST_DECISION, true)
+            .putBoolean(KEY_REAL_PLATFORM_ACTIONS_ALLOWED, false)
+            .putString(KEY_TEST_SCENARIO, scenario?.takeIf { it.isNotBlank() } ?: "unset")
+            .apply()
+    }
+
+    @Synchronized
+    fun setAutoAcceptTestScenario(scenario: String?) {
+        prefs.edit()
+            .putString(KEY_TEST_SCENARIO, scenario?.takeIf { it.isNotBlank() } ?: "unset")
+            .apply()
+    }
+
+    @Synchronized
+    fun disableAutoAcceptTestMode() {
+        prefs.edit()
+            .putBoolean(KEY_TEST_MODE, false)
+            .putBoolean(KEY_TEST_DECISION, false)
+            .putBoolean(KEY_REAL_PLATFORM_ACTIONS_ALLOWED, false)
+            .apply()
+    }
+
+    @Synchronized
+    fun isDuplicateTestOffer(
+        platform: String,
+        fingerprint: String,
+        detectedAt: Long,
+    ): Boolean {
+        val existing = readTestResultsJson()
+        val entries = sequence {
+            for (index in 0 until existing.length()) {
+                val item = existing.optJSONObject(index) ?: continue
+                yield(
+                    OfferDedupePolicy.Entry(
+                        platform = item.optString("platform"),
+                        fingerprint = item.optString("fingerprint"),
+                        detectedAt = item.optLong("detectedAt", 0L),
+                    ),
+                )
+            }
+        }
+        return OfferDedupePolicy.isDuplicate(
+            platform = platform,
+            fingerprint = fingerprint,
+            detectedAt = detectedAt,
+            existing = entries,
+        )
+    }
+
+    @Synchronized
+    fun addAutoAcceptTestResult(result: AutoAcceptTestResult) {
+        val existing = readTestResultsJson()
+        existing.put(result.toJson())
+        while (existing.length() > MAX_TEST_RESULTS) {
+            existing.remove(0)
+        }
+        prefs.edit().putString(KEY_TEST_RESULTS, existing.toString()).apply()
+    }
+
+    @Synchronized
+    fun peekAutoAcceptTestResults(limit: Int = MAX_TEST_RESULTS): List<Map<String, Any?>> {
+        val array = readTestResultsJson()
+        val result = mutableListOf<Map<String, Any?>>()
+        val count = minOf(array.length(), limit)
+        for (index in 0 until count) {
+            val item = array.optJSONObject(index) ?: continue
+            result.add(AutoAcceptTestResult.fromJson(item).toMap())
+        }
+        return result
+    }
+
+    @Synchronized
+    fun clearAutoAcceptTestResults() {
+        prefs.edit().putString(KEY_TEST_RESULTS, "[]").apply()
+    }
+
+    @Synchronized
+    fun autoAcceptTestResultCount(): Int = readTestResultsJson().length()
+
+    private fun readTestResultsJson(): JSONArray {
+        val raw = prefs.getString(KEY_TEST_RESULTS, "[]") ?: "[]"
+        return try {
+            JSONArray(raw)
+        } catch (_: Exception) {
+            JSONArray()
+        }
     }
 
     @Synchronized
@@ -723,33 +963,82 @@ class DetectionStore(context: Context) {
                 KEY_HEALTH_ACCEPTANCE_VERIFICATION,
                 "automaticAcceptanceUnavailable",
             ),
+            "productionAutoAcceptEnabled" to prefs.getBoolean(
+                KEY_AUTOMATIC_ACCEPTANCE,
+                false,
+            ),
+            "autoAcceptTestMode" to prefs.getBoolean(KEY_TEST_MODE, false),
+            "autoAcceptTestDecisionEnabled" to prefs.getBoolean(KEY_TEST_DECISION, false),
+            "realPlatformActionsAllowed" to prefs.getBoolean(
+                KEY_REAL_PLATFORM_ACTIONS_ALLOWED,
+                false,
+            ),
+            "autoAcceptTestScenario" to prefs.getString(KEY_TEST_SCENARIO, "unset"),
+            "autoAcceptTestResultCount" to readTestResultsJson().length(),
+            "autoAcceptDispatchCount" to prefs.getLong(KEY_DIAG_AUTO_ACCEPT_DISPATCH, 0L),
+            "autoAcceptSafetyGateBlockedCount" to prefs.getLong(
+                KEY_DIAG_AUTO_ACCEPT_BLOCKED,
+                0L,
+            ),
+            "autoAcceptLastDispatchResult" to prefs.getString(
+                KEY_DIAG_AUTO_ACCEPT_LAST_DISPATCH,
+                null,
+            ),
+            "autoAcceptLastGateResult" to prefs.getString(
+                KEY_DIAG_AUTO_ACCEPT_LAST_GATE,
+                null,
+            ),
         )
+    }
+
+    @Synchronized
+    fun recordAutoAcceptDispatch(
+        dispatchResult: String,
+        gateResult: String,
+        blocked: Boolean,
+    ) {
+        val editor = prefs.edit()
+            .putString(KEY_DIAG_AUTO_ACCEPT_LAST_DISPATCH, dispatchResult)
+            .putString(KEY_DIAG_AUTO_ACCEPT_LAST_GATE, gateResult)
+        if (dispatchResult != "not_reached") {
+            editor.putLong(
+                KEY_DIAG_AUTO_ACCEPT_DISPATCH,
+                prefs.getLong(KEY_DIAG_AUTO_ACCEPT_DISPATCH, 0L) + 1L,
+            )
+        }
+        if (blocked) {
+            editor.putLong(
+                KEY_DIAG_AUTO_ACCEPT_BLOCKED,
+                prefs.getLong(KEY_DIAG_AUTO_ACCEPT_BLOCKED, 0L) + 1L,
+            )
+        }
+        editor.apply()
     }
 
     @Synchronized
     fun addPending(record: DetectionRecord): Boolean {
         val existing = readPendingJson()
         val now = record.detectedAt
-
-        for (index in 0 until existing.length()) {
-            val item = existing.optJSONObject(index) ?: continue
-            val itemPlatform = item.optString("platform")
-            if (itemPlatform != record.platform.wireName) continue
-            val itemFingerprint = item.optString("fingerprint")
-            val sameFingerprint = record.fingerprint.isNotEmpty() &&
-                itemFingerprint == record.fingerprint
-            val age = kotlin.math.abs(now - item.optLong("detectedAt", 0L))
-            // The same stable fingerprint inside two minutes is the same offer
-            // being re-inspected (ETAs and timers change, the card does not).
-            if (sameFingerprint && age < 120_000L) {
-                return false
+        val entries = sequence {
+            for (index in 0 until existing.length()) {
+                val item = existing.optJSONObject(index) ?: continue
+                yield(
+                    OfferDedupePolicy.Entry(
+                        platform = item.optString("platform"),
+                        fingerprint = item.optString("fingerprint"),
+                        detectedAt = item.optLong("detectedAt", 0L),
+                    ),
+                )
             }
-            // Short safety net for identical fares delivered by duplicate
-            // accessibility events before the fingerprint stabilises.
-            val itemFare = if (item.isNull("farePaise")) null else item.optLong("farePaise")
-            if (record.farePaise != null && itemFare == record.farePaise && age < 12_000L) {
-                return false
-            }
+        }
+        if (OfferDedupePolicy.isDuplicate(
+                platform = record.platform.wireName,
+                fingerprint = record.fingerprint,
+                detectedAt = now,
+                existing = entries,
+            )
+        ) {
+            return false
         }
 
         existing.put(record.toJson())
@@ -813,6 +1102,7 @@ class DetectionStore(context: Context) {
         const val DEFAULT_MINIMUM_FARE = 50.0
         const val DEFAULT_MINIMUM_FARE_PAISE = 5_000L
         private const val MAX_PENDING = 200
+        private const val MAX_TEST_RESULTS = 300
         private const val HEARTBEAT_TIMEOUT_MS = 20_000L
 
         private const val PREFS_NAME = "shyblack_detection_store"
@@ -825,6 +1115,12 @@ class DetectionStore(context: Context) {
         private const val KEY_PROTECTED_PACKAGES = "protected_packages"
         private const val KEY_PROTECTED_MODE = "protected_mode_enabled"
         private const val KEY_AUTOMATIC_ACCEPTANCE = "automatic_acceptance_enabled"
+        private const val KEY_TEST_MODE = "auto_accept_test_mode"
+        private const val KEY_TEST_DECISION = "auto_accept_decision_enabled"
+        private const val KEY_REAL_PLATFORM_ACTIONS_ALLOWED =
+            "real_platform_actions_allowed"
+        private const val KEY_TEST_SCENARIO = "auto_accept_test_scenario"
+        private const val KEY_TEST_RESULTS = "auto_accept_test_results"
         private const val KEY_SECURE_APP_ACTIVE = "secure_app_active"
         private const val KEY_SECURE_APP_PACKAGE = "secure_app_package"
         private const val KEY_MANUAL_UPI_PROTECTION = "manual_upi_protection"
@@ -902,6 +1198,11 @@ class DetectionStore(context: Context) {
         private const val KEY_HEALTH_MAX_LATENCY_MS = "health_max_latency_ms"
         private const val KEY_HEALTH_LAST_ACCEPTANCE_ATTEMPT = "health_last_acceptance_attempt"
         private const val KEY_HEALTH_ACCEPTANCE_VERIFICATION = "health_acceptance_verification"
+        private const val KEY_DIAG_AUTO_ACCEPT_DISPATCH = "diag_auto_accept_dispatch_count"
+        private const val KEY_DIAG_AUTO_ACCEPT_BLOCKED = "diag_auto_accept_blocked_count"
+        private const val KEY_DIAG_AUTO_ACCEPT_LAST_DISPATCH =
+            "diag_auto_accept_last_dispatch"
+        private const val KEY_DIAG_AUTO_ACCEPT_LAST_GATE = "diag_auto_accept_last_gate"
     }
 }
 

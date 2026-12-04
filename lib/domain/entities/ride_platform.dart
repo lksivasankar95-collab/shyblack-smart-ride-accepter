@@ -14,24 +14,16 @@ extension RidePlatformX on RidePlatform {
   };
 
   String get packageName => switch (this) {
-    RidePlatform.rapido => 'com.rapido.passenger',
+    RidePlatform.rapido => 'com.rapido.captain',
     RidePlatform.uber => 'com.ubercab.driver',
     RidePlatform.ola => 'com.olacabs.driver',
   };
 
   List<String> get knownPackages => switch (this) {
-    RidePlatform.rapido => const [
-      'com.rapido.passenger',
-      'com.rapido.rider',
-      'com.rapido.driver',
-      'com.rapido.captain',
-    ],
-    RidePlatform.uber => const ['com.ubercab.driver', 'com.ubercab'],
-    RidePlatform.ola => const [
-      'com.olacabs.driver',
-      'com.olacabs.customer',
-      'com.olacabs.oladriver',
-    ],
+    // Rider/passenger apps must never be treated as driver offer sources.
+    RidePlatform.rapido => const ['com.rapido.captain'],
+    RidePlatform.uber => const ['com.ubercab.driver'],
+    RidePlatform.ola => const ['com.olacabs.driver', 'com.olacabs.oladriver'],
   };
 }
 

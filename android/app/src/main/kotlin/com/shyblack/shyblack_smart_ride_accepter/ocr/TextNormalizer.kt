@@ -12,6 +12,11 @@ object TextNormalizer {
         RegexOption.IGNORE_CASE,
     )
     private val clockTime = Regex("""\b[0-9]{1,2}:[0-9]{2}(?::[0-9]{2})?\b""")
+    private val phoneNumber = Regex("""(?<!\d)(?:\+?\d[\s-]?){10,13}(?!\d)""")
+    private val longNumericId = Regex("""(?<!\d)\d{6,}(?!\d)""")
+    private val otpCode = Regex(
+        """(?i)\b(?:otp|o\.t\.p|verification code|code)\s*[:#-]?\s*\d{4,6}\b""",
+    )
 
     fun normalize(text: String): String {
         return text
@@ -35,6 +40,12 @@ object TextNormalizer {
             .replace(currencyAmount, " <fare> ")
             .replace(clockTime, " <time> ")
             .replace(durationOrDistance, " <dyn> ")
+            // Order/booking IDs, phone numbers and verification codes are not
+            // part of the offer identity and can vary between reads of the
+            // same card. Route numbers and short house numbers are kept.
+            .replace(phoneNumber, " <phone> ")
+            .replace(longNumericId, " <id> ")
+            .replace(otpCode, " <otp> ")
         return base.replace(Regex("\\s+"), " ").trim()
     }
 

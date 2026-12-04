@@ -1,6 +1,7 @@
 package com.shyblack.shyblack_smart_ride_accepter.accessibility
 
 import com.shyblack.shyblack_smart_ride_accepter.platform.FareReading
+import com.shyblack.shyblack_smart_ride_accepter.platform.RupeeMisreadRecovery
 
 data class UberOrderDetails(
     val fare: Double?,
@@ -33,6 +34,13 @@ object UberOrderDetectionEngine {
         """(?:₹|ரூபாய்|ரூ\.?|rs\.?|inr|rupees?)\s*([0-9][0-9,]*(?:\.[0-9]{1,2})?)""",
         RegexOption.IGNORE_CASE,
     )
+
+    // ML Kit's Latin recogniser frequently renders the rupee glyph (₹) as a
+    // digit such as "7" (e.g. "₹58" -> "7 58", "₹116.93" -> "7 116.93"). When
+    // no currency-marked amount is found, fall back to bare decimal amounts
+    // that are plausible fares so a genuine offer is not dropped.
+    private val looseAmountRegex = Regex("""(?<![0-9.])([0-9]{1,6}\.[0-9]{2})(?![0-9])""")
+    private const val MIN_LOOSE_FARE_PAISE = 1000L
     private val valueAfterLabel = Regex(
         """(?is)(pickup|drop|trip).{0,40}?([0-9]+(?:\.[0-9]+)?\s*(?:min(?:ute)?s?|km))""",
     )
@@ -107,12 +115,46 @@ object UberOrderDetectionEngine {
         }
         val normalized = text.replace('\u00A0', ' ')
         val candidates = mutableListOf<Pair<Long, IntRange>>()
+        val currencyRanges = mutableListOf<IntRange>()
         for (match in currencyRegex.findAll(normalized)) {
             val paise = parseAmountPaise(match.groupValues[1]) ?: continue
             candidates.add(paise to match.range)
+            currencyRanges.add(match.range)
+        }
+        val markedPaise = candidates.map { it.first }.toSet()
+        val recovery = RupeeMisreadRecovery.analyze(
+            normalized,
+            markedPaise,
+            currencyRanges,
+        )
+        for (recovered in recovery.recovered) {
+            candidates.add(recovered.paise to recovered.range)
+        }
+        for (match in looseAmountRegex.findAll(normalized)) {
+            if (currencyRanges.any { match.range.first >= it.first && match.range.last <= it.last }) {
+                continue
+            }
+            if (recovery.excludedRanges.any {
+                    match.range.first >= it.first && match.range.last <= it.last
+                }
+            ) {
+                continue
+            }
+            val paise = parseAmountPaise(match.groupValues[1]) ?: continue
+            if (paise < MIN_LOOSE_FARE_PAISE) continue
+            candidates.add(paise to match.range)
         }
         if (candidates.isEmpty()) {
-            return FareSelection(null, false, "No currency-denominated fare found", 0.0)
+            return FareSelection(
+                null,
+                false,
+                if (recovery.hasUncorroborated) {
+                    "Unverified rupee-glyph amount; manual review required"
+                } else {
+                    "No currency-denominated fare found"
+                },
+                0.0,
+            )
         }
 
         data class Scored(val farePaise: Long, val score: Int)

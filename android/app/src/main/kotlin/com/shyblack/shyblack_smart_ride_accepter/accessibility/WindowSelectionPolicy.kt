@@ -58,6 +58,7 @@ data class OcrPlan(
     val candidateWindowId: Int?,
     val candidateRootAvailable: Boolean,
     val packageName: String?,
+    val platform: RidePlatform?,
 )
 
 /**
@@ -104,19 +105,10 @@ object OcrTargetSelector {
             .toList()
 
         val best = usable.maxByOrNull { it.second.area }
-        if (best == null) {
-            val screen = display ?: return null
-            if (screen.width < minWidth || screen.height < minHeight) return null
-            val crop = screen.bottomBand(bottomFraction)
-            return OcrPlan(
-                crop = crop,
-                masks = masks.mapNotNull { it.intersect(crop) },
-                source = "bottom-fallback",
-                candidateWindowId = null,
-                candidateRootAvailable = false,
-                packageName = null,
-            )
-        }
+        // Fail closed: without a verified window there is nothing safe to
+        // OCR. A whole-display bottom band would mix unrelated apps and the
+        // notification shade into an offer, so it is deliberately not used.
+        if (best == null) return null
 
         val candidate = best.first
         val bounds = best.second
@@ -134,6 +126,7 @@ object OcrTargetSelector {
             candidateWindowId = candidate.windowId,
             candidateRootAvailable = candidate.rootAvailable,
             packageName = candidate.packageName,
+            platform = candidate.platform,
         )
     }
 }

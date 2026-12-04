@@ -5,10 +5,13 @@ import android.accessibilityservice.AccessibilityServiceInfo
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.database.DatabaseUtils
+import android.database.sqlite.SQLiteDatabase
 import android.net.Uri
 import android.os.Build
 import android.os.PowerManager
 import android.provider.Settings
+import android.util.Log
 import android.view.accessibility.AccessibilityManager
 import androidx.core.app.ActivityCompat
 import androidx.core.app.NotificationManagerCompat
@@ -25,6 +28,9 @@ import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodCall
 import io.flutter.plugin.common.MethodChannel
 import io.flutter.plugin.common.EventChannel
+import org.json.JSONArray
+import org.json.JSONObject
+import java.security.MessageDigest
 
 class MainActivity : FlutterActivity() {
     private lateinit var store: DetectionStore
@@ -33,6 +39,13 @@ class MainActivity : FlutterActivity() {
         super.onCreate(savedInstanceState)
         store = DetectionStore(this)
         NotificationHelper.ensureChannels(this)
+        applyControlIntent(intent)
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        applyControlIntent(intent)
     }
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
@@ -142,29 +155,8 @@ class MainActivity : FlutterActivity() {
             }
 
             "startMonitoring" -> {
-                val settings = store.loadSettings()
-                if (settings.platforms.isEmpty() || !isAccessibilityServiceEnabled()) {
-                    result.success(false)
-                    return
-                }
-                if (store.isManualUpiProtectionActive()) {
-                    store.setManualUpiProtection(false)
-                    ShyBlackAccessibilityService.onUpiProtectionChanged()
-                }
-                val status = store.status()
-                if (status == DetectionStore.STATUS_RUNNING ||
-                    status == DetectionStore.STATUS_PAUSED ||
-                    status == DetectionStore.STATUS_STARTING
-                ) {
-                    refreshServiceIfRunning()
-                    result.success(true)
-                    return
-                }
-                store.setStatus(DetectionStore.STATUS_STARTING)
-                val intent = Intent(this, MonitoringForegroundService::class.java)
-                    .setAction(MonitoringActions.ACTION_START)
                 try {
-                    ContextCompat.startForegroundService(this, intent)
+                    result.success(startMonitoringInternal())
                 } catch (error: Exception) {
                     store.setStatus(DetectionStore.STATUS_ERROR)
                     result.error(
@@ -172,9 +164,7 @@ class MainActivity : FlutterActivity() {
                         "Unable to start the monitoring service: ${error.message}",
                         null,
                     )
-                    return
                 }
-                result.success(true)
             }
 
             "pauseMonitoring" -> {
@@ -244,7 +234,195 @@ class MainActivity : FlutterActivity() {
                 result.success(null)
             }
 
+            "enableAutoAcceptTestMode" -> {
+                store.enableAutoAcceptTestMode(call.argument<String>("scenario"))
+                ShyBlackAccessibilityService.refreshEventFilter()
+                result.success(autoAcceptTestConfigMap())
+            }
+
+            "disableAutoAcceptTestMode" -> {
+                store.disableAutoAcceptTestMode()
+                result.success(null)
+            }
+
+            "getAutoAcceptTestConfig" -> result.success(autoAcceptTestConfigMap())
+
+            "setAutoAcceptTestScenario" -> {
+                store.setAutoAcceptTestScenario(call.argument<String>("scenario"))
+                result.success(autoAcceptTestConfigMap())
+            }
+
+            "getAutoAcceptTestResults" -> result.success(store.peekAutoAcceptTestResults())
+
+            "clearAutoAcceptTestResults" -> {
+                store.clearAutoAcceptTestResults()
+                result.success(null)
+            }
+
+            "dumpAutoAcceptState" -> {
+                dumpAutoAcceptState()
+                result.success(null)
+            }
+
             else -> result.notImplemented()
+        }
+    }
+
+    private fun startMonitoringInternal(): Boolean {
+        val settings = store.loadSettings()
+        if (settings.platforms.isEmpty() || !isAccessibilityServiceEnabled()) {
+            return false
+        }
+        if (store.isManualUpiProtectionActive()) {
+            store.setManualUpiProtection(false)
+            ShyBlackAccessibilityService.onUpiProtectionChanged()
+        }
+        val status = store.status()
+        if (status == DetectionStore.STATUS_RUNNING ||
+            status == DetectionStore.STATUS_PAUSED ||
+            status == DetectionStore.STATUS_STARTING
+        ) {
+            refreshServiceIfRunning()
+            return true
+        }
+        store.setStatus(DetectionStore.STATUS_STARTING)
+        val intent = Intent(this, MonitoringForegroundService::class.java)
+            .setAction(MonitoringActions.ACTION_START)
+        ContextCompat.startForegroundService(this, intent)
+        return true
+    }
+
+    private fun autoAcceptTestConfigMap(): Map<String, Any?> {
+        val config = store.autoAcceptTestConfig()
+        return mapOf(
+            "testMode" to config.testMode,
+            "decisionEnabled" to config.decisionEnabled,
+            "realPlatformActionsAllowed" to config.realPlatformActionsAllowed,
+            "scenario" to config.scenario,
+            "productionAutoAcceptEnabled" to store.loadSettings().automaticAcceptanceEnabled,
+        )
+    }
+
+    /**
+     * Operator control channel for the isolated E2E test. It is intentionally
+     * restricted to non-destructive actions: test mode always forces real
+     * platform actions OFF, so it can never accept a genuine ride.
+     */
+    private fun applyControlIntent(intent: Intent?) {
+        val extras = intent?.extras ?: return
+        var changed = false
+        if (extras.containsKey("auto_accept_test_mode")) {
+            if (extras.getBoolean("auto_accept_test_mode", false)) {
+                store.enableAutoAcceptTestMode(extras.getString("auto_accept_test_scenario"))
+            } else {
+                store.disableAutoAcceptTestMode()
+            }
+            changed = true
+        }
+        if (extras.containsKey("auto_accept_test_scenario")) {
+            store.setAutoAcceptTestScenario(extras.getString("auto_accept_test_scenario"))
+            changed = true
+        }
+        if (extras.getBoolean("clear_auto_accept_test_results", false)) {
+            store.clearAutoAcceptTestResults()
+        }
+        if (extras.getBoolean("start_monitoring", false)) {
+            startMonitoringInternal()
+        }
+        if (extras.getBoolean("stop_monitoring", false)) {
+            sendServiceAction(MonitoringActions.ACTION_STOP)
+        }
+        if (changed) {
+            ShyBlackAccessibilityService.refreshEventFilter()
+            Log.i(TEST_TAG, "CONFIG ${autoAcceptTestConfigMap()}")
+        }
+        if (extras.getBoolean("dump_auto_accept_state", false)) {
+            dumpAutoAcceptState()
+        }
+    }
+
+    private fun dumpAutoAcceptState() {
+        val settings = store.loadSettings()
+        val diagnostics = JSONObject()
+        store.diagnostics().forEach { (key, value) ->
+            diagnostics.put(key, value ?: JSONObject.NULL)
+        }
+        val payload = JSONObject()
+            .put("productionAutoAcceptEnabled", settings.automaticAcceptanceEnabled)
+            .put("testMode", settings.autoAcceptTestMode)
+            .put("testDecisionEnabled", settings.autoAcceptDecisionEnabled)
+            .put("realPlatformActionsAllowed", settings.realPlatformActionsAllowed)
+            .put("scenario", settings.autoAcceptTestScenario)
+            .put("minimumFarePaise", settings.minimumFarePaise)
+            .put(
+                "platforms",
+                JSONArray(settings.platforms.map { it.wireName }),
+            )
+            .put("monitoringStatus", store.effectiveStatus())
+            .put("pendingCount", store.pendingCount())
+            .put("testResultCount", store.autoAcceptTestResultCount())
+            .put("database", JSONObject(databaseSnapshot()))
+            .put("diagnostics", diagnostics)
+        Log.i(TEST_TAG, "STATE $payload")
+        store.peekAutoAcceptTestResults().forEach { record ->
+            val json = JSONObject()
+            record.forEach { (key, value) ->
+                json.put(key, value ?: JSONObject.NULL)
+            }
+            Log.i(TEST_TAG, "RESULT $json")
+        }
+    }
+
+    private fun databaseSnapshot(): Map<String, Any?> {
+        val path = getDatabasePath(DATABASE_NAME)
+        if (!path.exists()) return mapOf("exists" to false)
+        var database: SQLiteDatabase? = null
+        return try {
+            database = SQLiteDatabase.openDatabase(
+                path.path,
+                null,
+                SQLiteDatabase.OPEN_READONLY,
+            )
+            val total = DatabaseUtils.longForQuery(
+                database,
+                "SELECT COUNT(*) FROM offers",
+                null,
+            )
+            val genuine = DatabaseUtils.longForQuery(
+                database,
+                "SELECT COUNT(*) FROM offers WHERE validity = 'genuine'",
+                null,
+            )
+            val digest = MessageDigest.getInstance("SHA-256")
+            val builder = StringBuilder()
+            database.rawQuery(
+                "SELECT id, detected_at, platform, fare, eligibility, validity " +
+                    "FROM offers ORDER BY detected_at, id",
+                null,
+            ).use { cursor ->
+                while (cursor.moveToNext()) {
+                    builder.append(cursor.getString(0)).append('|')
+                        .append(cursor.getLong(1)).append('|')
+                        .append(cursor.getString(2)).append('|')
+                        .append(if (cursor.isNull(3)) "" else cursor.getDouble(3)).append('|')
+                        .append(cursor.getString(4)).append('|')
+                        .append(cursor.getString(5)).append('\n')
+                }
+            }
+            digest.update(builder.toString().toByteArray())
+            val hash = digest.digest().joinToString("") {
+                "%02x".format(it.toInt() and 0xff)
+            }
+            mapOf(
+                "exists" to true,
+                "offers" to total,
+                "genuine" to genuine,
+                "sha256" to hash,
+            )
+        } catch (error: Exception) {
+            mapOf("exists" to true, "error" to error.message)
+        } finally {
+            database?.close()
         }
     }
 
@@ -330,6 +508,8 @@ class MainActivity : FlutterActivity() {
         private const val CHANNEL_NAME = "com.shyblack.ride/control"
         private const val EVENTS_CHANNEL_NAME = "com.shyblack.ride/events"
         private const val NOTIFICATION_PERMISSION_REQUEST = 9001
+        private const val TEST_TAG = "ShyBlackAutoAcceptTest"
+        private const val DATABASE_NAME = "shyblack_smart_ride.db"
         private const val SHYBLACK_ACCESSIBILITY_SERVICE =
             "com.shyblack.shyblack_smart_ride_accepter.accessibility.ShyBlackAccessibilityService"
     }

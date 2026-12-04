@@ -127,12 +127,12 @@ object NotificationHelper {
     fun showEligibleOffer(
         context: Context,
         platform: RidePlatform,
-        fare: Double,
+        farePaise: Long,
         sourcePackage: String? = null,
     ) {
         if (!NotificationManagerCompat.from(context).areNotificationsEnabled()) return
 
-        val fareLabel = formatPaise(rupeesToPaise(fare))
+        val fareLabel = formatPaise(farePaise)
         val title = "$fareLabel offer • ${platform.displayName}"
         val returnIntent = rideAppIntent(context, sourcePackage) ?: openAppIntent(context)
         val returnLabel = if (sourcePackage == null) {
@@ -221,9 +221,6 @@ object NotificationHelper {
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
     }
-
-    private fun rupeesToPaise(value: Double): Long =
-        kotlin.math.round(value * 100.0).toLong()
 
     private fun formatPaise(paise: Long): String {
         val absolute = kotlin.math.abs(paise)
