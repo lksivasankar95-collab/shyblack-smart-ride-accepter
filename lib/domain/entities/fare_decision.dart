@@ -2,11 +2,11 @@ enum Eligibility { eligible, ignored, rejected, manualReview }
 
 extension EligibilityX on Eligibility {
   String get label => switch (this) {
-        Eligibility.eligible => 'Eligible',
-        Eligibility.ignored => 'Ignored',
-        Eligibility.rejected => 'Rejected',
-        Eligibility.manualReview => 'Manual review',
-      };
+    Eligibility.eligible => 'Eligible',
+    Eligibility.ignored => 'Ignored',
+    Eligibility.rejected => 'Rejected',
+    Eligibility.manualReview => 'Manual review',
+  };
 
   String get storageValue => name;
 

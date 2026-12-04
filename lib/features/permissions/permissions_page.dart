@@ -80,10 +80,11 @@ class _PermissionsPageState extends ConsumerState<PermissionsPage>
                 width: 44,
                 height: 44,
                 decoration: BoxDecoration(
-                  color: (permissions.readyForMonitoring
-                          ? AppColors.neon
-                          : AppColors.warning)
-                      .withValues(alpha: 0.1),
+                  color:
+                      (permissions.readyForMonitoring
+                              ? AppColors.neon
+                              : AppColors.warning)
+                          .withValues(alpha: 0.1),
                   borderRadius: BorderRadius.circular(13),
                 ),
                 child: Icon(
@@ -154,8 +155,7 @@ class _PermissionsPageState extends ConsumerState<PermissionsPage>
           description:
               'Alerts you when an eligible offer is detected. No auto-accept is performed.',
           granted: permissions.notificationsEnabled,
-          actionLabel:
-              permissions.notificationsEnabled ? 'Manage' : 'Allow',
+          actionLabel: permissions.notificationsEnabled ? 'Manage' : 'Allow',
           onAction: () async {
             if (permissions.notificationsEnabled) {
               await notifier.openNotificationSettings();
@@ -302,8 +302,7 @@ class _PermissionCard extends StatelessWidget {
                           style: TextStyle(
                             fontSize: 9.5,
                             fontWeight: FontWeight.w700,
-                            color:
-                                granted ? AppColors.neon : AppColors.warning,
+                            color: granted ? AppColors.neon : AppColors.warning,
                           ),
                         ),
                       ],
@@ -335,12 +334,16 @@ class _PermissionCard extends StatelessWidget {
                       ? AppColors.border
                       : AppColors.neon.withValues(alpha: 0.4),
                 ),
-                foregroundColor:
-                    granted ? AppColors.textSecondary : AppColors.neon,
+                foregroundColor: granted
+                    ? AppColors.textSecondary
+                    : AppColors.neon,
               ),
               child: Text(
                 actionLabel,
-                style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w800),
+                style: const TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w800,
+                ),
               ),
             ),
           ),

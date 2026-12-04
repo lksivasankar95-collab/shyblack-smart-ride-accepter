@@ -176,10 +176,7 @@ class AppTheme {
           foregroundColor: AppColors.textPrimary,
           minimumSize: const Size(0, 54),
           side: const BorderSide(color: AppColors.border),
-          textStyle: const TextStyle(
-            fontWeight: FontWeight.w700,
-            fontSize: 15,
-          ),
+          textStyle: const TextStyle(fontWeight: FontWeight.w700, fontSize: 15),
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(16),
           ),

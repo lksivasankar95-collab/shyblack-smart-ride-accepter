@@ -33,5 +33,5 @@ class PermissionsController extends AsyncNotifier<PermissionsState> {
 
 final permissionsProvider =
     AsyncNotifierProvider<PermissionsController, PermissionsState>(
-  PermissionsController.new,
-);
+      PermissionsController.new,
+    );

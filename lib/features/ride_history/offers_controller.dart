@@ -22,9 +22,7 @@ class OffersController extends AsyncNotifier<List<RideOffer>> {
     var added = 0;
     for (final detection in detections) {
       if (detection.id.isEmpty) continue;
-      final since = detection.detectedAt.subtract(
-        const Duration(seconds: 120),
-      );
+      final since = detection.detectedAt.subtract(const Duration(seconds: 120));
       final duplicate = await repository.existsRecent(
         fingerprint: detection.fingerprint,
         platform: detection.platform.name,
@@ -55,8 +53,8 @@ class OffersController extends AsyncNotifier<List<RideOffer>> {
           ? AcceptanceResult.driverConfirmed
           : AcceptanceResult.driverDeclined,
       acceptanceState: accepted
-          ? AcceptanceState.acceptedConfirmed
-          : AcceptanceState.acceptanceFailed,
+          ? AcceptanceState.acceptanceUnverified
+          : AcceptanceState.dismissed,
     );
     await refresh();
   }

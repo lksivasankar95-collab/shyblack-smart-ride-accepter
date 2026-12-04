@@ -2,7 +2,7 @@ import '../entities/monitoring_state.dart';
 
 class MonitoringSession {
   MonitoringSession({MonitoringStatus initial = MonitoringStatus.stopped})
-      : _status = initial;
+    : _status = initial;
 
   MonitoringStatus _status;
   String _message = 'Monitoring is stopped.';

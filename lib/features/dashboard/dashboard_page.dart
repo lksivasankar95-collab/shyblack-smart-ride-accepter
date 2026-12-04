@@ -26,8 +26,8 @@ class DashboardPage extends ConsumerWidget {
     final settings = ref.watch(settingsProvider).value;
     final monitoring = ref.watch(monitoringProvider);
     final stats = ref.watch(dashboardStatsProvider);
-    final permissions = ref.watch(permissionsProvider).value ??
-        const PermissionsState();
+    final permissions =
+        ref.watch(permissionsProvider).value ?? const PermissionsState();
     final minimumFare = settings?.minimumFare ?? 50;
     final platforms = settings?.enabledPlatforms ?? {};
 
@@ -117,7 +117,8 @@ class DashboardPage extends ConsumerWidget {
                     _ActionTile(
                       icon: Icons.currency_rupee_rounded,
                       title: 'Fare settings',
-                      subtitle: 'Minimum ${settings?.minimumFareLabel ?? '₹50'}',
+                      subtitle:
+                          'Minimum ${settings?.minimumFareLabel ?? '₹50'}',
                       onTap: () => _open(context, const FareSettingsPage()),
                     ),
                     const _TileDivider(),
@@ -127,9 +128,10 @@ class DashboardPage extends ConsumerWidget {
                       subtitle: platforms.isEmpty
                           ? 'No platforms selected'
                           : platforms
-                              .map((platform) => platform.label)
-                              .join(' • '),
-                      onTap: () => _open(context, const PlatformSelectionPage()),
+                                .map((platform) => platform.label)
+                                .join(' • '),
+                      onTap: () =>
+                          _open(context, const PlatformSelectionPage()),
                     ),
                     const _TileDivider(),
                     _ActionTile(
@@ -203,7 +205,7 @@ class DashboardPage extends ConsumerWidget {
                           ),
                           SizedBox(height: 4),
                           Text(
-                            'Screen text is parsed on your phone. No screenshots are stored or uploaded. Automatic Confirm/Match remains disabled unless explicitly enabled.',
+                            'Screen text is parsed on your phone. No screenshots are stored or uploaded. Automatic decisions are opt-in and real actions remain separately safety-gated.',
                             style: TextStyle(
                               fontSize: 11.5,
                               height: 1.45,
@@ -263,8 +265,9 @@ class _StatusHero extends StatelessWidget {
         end: Alignment.bottomRight,
         colors: [Color(0xFF122018), AppColors.card],
       ),
-      borderColor:
-          running ? AppColors.neon.withValues(alpha: 0.4) : AppColors.border,
+      borderColor: running
+          ? AppColors.neon.withValues(alpha: 0.4)
+          : AppColors.border,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [

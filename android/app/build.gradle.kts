@@ -4,6 +4,17 @@ plugins {
     id("dev.flutter.flutter-gradle-plugin")
 }
 
+val releaseKeystorePath = System.getenv("SHYBLACK_KEYSTORE_PATH")
+val releaseKeyAlias = System.getenv("SHYBLACK_KEY_ALIAS")
+val releaseStorePassword = System.getenv("SHYBLACK_KEYSTORE_PASSWORD")
+val releaseKeyPassword = System.getenv("SHYBLACK_KEY_PASSWORD")
+val releaseSigningConfigured = listOf(
+    releaseKeystorePath,
+    releaseKeyAlias,
+    releaseStorePassword,
+    releaseKeyPassword,
+).all { !it.isNullOrBlank() }
+
 android {
     namespace = "com.shyblack.shyblack_smart_ride_accepter"
     compileSdk = flutter.compileSdkVersion
@@ -22,11 +33,26 @@ android {
         versionName = flutter.versionName
     }
 
+    signingConfigs {
+        create("release") {
+            if (releaseSigningConfigured) {
+                storeFile = file(requireNotNull(releaseKeystorePath))
+                storePassword = releaseStorePassword
+                keyAlias = releaseKeyAlias
+                keyPassword = releaseKeyPassword
+            }
+        }
+    }
+
     buildTypes {
         release {
-            // Signed with debug keys so a release APK can be produced locally.
-            // Replace with a private signing config before store distribution.
-            signingConfig = signingConfigs.getByName("debug")
+            // Release credentials are supplied only through the build
+            // environment. Debug signing remains limited to debug builds.
+            signingConfig = if (releaseSigningConfigured) {
+                signingConfigs.getByName("release")
+            } else {
+                null
+            }
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(
@@ -50,4 +76,16 @@ dependencies {
 
 flutter {
     source = "../.."
+}
+
+tasks.configureEach {
+    if (name == "packageRelease" || name == "bundleRelease") {
+        doFirst {
+            check(releaseSigningConfigured) {
+                "Release signing is not configured. Set SHYBLACK_KEYSTORE_PATH, " +
+                    "SHYBLACK_KEY_ALIAS, SHYBLACK_KEYSTORE_PASSWORD, and " +
+                    "SHYBLACK_KEY_PASSWORD in the authorized build environment."
+            }
+        }
+    }
 }

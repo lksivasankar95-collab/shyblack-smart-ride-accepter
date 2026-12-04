@@ -235,23 +235,29 @@ void main() {
       expect(offers.first.acceptanceResult, AcceptanceResult.driverConfirmed);
     });
 
-    test('persists the explicit acceptance state', () async {
-      await offerRepository.insert(offer());
-      var offers = await offerRepository.query();
-      expect(
-        offers.first.acceptanceState,
-        AcceptanceState.driverActionRequired,
-      );
+    test(
+      'driver report cannot elevate an offer to verified acceptance',
+      () async {
+        await offerRepository.insert(offer());
+        var offers = await offerRepository.query();
+        expect(
+          offers.first.acceptanceState,
+          AcceptanceState.driverActionRequired,
+        );
 
-      await offerRepository.updateDriverConfirmation(
-        id: 'offer-1',
-        confirmation: DriverConfirmation.confirmed,
-        acceptanceResult: AcceptanceResult.driverConfirmed,
-        acceptanceState: AcceptanceState.acceptedConfirmed,
-      );
-      offers = await offerRepository.query();
-      expect(offers.first.acceptanceState, AcceptanceState.acceptedConfirmed);
-    });
+        await offerRepository.updateDriverConfirmation(
+          id: 'offer-1',
+          confirmation: DriverConfirmation.confirmed,
+          acceptanceResult: AcceptanceResult.driverConfirmed,
+          acceptanceState: AcceptanceState.acceptedConfirmed,
+        );
+        offers = await offerRepository.query();
+        expect(
+          offers.first.acceptanceState,
+          AcceptanceState.acceptanceUnverified,
+        );
+      },
+    );
 
     test('keeps same-fare offers with different fingerprints', () async {
       await offerRepository.insert(
@@ -268,6 +274,23 @@ void main() {
       await offerRepository.insert(offer());
       await offerRepository.clear();
       expect(await offerRepository.query(), isEmpty);
+    });
+
+    test('clears legacy migration backup data', () async {
+      await database.execute(
+        'CREATE TABLE offers_backup_v3 AS SELECT * FROM offers',
+      );
+      await offerRepository.insert(offer());
+      await database.execute(
+        'INSERT INTO offers_backup_v3 SELECT * FROM offers',
+      );
+
+      await offerRepository.clear();
+
+      final backup = await database.rawQuery(
+        'SELECT COUNT(*) AS count FROM offers_backup_v3',
+      );
+      expect(backup.single['count'], 0);
     });
   });
 
@@ -353,9 +376,10 @@ void main() {
 
     test('dashboard counts only verified accepts', () async {
       await offerRepository.insert(
-        offer(id: 'verified', fingerprint: 'verified').copyWith(
-          acceptanceState: AcceptanceState.acceptedConfirmed,
-        ),
+        offer(
+          id: 'verified',
+          fingerprint: 'verified',
+        ).copyWith(acceptanceState: AcceptanceState.acceptedConfirmed),
       );
       await offerRepository.insert(
         offer(

@@ -7,9 +7,7 @@ void main() {
   group('Decision rule examples', () {
     test('₹80 rules are generated from the current minimum', () {
       final rules = buildDecisionRuleExamples(80);
-      final byLabel = {
-        for (final rule in rules) rule.fareLabel: rule,
-      };
+      final byLabel = {for (final rule in rules) rule.fareLabel: rule};
 
       expect(byLabel['₹35']?.eligibility, Eligibility.ignored);
       expect(byLabel['₹49.99']?.eligibility, Eligibility.ignored);
@@ -25,9 +23,7 @@ void main() {
       for (final minimum in [30.0, 50.0, 75.0, 80.0, 100.0, 150.0]) {
         final rules = buildDecisionRuleExamples(minimum);
         final equalLabel = formatPaise(rupeesToPaise(minimum));
-        final equal = rules.firstWhere(
-          (rule) => rule.fareLabel == equalLabel,
-        );
+        final equal = rules.firstWhere((rule) => rule.fareLabel == equalLabel);
         expect(equal.eligibility, Eligibility.eligible);
         expect(equal.description, 'Equal to your minimum');
 
@@ -47,9 +43,7 @@ void main() {
 
     test('decimal minimum keeps exact paise boundaries', () {
       final rules = buildDecisionRuleExamples(79.99);
-      final byLabel = {
-        for (final rule in rules) rule.fareLabel: rule,
-      };
+      final byLabel = {for (final rule in rules) rule.fareLabel: rule};
       expect(byLabel['₹79.98']?.eligibility, Eligibility.ignored);
       expect(byLabel['₹79.99']?.eligibility, Eligibility.eligible);
       expect(byLabel['₹80']?.eligibility, Eligibility.eligible);

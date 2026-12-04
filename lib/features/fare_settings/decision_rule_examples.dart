@@ -32,9 +32,8 @@ List<DecisionRuleExample> buildDecisionRuleExamples(double minimumFare) {
       minimumFarePaise: minimumPaise,
     );
     final description = switch (decision.eligibility) {
-      Eligibility.eligible => paise == minimumPaise
-          ? 'Equal to your minimum'
-          : 'Above your minimum',
+      Eligibility.eligible =>
+        paise == minimumPaise ? 'Equal to your minimum' : 'Above your minimum',
       Eligibility.ignored => 'Below your minimum',
       Eligibility.rejected ||
       Eligibility.manualReview => 'Fails closed, never accepted',
@@ -45,8 +44,7 @@ List<DecisionRuleExample> buildDecisionRuleExamples(double minimumFare) {
         resultLabel: switch (decision.eligibility) {
           Eligibility.eligible => 'Eligible',
           Eligibility.ignored => 'Ignored',
-          Eligibility.rejected ||
-          Eligibility.manualReview => 'Rejected',
+          Eligibility.rejected || Eligibility.manualReview => 'Rejected',
         },
         description: description,
         eligibility: decision.eligibility,

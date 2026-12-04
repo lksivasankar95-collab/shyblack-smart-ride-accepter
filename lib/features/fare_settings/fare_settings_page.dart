@@ -52,7 +52,9 @@ class _FareFormState extends ConsumerState<_FareForm> {
   @override
   void initState() {
     super.initState();
-    _controller = TextEditingController(text: _formatFare(widget.settings.minimumFare));
+    _controller = TextEditingController(
+      text: _formatFare(widget.settings.minimumFare),
+    );
   }
 
   @override
@@ -89,7 +91,8 @@ class _FareFormState extends ConsumerState<_FareForm> {
     if (text.isEmpty) return 'Enter a minimum fare.';
     final parsed = _parse(text);
     if (parsed == null) return 'Use a valid rupee amount (up to 2 decimals).';
-    if (parsed > 100000) return 'Fare looks too high. Enter an amount below ₹1,00,000.';
+    if (parsed > 100000)
+      return 'Fare looks too high. Enter an amount below ₹1,00,000.';
     return null;
   }
 
@@ -318,19 +321,13 @@ class _RuleRow extends StatelessWidget {
             width: 78,
             child: Text(
               fare,
-              style: const TextStyle(
-                fontSize: 13,
-                fontWeight: FontWeight.w800,
-              ),
+              style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w800),
             ),
           ),
           Expanded(
             child: Text(
               description,
-              style: const TextStyle(
-                fontSize: 11,
-                color: AppColors.textMuted,
-              ),
+              style: const TextStyle(fontSize: 11, color: AppColors.textMuted),
             ),
           ),
           Text(

@@ -1394,8 +1394,12 @@ class ShyBlackAccessibilityService : AccessibilityService() {
                     0,
                     onConfirmNode = { confirmAvailable = true },
                     onActionNode = { label, node ->
+                        // The traversal root is recycled before evaluation is
+                        // dispatched to the worker. Retain an independent node
+                        // handle and release any earlier candidate.
+                        actionNode?.recycle()
                         actionLabel = label
-                        actionNode = node
+                        actionNode = AccessibilityNodeInfo.obtain(node)
                     },
                 )
                 val text = TextNormalizer.normalize(builder.toString())
@@ -1743,16 +1747,9 @@ class ShyBlackAccessibilityService : AccessibilityService() {
                     onActionNode,
                 )
             } finally {
-                val childText = (
-                    child.text?.toString().orEmpty() + " " +
-                        child.contentDescription?.toString().orEmpty()
-                    ).lowercase()
-                val childIsAction = child.isVisibleToUser &&
-                    child.isClickable &&
-                    actionLabelFor(childText) != null
-                if (!childIsAction) {
-                    child.recycle()
-                }
+                // Action candidates are copied by onActionNode, so every
+                // traversal-owned child can and must be released here.
+                child.recycle()
             }
         }
     }

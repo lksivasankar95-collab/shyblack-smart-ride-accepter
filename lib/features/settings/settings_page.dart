@@ -153,9 +153,9 @@ class SettingsPage extends ConsumerWidget {
                     ),
                     _SwitchTile(
                       icon: Icons.block_rounded,
-                      title: 'Automatic acceptance',
+                      title: 'Automatic acceptance decisions',
                       subtitle:
-                          'Opt in to Confirm/Match only for eligible Uber orders',
+                          'Evaluate eligible Uber offers. Real platform actions remain separately blocked.',
                       value: settings.automaticAcceptanceEnabled,
                       onChanged: (value) => ref
                           .read(settingsProvider.notifier)
@@ -263,7 +263,7 @@ class SettingsPage extends ConsumerWidget {
                     const Divider(height: 1, color: AppColors.border),
                     const SizedBox(height: 14),
                     const Text(
-                      'ShyBlack filters ride offers using the fare floor you configure. Automatic acceptance is opt-in and occurs only after validation of an accessible Confirm/Match button.',
+                      'ShyBlack filters ride offers using the fare floor you configure. Automatic decision checks are opt-in; real platform actions remain protected by a separate safety gate.',
                       style: TextStyle(
                         fontSize: 11,
                         height: 1.5,

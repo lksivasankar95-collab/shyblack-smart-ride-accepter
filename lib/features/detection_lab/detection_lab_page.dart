@@ -97,10 +97,7 @@ class DetectionLabPage extends StatelessWidget {
                 children: [
                   Text(
                     'Why this matters',
-                    style: TextStyle(
-                      fontSize: 13,
-                      fontWeight: FontWeight.w800,
-                    ),
+                    style: TextStyle(fontSize: 13, fontWeight: FontWeight.w800),
                   ),
                   SizedBox(height: 8),
                   Text(
@@ -204,8 +201,10 @@ class _SampleCardState extends ConsumerState<_SampleCard> {
                   left: 12,
                   top: 12,
                   child: Container(
-                    padding:
-                        const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 9,
+                      vertical: 5,
+                    ),
                     decoration: BoxDecoration(
                       color: AppColors.background.withValues(alpha: 0.78),
                       borderRadius: BorderRadius.circular(8),
@@ -230,8 +229,10 @@ class _SampleCardState extends ConsumerState<_SampleCard> {
                   right: 12,
                   top: 12,
                   child: Container(
-                    padding:
-                        const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 9,
+                      vertical: 5,
+                    ),
                     decoration: BoxDecoration(
                       color: AppColors.background.withValues(alpha: 0.78),
                       borderRadius: BorderRadius.circular(8),
@@ -334,9 +335,7 @@ class _SampleCardState extends ConsumerState<_SampleCard> {
                               ),
                             ),
                             const Spacer(),
-                            EligibilityPill(
-                              eligibility: decision.eligibility,
-                            ),
+                            EligibilityPill(eligibility: decision.eligibility),
                           ],
                         ),
                         const SizedBox(height: 8),

@@ -15,11 +15,7 @@ class HomeShell extends StatefulWidget {
 class _HomeShellState extends State<HomeShell> {
   int _index = 0;
 
-  static const _pages = [
-    DashboardPage(),
-    RideHistoryPage(),
-    SettingsPage(),
-  ];
+  static const _pages = [DashboardPage(), RideHistoryPage(), SettingsPage()];
 
   @override
   Widget build(BuildContext context) {

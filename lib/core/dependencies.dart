@@ -22,7 +22,9 @@ final settingsRepositoryProvider = FutureProvider<SettingsRepository>((
   return SqliteSettingsRepository(database);
 });
 
-final offersRepositoryProvider = FutureProvider<RideOfferRepository>((ref) async {
+final offersRepositoryProvider = FutureProvider<RideOfferRepository>((
+  ref,
+) async {
   final database = await ref.watch(databaseProvider.future);
   return SqliteRideOfferRepository(database);
 });

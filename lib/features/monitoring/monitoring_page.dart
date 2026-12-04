@@ -19,8 +19,8 @@ class MonitoringPage extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final monitoring = ref.watch(monitoringProvider);
-    final permissions = ref.watch(permissionsProvider).value ??
-        const PermissionsState();
+    final permissions =
+        ref.watch(permissionsProvider).value ?? const PermissionsState();
     final offers = ref.watch(offersProvider).value ?? const <RideOffer>[];
     final recent = offers.take(5).toList();
 
@@ -109,7 +109,8 @@ class MonitoringPage extends ConsumerWidget {
                         Expanded(
                           child: _MiniStat(
                             label: 'MINIMUM',
-                            value: monitoring.minimumFare ==
+                            value:
+                                monitoring.minimumFare ==
                                     monitoring.minimumFare.roundToDouble()
                                 ? '₹${monitoring.minimumFare.toStringAsFixed(0)}'
                                 : '₹${monitoring.minimumFare.toStringAsFixed(2)}',
@@ -119,7 +120,8 @@ class MonitoringPage extends ConsumerWidget {
                         Expanded(
                           child: _MiniStat(
                             label: 'PLATFORMS',
-                            value: '${monitoring.enabledPlatforms.length} active',
+                            value:
+                                '${monitoring.enabledPlatforms.length} active',
                           ),
                         ),
                         const SizedBox(width: 10),
@@ -128,9 +130,9 @@ class MonitoringPage extends ConsumerWidget {
                             label: 'LAST SYNC',
                             value: monitoring.lastSyncAt == null
                                 ? '—'
-                                : DateFormat('hh:mm:ss').format(
-                                    monitoring.lastSyncAt!,
-                                  ),
+                                : DateFormat(
+                                    'hh:mm:ss',
+                                  ).format(monitoring.lastSyncAt!),
                           ),
                         ),
                       ],
@@ -160,7 +162,7 @@ class MonitoringPage extends ConsumerWidget {
                 icon: Icons.pan_tool_alt_outlined,
                 color: AppColors.info,
                 message:
-                    'Eligible offers generate a local alert. Automatic Confirm/Match is opt-in and remains disabled unless you enable it.',
+                    'Eligible offers generate a local alert. Automatic decision checks are opt-in; real Confirm/Match actions remain separately safety-gated.',
               ),
               const SizedBox(height: 22),
               SectionHeader(
@@ -274,10 +276,7 @@ class _MiniStat extends StatelessWidget {
             value,
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
-            style: const TextStyle(
-              fontSize: 11.5,
-              fontWeight: FontWeight.w800,
-            ),
+            style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w800),
           ),
         ],
       ),
@@ -326,8 +325,9 @@ class _RecentOffer extends StatelessWidget {
             style: TextStyle(
               fontSize: 17,
               fontWeight: FontWeight.w900,
-              color:
-                  offer.isEligible ? AppColors.neon : AppColors.textSecondary,
+              color: offer.isEligible
+                  ? AppColors.neon
+                  : AppColors.textSecondary,
             ),
           ),
           const SizedBox(width: 9),

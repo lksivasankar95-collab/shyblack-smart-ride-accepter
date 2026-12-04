@@ -106,13 +106,13 @@ class _PlatformCard extends StatelessWidget {
   final ValueChanged<bool> onChanged;
 
   String get _description => switch (platform) {
-        RidePlatform.rapido =>
-          'Detects Rapido ride request cards and extracts the displayed fare.',
-        RidePlatform.uber =>
-          'Detects Uber trip offers and extracts the displayed fare.',
-        RidePlatform.ola =>
-          'Detects Ola ride requests and extracts the displayed fare.',
-      };
+    RidePlatform.rapido =>
+      'Detects Rapido ride request cards and extracts the displayed fare.',
+    RidePlatform.uber =>
+      'Detects Uber trip offers and extracts the displayed fare.',
+    RidePlatform.ola =>
+      'Detects Ola ride requests and extracts the displayed fare.',
+  };
 
   @override
   Widget build(BuildContext context) {

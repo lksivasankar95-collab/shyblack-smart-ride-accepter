@@ -56,19 +56,11 @@
             android:value="2" />
     </application>
 
+    <!-- Required by NotificationHelper to resolve only supported driver apps. -->
     <queries>
-        <intent>
-            <action android:name="android.intent.action.PROCESS_TEXT" />
-            <data android:mimeType="text/plain" />
-        </intent>
-        <package android:name="com.rapido.passenger" />
-        <package android:name="com.rapido.rider" />
-        <package android:name="com.rapido.driver" />
         <package android:name="com.rapido.captain" />
         <package android:name="com.ubercab.driver" />
-        <package android:name="com.ubercab" />
         <package android:name="com.olacabs.driver" />
-        <package android:name="com.olacabs.customer" />
         <package android:name="com.olacabs.oladriver" />
     </queries>
 </manifest>

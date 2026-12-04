@@ -231,10 +231,7 @@ class _UpiSafetyFormState extends ConsumerState<_UpiSafetyForm> {
                 const SizedBox(height: 8),
                 const Text(
                   'Start monitoring before activating UPI protection.',
-                  style: TextStyle(
-                    fontSize: 10,
-                    color: AppColors.textMuted,
-                  ),
+                  style: TextStyle(fontSize: 10, color: AppColors.textMuted),
                 ),
               ],
             ],
@@ -278,7 +275,10 @@ class _UpiSafetyFormState extends ConsumerState<_UpiSafetyForm> {
               OutlinedButton.icon(
                 onPressed: () =>
                     ref.read(nativeBridgeProvider).openAccessibilitySettings(),
-                icon: const Icon(Icons.settings_accessibility_rounded, size: 18),
+                icon: const Icon(
+                  Icons.settings_accessibility_rounded,
+                  size: 18,
+                ),
                 label: const Text('Open Accessibility settings'),
               ),
             ],

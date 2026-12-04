@@ -4,6 +4,7 @@ import android.Manifest
 import android.accessibilityservice.AccessibilityServiceInfo
 import android.content.Context
 import android.content.Intent
+import android.content.pm.ApplicationInfo
 import android.content.pm.PackageManager
 import android.database.DatabaseUtils
 import android.database.sqlite.SQLiteDatabase
@@ -19,6 +20,7 @@ import androidx.core.content.ContextCompat
 import com.shyblack.shyblack_smart_ride_accepter.accessibility.ShyBlackAccessibilityService
 import com.shyblack.shyblack_smart_ride_accepter.database.DetectionStore
 import com.shyblack.shyblack_smart_ride_accepter.platform.RidePlatform
+import com.shyblack.shyblack_smart_ride_accepter.platform.OperatorControlPolicy
 import com.shyblack.shyblack_smart_ride_accepter.platform.SecureAppPolicy
 import com.shyblack.shyblack_smart_ride_accepter.service.MonitoringActions
 import com.shyblack.shyblack_smart_ride_accepter.service.MonitoringForegroundService
@@ -343,6 +345,8 @@ class MainActivity : FlutterActivity() {
      * platform actions OFF, so it can never accept a genuine ride.
      */
     private fun applyControlIntent(intent: Intent?) {
+        val debuggable = applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE != 0
+        if (!OperatorControlPolicy.allowsIntentControls(debuggable)) return
         val extras = intent?.extras ?: return
         var changed = false
         if (extras.containsKey("auto_accept_test_mode")) {

@@ -131,12 +131,12 @@ class StatusPill extends StatelessWidget {
   final MonitoringStatus status;
 
   Color get _color => switch (status) {
-        MonitoringStatus.running => AppColors.neon,
-        MonitoringStatus.paused => AppColors.warning,
-        MonitoringStatus.starting => AppColors.info,
-        MonitoringStatus.error => AppColors.danger,
-        MonitoringStatus.stopped => AppColors.textMuted,
-      };
+    MonitoringStatus.running => AppColors.neon,
+    MonitoringStatus.paused => AppColors.warning,
+    MonitoringStatus.starting => AppColors.info,
+    MonitoringStatus.error => AppColors.danger,
+    MonitoringStatus.stopped => AppColors.textMuted,
+  };
 
   @override
   Widget build(BuildContext context) {
@@ -157,10 +157,7 @@ class StatusPill extends StatelessWidget {
               color: _color,
               shape: BoxShape.circle,
               boxShadow: [
-                BoxShadow(
-                  color: _color.withValues(alpha: 0.6),
-                  blurRadius: 7,
-                ),
+                BoxShadow(color: _color.withValues(alpha: 0.6), blurRadius: 7),
               ],
             ),
           ),
@@ -186,11 +183,11 @@ class EligibilityPill extends StatelessWidget {
   final Eligibility eligibility;
 
   Color get _color => switch (eligibility) {
-        Eligibility.eligible => AppColors.neon,
-        Eligibility.ignored => AppColors.textMuted,
-        Eligibility.rejected => AppColors.danger,
-        Eligibility.manualReview => AppColors.warning,
-      };
+    Eligibility.eligible => AppColors.neon,
+    Eligibility.ignored => AppColors.textMuted,
+    Eligibility.rejected => AppColors.danger,
+    Eligibility.manualReview => AppColors.warning,
+  };
 
   @override
   Widget build(BuildContext context) {
@@ -221,10 +218,10 @@ class PlatformDot extends StatelessWidget {
   final double size;
 
   Color get color => switch (platform) {
-        RidePlatform.rapido => const Color(0xFFFFD54F),
-        RidePlatform.uber => const Color(0xFFB8C4CE),
-        RidePlatform.ola => const Color(0xFF9EE7FF),
-      };
+    RidePlatform.rapido => const Color(0xFFFFD54F),
+    RidePlatform.uber => const Color(0xFFB8C4CE),
+    RidePlatform.ola => const Color(0xFF9EE7FF),
+  };
 
   @override
   Widget build(BuildContext context) {
@@ -237,11 +234,7 @@ class PlatformDot extends StatelessWidget {
 }
 
 class PlatformChip extends StatelessWidget {
-  const PlatformChip({
-    super.key,
-    required this.platform,
-    this.enabled = true,
-  });
+  const PlatformChip({super.key, required this.platform, this.enabled = true});
 
   final RidePlatform platform;
   final bool enabled;
@@ -256,7 +249,9 @@ class PlatformChip extends StatelessWidget {
             : AppColors.card.withValues(alpha: 0.4),
         borderRadius: BorderRadius.circular(9),
         border: Border.all(
-          color: enabled ? AppColors.border : AppColors.border.withValues(alpha: 0.4),
+          color: enabled
+              ? AppColors.border
+              : AppColors.border.withValues(alpha: 0.4),
         ),
       ),
       child: Row(
@@ -391,10 +386,7 @@ class StatCard extends StatelessWidget {
             const SizedBox(height: 2),
             Text(
               caption!,
-              style: const TextStyle(
-                fontSize: 10,
-                color: AppColors.textMuted,
-              ),
+              style: const TextStyle(fontSize: 10, color: AppColors.textMuted),
             ),
           ],
         ],
@@ -454,7 +446,10 @@ class InfoBanner extends StatelessWidget {
               ),
               child: Text(
                 actionLabel!,
-                style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w800),
+                style: const TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w800,
+                ),
               ),
             ),
         ],
@@ -488,8 +483,9 @@ class PrimaryButton extends StatelessWidget {
       style: FilledButton.styleFrom(
         backgroundColor: color ?? AppColors.neon,
         foregroundColor: foreground ?? const Color(0xFF001B0D),
-        disabledBackgroundColor:
-            (color ?? AppColors.neon).withValues(alpha: 0.4),
+        disabledBackgroundColor: (color ?? AppColors.neon).withValues(
+          alpha: 0.4,
+        ),
       ),
       icon: loading
           ? const SizedBox(
@@ -567,10 +563,7 @@ class EmptyState extends StatelessWidget {
             Text(
               title,
               textAlign: TextAlign.center,
-              style: const TextStyle(
-                fontSize: 15,
-                fontWeight: FontWeight.w800,
-              ),
+              style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w800),
             ),
             const SizedBox(height: 6),
             Text(
@@ -590,11 +583,7 @@ class EmptyState extends StatelessWidget {
 }
 
 class ScreenTitle extends StatelessWidget {
-  const ScreenTitle({
-    super.key,
-    required this.title,
-    required this.subtitle,
-  });
+  const ScreenTitle({super.key, required this.title, required this.subtitle});
 
   final String title;
   final String subtitle;

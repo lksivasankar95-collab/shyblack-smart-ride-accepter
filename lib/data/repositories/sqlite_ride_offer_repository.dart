@@ -95,11 +95,12 @@ class SqliteRideOfferRepository implements RideOfferRepository {
   }) async {
     // A driver-reported confirmation is not proof that Uber accepted the
     // order, so it is recorded as unverified rather than as ACCEPTED.
-    final state =
-        acceptanceState ??
-        (confirmation == DriverConfirmation.confirmed
-            ? AcceptanceState.acceptanceUnverified
-            : AcceptanceState.dismissed);
+    // Never allow a caller to elevate a local driver report to a verified
+    // platform acceptance. Only evidence produced by the native platform
+    // verification path may write acceptedConfirmed.
+    final state = confirmation == DriverConfirmation.confirmed
+        ? AcceptanceState.acceptanceUnverified
+        : (acceptanceState ?? AcceptanceState.dismissed);
     await _db.update(
       'offers',
       {
@@ -118,15 +119,41 @@ class SqliteRideOfferRepository implements RideOfferRepository {
 
   @override
   Future<void> clear() async {
-    await _db.delete('offers');
+    await _db.transaction((txn) async {
+      await txn.delete('offers');
+      if (await _hasLegacyBackup(txn)) {
+        await txn.delete('offers_backup_v3');
+      }
+    });
   }
 
   @override
   Future<void> deleteOlderThan(DateTime cutoff) async {
-    await _db.delete(
-      'offers',
-      where: 'detected_at < ?',
-      whereArgs: [cutoff.millisecondsSinceEpoch],
+    final cutoffMillis = cutoff.millisecondsSinceEpoch;
+    await _db.transaction((txn) async {
+      await txn.delete(
+        'offers',
+        where: 'detected_at < ?',
+        whereArgs: [cutoffMillis],
+      );
+      if (await _hasLegacyBackup(txn)) {
+        await txn.delete(
+          'offers_backup_v3',
+          where: 'detected_at < ?',
+          whereArgs: [cutoffMillis],
+        );
+      }
+    });
+  }
+
+  Future<bool> _hasLegacyBackup(DatabaseExecutor executor) async {
+    final rows = await executor.query(
+      'sqlite_master',
+      columns: const ['name'],
+      where: 'type = ? AND name = ?',
+      whereArgs: const ['table', 'offers_backup_v3'],
+      limit: 1,
     );
+    return rows.isNotEmpty;
   }
 }

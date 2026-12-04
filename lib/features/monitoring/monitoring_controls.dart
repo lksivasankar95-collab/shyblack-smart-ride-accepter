@@ -38,9 +38,19 @@ class _MonitoringControlBarState extends ConsumerState<MonitoringControlBar> {
   Future<void> _start() async {
     if (_busy) return;
     setState(() => _busy = true);
-    final started = await ref.read(monitoringProvider.notifier).start();
+    bool started;
+    try {
+      started = await ref.read(monitoringProvider.notifier).start();
+    } catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Monitoring could not start: $error')),
+      );
+      return;
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
     if (!mounted) return;
-    setState(() => _busy = false);
     if (started) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Monitoring started on this device.')),

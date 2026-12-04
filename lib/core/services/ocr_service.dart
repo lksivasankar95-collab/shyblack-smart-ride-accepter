@@ -14,8 +14,8 @@ class OcrResult {
 
 class OcrService {
   OcrService({TextRecognizer? recognizer})
-      : _recognizer =
-            recognizer ?? TextRecognizer(script: TextRecognitionScript.latin);
+    : _recognizer =
+          recognizer ?? TextRecognizer(script: TextRecognitionScript.latin);
 
   final TextRecognizer _recognizer;
 
