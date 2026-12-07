@@ -150,6 +150,8 @@ class MainActivity : FlutterActivity() {
                 val protectedMode = call.argument<Boolean>("upiProtectionEnabled") ?: true
                 val automaticAcceptance =
                     call.argument<Boolean>("automaticAcceptanceEnabled") ?: false
+                val maxPickupDistanceKm =
+                    (call.argument<Any>("maxPickupDistanceKm") as? Number)?.toDouble()
                 store.saveSettings(
                     minimumFare,
                     platforms,
@@ -159,6 +161,7 @@ class MainActivity : FlutterActivity() {
                     protectedMode,
                     minimumFarePaise,
                     automaticAcceptance,
+                    maxPickupDistanceKm,
                 )
                 ShyBlackAccessibilityService.refreshEventFilter()
                 refreshServiceIfRunning()
@@ -221,6 +224,7 @@ class MainActivity : FlutterActivity() {
                         "status" to store.effectiveStatus(),
                         "minimumFare" to settings.minimumFare,
                         "minimumFarePaise" to settings.minimumFarePaise,
+                        "maxPickupDistanceKm" to settings.maxPickupDistanceKm,
                         "enabledPlatforms" to settings.platforms.map { it.wireName },
                         "overlayVisible" to store.isOverlayVisible(),
                         "upiProtectionActive" to (

@@ -4,6 +4,7 @@ import 'ride_platform.dart';
 class AppSettings {
   const AppSettings({
     this.minimumFare = 50,
+    this.maxPickupDistanceKm = defaultMaxPickupDistanceKm,
     this.enabledPlatforms = const {
       RidePlatform.rapido,
       RidePlatform.uber,
@@ -18,6 +19,13 @@ class AppSettings {
   });
 
   static const double defaultMinimumFare = 50;
+
+  static const double defaultMaxPickupDistanceKm = 2;
+
+  static const double maxPickupDistanceLimitKm = 50;
+
+  static bool isValidPickupDistance(double value) =>
+      value.isFinite && value > 0 && value <= maxPickupDistanceLimitKm;
 
   static const Set<String> defaultSecurePackages = {
     'com.google.android.apps.nbu.paisa.user',
@@ -40,6 +48,7 @@ class AppSettings {
   }
 
   final double minimumFare;
+  final double maxPickupDistanceKm;
   final Set<RidePlatform> enabledPlatforms;
   final bool notificationsEnabled;
   final bool overlayEnabled;
@@ -59,6 +68,7 @@ class AppSettings {
 
   AppSettings copyWith({
     double? minimumFare,
+    double? maxPickupDistanceKm,
     Set<RidePlatform>? enabledPlatforms,
     bool? notificationsEnabled,
     bool? overlayEnabled,
@@ -69,6 +79,7 @@ class AppSettings {
   }) {
     return AppSettings(
       minimumFare: minimumFare ?? this.minimumFare,
+      maxPickupDistanceKm: maxPickupDistanceKm ?? this.maxPickupDistanceKm,
       enabledPlatforms: enabledPlatforms ?? this.enabledPlatforms,
       notificationsEnabled: notificationsEnabled ?? this.notificationsEnabled,
       overlayEnabled: overlayEnabled ?? this.overlayEnabled,
@@ -81,4 +92,12 @@ class AppSettings {
   }
 
   String get minimumFareLabel => formatRupees(minimumFare);
+
+  String get maxPickupDistanceLabel {
+    final value = maxPickupDistanceKm;
+    final text = value == value.roundToDouble()
+        ? value.toStringAsFixed(0)
+        : value.toStringAsFixed(2);
+    return '$text km';
+  }
 }

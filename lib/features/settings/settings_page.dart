@@ -7,6 +7,7 @@ import '../../core/widgets/shy_widgets.dart';
 import '../diagnostics/diagnostics_page.dart';
 import '../fare_settings/fare_settings_page.dart';
 import '../permissions/permissions_page.dart';
+import '../pickup_distance/pickup_distance_settings_page.dart';
 import '../upi_safety/upi_safety_page.dart';
 
 class SettingsPage extends ConsumerWidget {
@@ -86,6 +87,22 @@ class SettingsPage extends ConsumerWidget {
                       onTap: () => Navigator.of(context).push(
                         MaterialPageRoute<void>(
                           builder: (_) => const FareSettingsPage(),
+                        ),
+                      ),
+                    ),
+                    const Divider(
+                      height: 1,
+                      indent: 62,
+                      color: AppColors.border,
+                    ),
+                    _NavTile(
+                      icon: Icons.near_me_outlined,
+                      title: 'Pickup distance',
+                      subtitle: settings.maxPickupDistanceLabel,
+                      onTap: () => Navigator.of(context).push(
+                        MaterialPageRoute<void>(
+                          builder: (_) =>
+                              const PickupDistanceSettingsPage(),
                         ),
                       ),
                     ),

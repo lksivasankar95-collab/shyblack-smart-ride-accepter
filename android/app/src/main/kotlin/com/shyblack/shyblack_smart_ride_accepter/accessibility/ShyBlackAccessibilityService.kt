@@ -1018,12 +1018,25 @@ class ShyBlackAccessibilityService : AccessibilityService() {
             reason = reading.reason,
             at = extractedAt,
         )
-        val eligibility = FareExtractor.decide(
+        val baseEligibility = FareExtractor.decide(
             farePaise = reading.farePaise,
             confidence = reading.confidence,
             minimumFarePaise = settings.minimumFarePaise,
             ambiguous = reading.ambiguous,
         )
+        val pickupDistanceKm = PickupDistancePolicy.resolve(
+            text,
+            uberDetails?.pickupDistance,
+        )
+        val pickupExceeds = PickupDistancePolicy.exceedsLimit(
+            pickupDistanceKm,
+            settings.maxPickupDistanceKm,
+        )
+        val eligibility = if (pickupExceeds) {
+            Eligibility.REJECTED
+        } else {
+            baseEligibility
+        }
         val decidedAt = SystemClock.elapsedRealtime()
         val fareLabel = reading.fare?.let {
             String.format(java.util.Locale.US, "₹%.2f", it)
@@ -1032,8 +1045,13 @@ class ShyBlackAccessibilityService : AccessibilityService() {
         val decisionReason = when (eligibility) {
             Eligibility.ELIGIBLE -> "Fare $fareLabel meets minimum $minimumLabel"
             Eligibility.IGNORED -> "Fare $fareLabel is below minimum $minimumLabel"
-            Eligibility.REJECTED -> reading.reason.ifBlank {
-                "Extraction failed: fare could not be read"
+            Eligibility.REJECTED -> if (pickupExceeds && pickupDistanceKm != null) {
+                "Pickup ${PickupDistancePolicy.formatKm(pickupDistanceKm)} km exceeds " +
+                    "configured ${PickupDistancePolicy.formatKm(settings.maxPickupDistanceKm)} km"
+            } else {
+                reading.reason.ifBlank {
+                    "Extraction failed: fare could not be read"
+                }
             }
             Eligibility.MANUAL_REVIEW -> "Multiple conflicting fare amounts; manual review required"
         }
@@ -1134,6 +1152,7 @@ class ShyBlackAccessibilityService : AccessibilityService() {
             DIAG_TAG,
             "detect pkg=$packageName platform=${platform.wireName} " +
                 "farePaise=${reading.farePaise} minimumPaise=${settings.minimumFarePaise} " +
+                "pickupKm=$pickupDistanceKm maxPickupKm=${settings.maxPickupDistanceKm} " +
                 "eligibility=${eligibility.wireName} testMode=$testMode " +
                 "duplicate=${!accepted || duplicate} " +
                 "fingerprint=${record.fingerprint} dedupeKey=${record.dedupeKey} " +

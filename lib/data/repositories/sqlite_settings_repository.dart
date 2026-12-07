@@ -29,11 +29,19 @@ class SqliteSettingsRepository implements SettingsRepository {
             (values['secure_packages'] ?? '').split(','),
           )
         : AppSettings.defaultSecurePackages;
+    final storedPickupKm = double.tryParse(
+      values['max_pickup_distance_km'] ?? '',
+    );
+    final maxPickupDistanceKm =
+        storedPickupKm != null && AppSettings.isValidPickupDistance(storedPickupKm)
+        ? storedPickupKm
+        : AppSettings.defaultMaxPickupDistanceKm;
 
     return AppSettings(
       minimumFare: minimumFare > 0
           ? minimumFare
           : AppSettings.defaultMinimumFare,
+      maxPickupDistanceKm: maxPickupDistanceKm,
       enabledPlatforms: platforms,
       notificationsEnabled: values['notifications_enabled'] != 'false',
       overlayEnabled: values['overlay_enabled'] != 'false',
@@ -57,6 +65,7 @@ class SqliteSettingsRepository implements SettingsRepository {
 
       put('minimum_fare', settings.minimumFare.toStringAsFixed(2));
       put('minimum_fare_paise', settings.minimumFarePaise.toString());
+      put('max_pickup_distance_km', settings.maxPickupDistanceKm.toString());
       put('enabled_platforms', settings.enabledPlatforms.csv);
       put('notifications_enabled', settings.notificationsEnabled.toString());
       put('overlay_enabled', settings.overlayEnabled.toString());

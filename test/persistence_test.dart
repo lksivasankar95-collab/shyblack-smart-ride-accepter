@@ -69,6 +69,58 @@ void main() {
       expect(settings.securePackages, AppSettings.defaultSecurePackages);
     });
 
+    test('defaults pickup distance to 2 km on first installation', () async {
+      final settings = await settingsRepository.load();
+      expect(settings.maxPickupDistanceKm, 2);
+    });
+
+    test('saves and reloads pickup distance changes', () async {
+      await settingsRepository.save(
+        const AppSettings(maxPickupDistanceKm: 5),
+      );
+      expect(
+        (await SqliteSettingsRepository(database).load()).maxPickupDistanceKm,
+        5,
+      );
+
+      await settingsRepository.save(
+        const AppSettings(maxPickupDistanceKm: 1),
+      );
+      expect((await settingsRepository.load()).maxPickupDistanceKm, 1);
+    });
+
+    test('retains pickup distance across database reopen', () async {
+      final directory = await Directory.systemTemp.createTemp('shyblack-pickup');
+      final path = '${directory.path}/restart.db';
+
+      var db = await AppDatabase.open(
+        databasePath: path,
+        factory: databaseFactoryFfi,
+      );
+      await SqliteSettingsRepository(
+        db,
+      ).save(const AppSettings(maxPickupDistanceKm: 5));
+      await db.close();
+
+      db = await AppDatabase.open(
+        databasePath: path,
+        factory: databaseFactoryFfi,
+      );
+      final reloaded = await SqliteSettingsRepository(db).load();
+      expect(reloaded.maxPickupDistanceKm, 5);
+      await db.close();
+      await directory.delete(recursive: true);
+    });
+
+    test('falls back to 2 km for an invalid stored value', () async {
+      await database.insert('settings', {
+        'key': 'max_pickup_distance_km',
+        'value': '0',
+      });
+      final settings = await settingsRepository.load();
+      expect(settings.maxPickupDistanceKm, 2);
+    });
+
     test('saves and reloads fare and platform selection', () async {
       const next = AppSettings(
         minimumFare: 75.5,

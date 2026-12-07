@@ -12,6 +12,7 @@ import java.util.UUID
 
 data class MonitoringSettings(
     val minimumFarePaise: Long,
+    val maxPickupDistanceKm: Double = DetectionStore.DEFAULT_MAX_PICKUP_DISTANCE_KM,
     val platforms: Set<RidePlatform>,
     val notificationsEnabled: Boolean,
     val overlayEnabled: Boolean,
@@ -346,8 +347,18 @@ class DetectionStore(context: Context) {
             SecureAppPolicy.defaultPackages
         }
 
+        val maxPickupDistanceKm = prefs
+            .getFloat(
+                KEY_MAX_PICKUP_DISTANCE_KM,
+                DEFAULT_MAX_PICKUP_DISTANCE_KM.toFloat(),
+            )
+            .toDouble()
+            .takeIf { it.isFinite() && it > 0.0 && it <= MAX_PICKUP_DISTANCE_KM }
+            ?: DEFAULT_MAX_PICKUP_DISTANCE_KM
+
         return MonitoringSettings(
             minimumFarePaise = minimumFarePaise,
+            maxPickupDistanceKm = maxPickupDistanceKm,
             platforms = platforms,
             notificationsEnabled = prefs.getBoolean(KEY_NOTIFICATIONS, true),
             overlayEnabled = prefs.getBoolean(KEY_OVERLAY, true),
@@ -376,6 +387,7 @@ class DetectionStore(context: Context) {
         protectedModeEnabled: Boolean = true,
         minimumFarePaise: Long? = null,
         automaticAcceptanceEnabled: Boolean = false,
+        maxPickupDistanceKm: Double? = null,
     ) {
         val previousPaise = prefs.getLong(KEY_MINIMUM_FARE_PAISE, 0L)
         val fallbackPaise = previousPaise.takeIf { it > 0L }
@@ -388,9 +400,28 @@ class DetectionStore(context: Context) {
             fallbackPaise
         }
         val safePackages = SecureAppPolicy.sanitize(protectedPackages)
+        val previousPickupKm = prefs
+            .getFloat(
+                KEY_MAX_PICKUP_DISTANCE_KM,
+                DEFAULT_MAX_PICKUP_DISTANCE_KM.toFloat(),
+            )
+            .toDouble()
+            .takeIf { it.isFinite() && it > 0.0 && it <= MAX_PICKUP_DISTANCE_KM }
+            ?: DEFAULT_MAX_PICKUP_DISTANCE_KM
+        val safePickupKm = if (
+            maxPickupDistanceKm != null &&
+            maxPickupDistanceKm.isFinite() &&
+            maxPickupDistanceKm > 0.0 &&
+            maxPickupDistanceKm <= MAX_PICKUP_DISTANCE_KM
+        ) {
+            maxPickupDistanceKm
+        } else {
+            previousPickupKm
+        }
         prefs.edit()
             .putLong(KEY_MINIMUM_FARE_PAISE, safeFarePaise)
             .putFloat(KEY_MINIMUM_FARE, (safeFarePaise / 100.0).toFloat())
+            .putFloat(KEY_MAX_PICKUP_DISTANCE_KM, safePickupKm.toFloat())
             .putString(KEY_PLATFORMS, platforms.joinToString(",") { it.wireName })
             .putBoolean(KEY_NOTIFICATIONS, notificationsEnabled)
             .putBoolean(KEY_OVERLAY, overlayEnabled)
@@ -1199,6 +1230,8 @@ class DetectionStore(context: Context) {
 
         const val DEFAULT_MINIMUM_FARE = 50.0
         const val DEFAULT_MINIMUM_FARE_PAISE = 5_000L
+        const val DEFAULT_MAX_PICKUP_DISTANCE_KM = 2.0
+        const val MAX_PICKUP_DISTANCE_KM = 50.0
         private const val MAX_PENDING = 200
         private const val MAX_TEST_RESULTS = 300
         // Generous window so delayed main-looper ticks during CPU sleep do not
@@ -1208,6 +1241,7 @@ class DetectionStore(context: Context) {
         private const val PREFS_NAME = "shyblack_detection_store"
         private const val KEY_MINIMUM_FARE = "minimum_fare"
         private const val KEY_MINIMUM_FARE_PAISE = "minimum_fare_paise"
+        private const val KEY_MAX_PICKUP_DISTANCE_KM = "max_pickup_distance_km"
         private const val KEY_PLATFORMS = "enabled_platforms"
         private const val KEY_NOTIFICATIONS = "notifications_enabled"
         private const val KEY_OVERLAY = "overlay_enabled"

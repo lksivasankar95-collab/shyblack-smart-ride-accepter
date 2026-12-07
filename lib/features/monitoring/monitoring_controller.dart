@@ -195,6 +195,7 @@ class MonitoringController extends Notifier<MonitoringState> {
     final bridge = ref.read(nativeBridgeProvider);
     await bridge.syncSettings(
       minimumFare: settings.minimumFare,
+      maxPickupDistanceKm: settings.maxPickupDistanceKm,
       platforms: settings.enabledPlatforms,
       notificationsEnabled: settings.notificationsEnabled,
       overlayEnabled: settings.overlayEnabled,

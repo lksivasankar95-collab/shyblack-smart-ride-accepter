@@ -88,6 +88,7 @@ class NativeBridge {
 
   Future<void> syncSettings({
     required double minimumFare,
+    required double maxPickupDistanceKm,
     required Set<RidePlatform> platforms,
     required bool notificationsEnabled,
     required bool overlayEnabled,
@@ -99,6 +100,7 @@ class NativeBridge {
     await _invoke('syncSettings', {
       'minimumFare': minimumFare,
       'minimumFarePaise': rupeesToPaise(minimumFare),
+      'maxPickupDistanceKm': maxPickupDistanceKm,
       'platforms': platforms.map((platform) => platform.name).toList(),
       'notificationsEnabled': notificationsEnabled,
       'overlayEnabled': overlayEnabled,

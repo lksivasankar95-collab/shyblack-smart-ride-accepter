@@ -20,6 +20,13 @@ class SettingsController extends AsyncNotifier<AppSettings> {
     await _persist(current.copyWith(minimumFare: fare));
   }
 
+  Future<void> applyPickupDistance(double km) async {
+    final current = state.value;
+    if (current == null) return;
+    if (!AppSettings.isValidPickupDistance(km)) return;
+    await _persist(current.copyWith(maxPickupDistanceKm: km));
+  }
+
   Future<void> setPlatformEnabled(RidePlatform platform, bool enabled) async {
     final current = state.value;
     if (current == null) return;

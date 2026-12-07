@@ -153,6 +153,7 @@ class _SampleCardState extends ConsumerState<_SampleCard> {
         rawText: ocr.text,
         platform: widget.sample.platform,
         minimumFare: settings.minimumFare,
+        maxPickupDistanceKm: settings.maxPickupDistanceKm,
       );
       if (!mounted) return;
       setState(() {

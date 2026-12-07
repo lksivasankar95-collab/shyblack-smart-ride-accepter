@@ -3,6 +3,7 @@ import '../../domain/entities/fare_decision.dart';
 import '../../domain/entities/ride_platform.dart';
 import 'adapters/platform_adapters.dart';
 import 'fare_parser.dart';
+import 'pickup_distance.dart';
 
 class FareDecisionEngine {
   FareDecisionEngine({this.confidenceThreshold = 0.6});
@@ -13,6 +14,7 @@ class FareDecisionEngine {
     required String rawText,
     required RidePlatform platform,
     required double minimumFare,
+    double? maxPickupDistanceKm,
   }) {
     if (rawText.trim().isEmpty) {
       return const FareDecision(
@@ -50,6 +52,8 @@ class FareDecisionEngine {
       minimumFare: minimumFare,
       reason: extraction.reason,
       ambiguous: extraction.ambiguous,
+      pickupDistanceKm: PickupDistance.fromText(rawText),
+      maxPickupDistanceKm: maxPickupDistanceKm,
     );
   }
 
@@ -61,6 +65,8 @@ class FareDecisionEngine {
     int? minimumFarePaise,
     String reason = '',
     bool ambiguous = false,
+    double? pickupDistanceKm,
+    double? maxPickupDistanceKm,
   }) {
     final resolvedMinimumPaise = minimumFarePaise ?? rupeesToPaise(minimumFare);
     if (resolvedMinimumPaise <= 0) {
@@ -105,6 +111,18 @@ class FareDecisionEngine {
             ? 'Detection confidence is below the safety threshold'
             : 'Fare reading is ambiguous',
         ambiguous: ambiguous,
+      );
+    }
+
+    if (PickupDistance.exceedsLimit(pickupDistanceKm, maxPickupDistanceKm)) {
+      final distanceLabel = pickupDistanceKm!.toStringAsFixed(2);
+      final limitLabel = maxPickupDistanceKm!.toStringAsFixed(2);
+      return FareDecision(
+        eligibility: Eligibility.rejected,
+        fare: resolvedFare,
+        confidence: confidence,
+        reason:
+            'Pickup distance $distanceLabel km exceeds the configured $limitLabel km',
       );
     }
 
