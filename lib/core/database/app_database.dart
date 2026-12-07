@@ -5,7 +5,7 @@ class AppDatabase {
   const AppDatabase._();
 
   static const String fileName = 'shyblack_smart_ride.db';
-  static const int version = 4;
+  static const int version = 5;
 
   static Future<Database> open({
     String? databasePath,
@@ -60,6 +60,9 @@ class AppDatabase {
         earning_per_km TEXT,
         premium_amount TEXT,
         action_label TEXT,
+        dedupe_key TEXT NOT NULL DEFAULT '',
+        pickup_address TEXT,
+        drop_address TEXT,
         validity TEXT NOT NULL DEFAULT 'genuine'
       )
     ''');
@@ -71,6 +74,10 @@ class AppDatabase {
     );
     await db.execute(
       'CREATE INDEX idx_offers_fingerprint ON offers (fingerprint)',
+    );
+    await db.execute(
+      'CREATE INDEX idx_offers_dedupe_key '
+      'ON offers (dedupe_key, detected_at DESC)',
     );
     await db.execute(
       'CREATE INDEX idx_offers_validity ON offers (validity, detected_at DESC)',
@@ -142,6 +149,17 @@ class AppDatabase {
       await db.execute(
         'CREATE INDEX IF NOT EXISTS idx_offers_validity '
         'ON offers (validity, detected_at DESC)',
+      );
+    }
+    if (oldVersion < 5) {
+      await db.execute(
+        "ALTER TABLE offers ADD COLUMN dedupe_key TEXT NOT NULL DEFAULT ''",
+      );
+      await db.execute('ALTER TABLE offers ADD COLUMN pickup_address TEXT');
+      await db.execute('ALTER TABLE offers ADD COLUMN drop_address TEXT');
+      await db.execute(
+        'CREATE INDEX IF NOT EXISTS idx_offers_dedupe_key '
+        'ON offers (dedupe_key, detected_at DESC)',
       );
     }
   }

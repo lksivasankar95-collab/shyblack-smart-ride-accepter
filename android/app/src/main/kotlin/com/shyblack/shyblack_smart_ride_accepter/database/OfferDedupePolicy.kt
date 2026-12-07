@@ -3,30 +3,36 @@ package com.shyblack.shyblack_smart_ride_accepter.database
 /**
  * Decides whether a newly detected offer has already been queued.
  *
- * Only the stable fingerprint (platform + fare + normalised card text) is
- * compared. Fares alone are deliberately not used: two genuinely different
- * offers can share the same fare and must both be recorded.
+ * The stable dedupe key is authoritative. The old text fingerprint is only a
+ * fallback for records that could not form a stable identity (for example an
+ * offer with no fare, category, payment or route data).
  */
 object OfferDedupePolicy {
-    const val TTL_MS = 5 * 60 * 1000L
+    const val TTL_MS = 2 * 60 * 1000L
 
     data class Entry(
         val platform: String,
         val fingerprint: String,
         val detectedAt: Long,
+        val dedupeKey: String = "",
     )
 
     fun isDuplicate(
         platform: String,
         fingerprint: String,
+        dedupeKey: String,
         detectedAt: Long,
         existing: Sequence<Entry>,
     ): Boolean {
-        if (fingerprint.isBlank()) return false
+        if (fingerprint.isBlank() && dedupeKey.isBlank()) return false
         for (entry in existing) {
             if (entry.platform != platform) continue
-            if (entry.fingerprint != fingerprint) continue
-            if (kotlin.math.abs(detectedAt - entry.detectedAt) < TTL_MS) {
+            if (kotlin.math.abs(detectedAt - entry.detectedAt) >= TTL_MS) continue
+            if (dedupeKey.isNotBlank()) {
+                if (entry.dedupeKey == dedupeKey) return true
+                continue
+            }
+            if (fingerprint.isNotBlank() && entry.fingerprint == fingerprint) {
                 return true
             }
         }

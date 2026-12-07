@@ -19,6 +19,43 @@ class SqliteRideOfferRepository implements RideOfferRepository {
   }
 
   @override
+  Future<bool> insertIfNew(
+    RideOffer offer, {
+    Duration window = const Duration(seconds: 120),
+  }) async {
+    return _db.transaction((txn) async {
+      final since = offer.detectedAt.subtract(window).millisecondsSinceEpoch;
+      if (offer.dedupeKey.isNotEmpty) {
+        final duplicate = await txn.query(
+          'offers',
+          columns: ['id'],
+          where: "dedupe_key = ? AND detected_at >= ? AND validity = 'genuine'",
+          whereArgs: [offer.dedupeKey, since],
+          limit: 1,
+        );
+        if (duplicate.isNotEmpty) return false;
+      } else if (offer.fingerprint.isNotEmpty) {
+        final duplicate = await txn.query(
+          'offers',
+          columns: ['id'],
+          where:
+              "fingerprint = ? AND detected_at >= ? AND validity = 'genuine'",
+          whereArgs: [offer.fingerprint, since],
+          limit: 1,
+        );
+        if (duplicate.isNotEmpty) return false;
+      }
+
+      final rowId = await txn.insert(
+        'offers',
+        offer.toMap(),
+        conflictAlgorithm: ConflictAlgorithm.ignore,
+      );
+      return rowId > 0;
+    });
+  }
+
+  @override
   Future<List<RideOffer>> query({
     RidePlatform? platform,
     DateTime? from,

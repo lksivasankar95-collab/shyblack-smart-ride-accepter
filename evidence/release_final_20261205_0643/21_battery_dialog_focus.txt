@@ -1,0 +1,6 @@
+﻿
+  mCurrentFocus=Window{80fabaf u0 
+com.android.settings/com.android.settings.fuelgauge.RequestIgnoreBatteryOptimizations}
+  mFocusedApp=ActivityRecord{3943134 u0 com.android.settings/.fuelgauge.RequestIgnoreBatteryOptimizations t1581}
+
+

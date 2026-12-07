@@ -115,9 +115,18 @@ class MainActivity : FlutterActivity() {
             }
 
             "openBatteryOptimizationSettings" -> {
-                startActivitySafely(
-                    Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS),
-                )
+                val powerManager = getSystemService(PowerManager::class.java)
+                val alreadyIgnored = powerManager
+                    ?.isIgnoringBatteryOptimizations(packageName) == true
+                val intent = if (alreadyIgnored) {
+                    Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)
+                } else {
+                    Intent(
+                        Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS,
+                        Uri.parse("package:$packageName"),
+                    )
+                }
+                startActivitySafely(intent)
                 result.success(null)
             }
 

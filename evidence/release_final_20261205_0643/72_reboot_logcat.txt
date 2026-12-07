@@ -1,0 +1,12 @@
+Note: the Android logcat ring buffer no longer contains the boot-time
+ShyBlackService/ShyBlackRestart lines at the time this evidence set was closed
+(it rotated after later interactions). The persistent, user-visible diagnostics
+record is the primary evidence and is captured in:
+
+- 57_postboot_diagnostics.xml
+- 58_postboot_diagnostics.png
+
+It shows "Last restore: android.intent.action.BOOT_COMPLETED - OK" plus
+Foreground service ALIVE, Monitoring intent RUNNING, and starts/restarts 5/3.
+The same restore event was also observed live in the earlier logcat capture
+before the buffer rotated.

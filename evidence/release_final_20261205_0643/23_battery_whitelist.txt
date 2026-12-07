@@ -1,0 +1,10 @@
+﻿captured_at=2026-12-05T06:54:47.3683101+05:30
+
+user,com.shyblack.shyblack_smart_ride_accepter,10441
+
+
+
+  mCurrentFocus=Window{3d67498 u0 
+com.shyblack.shyblack_smart_ride_accepter/com.shyblack.shyblack_smart_ride_accepter.MainActivity}
+
+

@@ -1,0 +1,28 @@
+﻿History inventory captured after reboot (header: "12 offers").
+Source dumps: 61_history_valid.xml (rows 1-8), 83_history_scrolled.xml / 86_history_bottom.xml (rows 6-12).
+Full 12-row list, newest first:
+
+ 1. 05 Dec 07:29  Uber  Rs36      ELIGIBLE  Awaiting driver  90%
+ 2. 05 Dec 07:29  Uber  Rs36      ELIGIBLE  Awaiting driver  90%
+ 3. 05 Dec 07:21  Uber  Rs60.49   ELIGIBLE  Awaiting driver  90%
+ 4. 05 Dec 07:19  Uber  Rs60.49   ELIGIBLE  Awaiting driver  90%
+ 5. 05 Dec 07:19  Uber  Rs60.49   ELIGIBLE  Awaiting driver  90%
+ 6. 05 Dec 06:52  Uber  Rs100.62  ELIGIBLE  Awaiting driver  90%
+ 7. 05 Dec 06:52  Uber  Rs100.62  ELIGIBLE  Awaiting driver  90%
+ 8. 05 Dec 06:51  Uber  Rs100.62  ELIGIBLE  Awaiting driver  90%
+ 9. 05 Dec 06:51  Uber  Rs100.62  ELIGIBLE  Awaiting driver  90%
+10. 05 Dec 06:51  Uber  Rs90.62   ELIGIBLE  Awaiting driver  90%
+11. 05 Dec 06:07  Uber  Rs187.87  ELIGIBLE  Awaiting driver  90%
+12. 05 Dec 06:07  Uber  Rs187.87  ELIGIBLE  Awaiting driver  90%
+
+Aggregate counts:
+- Rs36      x2
+- Rs60.49   x3
+- Rs100.62  x4
+- Rs90.62   x1
+- Rs187.87  x2
+Total: 12
+
+All 12 are Uber, ELIGIBLE, 90% confidence, state "Awaiting driver".
+The duplicate defect is confirmed by identical fares; the two Rs36 rows were inspected
+in detail 6 seconds apart with different text-hash fingerprints.

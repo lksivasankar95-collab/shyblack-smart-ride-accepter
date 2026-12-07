@@ -1,4 +1,5 @@
 import 'fare_decision.dart';
+import 'offer_identity.dart';
 import 'ride_offer.dart';
 import 'ride_platform.dart';
 
@@ -22,6 +23,9 @@ class NativeDetection {
     this.earningPerKm,
     this.premiumAmount,
     this.actionLabel,
+    this.dedupeKey = '',
+    this.pickupAddress,
+    this.dropAddress,
   });
 
   final String id;
@@ -42,6 +46,9 @@ class NativeDetection {
   final String? earningPerKm;
   final String? premiumAmount;
   final String? actionLabel;
+  final String dedupeKey;
+  final String? pickupAddress;
+  final String? dropAddress;
 
   factory NativeDetection.fromMap(Map<Object?, Object?> map) {
     final platformName = (map['platform'] as String?) ?? 'rapido';
@@ -79,10 +86,26 @@ class NativeDetection {
       earningPerKm: map['earningPerKm'] as String?,
       premiumAmount: map['premiumAmount'] as String?,
       actionLabel: map['actionLabel'] as String?,
+      dedupeKey: (map['dedupeKey'] as String?) ?? '',
+      pickupAddress: map['pickupAddress'] as String?,
+      dropAddress: map['dropAddress'] as String?,
     );
   }
 
   RideOffer toRideOffer() {
+    final resolvedDedupeKey = dedupeKey.isNotEmpty
+        ? dedupeKey
+        : OfferIdentity.create(
+            platform: platform.name,
+            farePaise: farePaise,
+            category: category,
+            paymentType: paymentType,
+            pickupAddress: pickupAddress,
+            dropAddress: dropAddress,
+            earningPerKm: earningPerKm,
+            actionLabel: actionLabel,
+            premiumAmount: premiumAmount,
+          );
     return RideOffer(
       id: id.isEmpty
           ? '${platform.name}-${detectedAt.millisecondsSinceEpoch}'
@@ -108,6 +131,9 @@ class NativeDetection {
       earningPerKm: earningPerKm,
       premiumAmount: premiumAmount,
       actionLabel: actionLabel,
+      dedupeKey: resolvedDedupeKey,
+      pickupAddress: pickupAddress,
+      dropAddress: dropAddress,
     );
   }
 }

@@ -171,6 +171,7 @@ class AutoAcceptPolicyTest {
         val duplicate = OfferDedupePolicy.isDuplicate(
             platform = "uber",
             fingerprint = secondFingerprint,
+            dedupeKey = "",
             detectedAt = 1_000_000L,
             existing = sequenceOf(
                 OfferDedupePolicy.Entry(

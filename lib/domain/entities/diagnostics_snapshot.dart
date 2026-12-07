@@ -28,6 +28,14 @@ class DiagnosticsSnapshot {
     this.errorCount = 0,
     this.lastError,
     this.lastErrorAt = 0,
+    this.serviceStartCount = 0,
+    this.serviceRestartCount = 0,
+    this.duplicatePreventedCount = 0,
+    this.foregroundServiceAlive = false,
+    this.monitoringIntentActive = false,
+    this.lastRestoreSource,
+    this.lastRestoreSuccess = false,
+    this.lastRestoreAt = 0,
     this.accessibilityConnected = false,
     this.accessibilityChangedAt = 0,
     this.uberEventReception = 'INACTIVE',
@@ -85,6 +93,14 @@ class DiagnosticsSnapshot {
   final int errorCount;
   final String? lastError;
   final int lastErrorAt;
+  final int serviceStartCount;
+  final int serviceRestartCount;
+  final int duplicatePreventedCount;
+  final bool foregroundServiceAlive;
+  final bool monitoringIntentActive;
+  final String? lastRestoreSource;
+  final bool lastRestoreSuccess;
+  final int lastRestoreAt;
   final bool accessibilityConnected;
   final int accessibilityChangedAt;
   final String uberEventReception;
@@ -120,6 +136,7 @@ class DiagnosticsSnapshot {
   DateTime? get lastPersistedTime => _time(lastPersistedAt);
   DateTime? get lastNotifiedTime => _time(lastNotifiedAt);
   DateTime? get lastErrorTime => _time(lastErrorAt);
+  DateTime? get lastRestoreTime => _time(lastRestoreAt);
   DateTime? get accessibilityChangedTime => _time(accessibilityChangedAt);
   DateTime? get lastUberWindowEventTime => _time(lastUberWindowEventAt);
   DateTime? get lastAcceptanceAttemptTime => _time(lastAcceptanceAttempt);
@@ -157,6 +174,14 @@ class DiagnosticsSnapshot {
       errorCount: _int(map['errorCount']),
       lastError: map['lastError'] as String?,
       lastErrorAt: _int(map['lastErrorAt']),
+      serviceStartCount: _int(map['serviceStartCount']),
+      serviceRestartCount: _int(map['serviceRestartCount']),
+      duplicatePreventedCount: _int(map['duplicatePreventedCount']),
+      foregroundServiceAlive: map['foregroundServiceAlive'] as bool? ?? false,
+      monitoringIntentActive: map['monitoringIntentActive'] as bool? ?? false,
+      lastRestoreSource: map['lastRestoreSource'] as String?,
+      lastRestoreSuccess: map['lastRestoreSuccess'] as bool? ?? false,
+      lastRestoreAt: _int(map['lastRestoreAt']),
       accessibilityConnected: map['accessibilityConnected'] as bool? ?? false,
       accessibilityChangedAt: _int(map['accessibilityChangedAt']),
       uberEventReception: map['uberEventReception'] as String? ?? 'INACTIVE',

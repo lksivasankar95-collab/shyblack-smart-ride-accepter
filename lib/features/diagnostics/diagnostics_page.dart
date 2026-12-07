@@ -215,6 +215,47 @@ class _DiagnosticsPageState extends ConsumerState<DiagnosticsPage> {
                   ),
                   const _DiagDivider(),
                   _DiagRow(
+                    label: 'Foreground service',
+                    value: snapshot.foregroundServiceAlive
+                        ? 'ALIVE'
+                        : 'NOT RUNNING',
+                    color: snapshot.foregroundServiceAlive
+                        ? AppColors.neon
+                        : AppColors.warning,
+                  ),
+                  const _DiagDivider(),
+                  _DiagRow(
+                    label: 'Monitoring intent',
+                    value: snapshot.monitoringIntentActive
+                        ? 'RUNNING'
+                        : 'STOPPED',
+                    color: snapshot.monitoringIntentActive
+                        ? AppColors.neon
+                        : AppColors.textMuted,
+                  ),
+                  const _DiagDivider(),
+                  _DiagRow(
+                    label: 'Service starts / restarts',
+                    value:
+                        '${snapshot.serviceStartCount} / '
+                        '${snapshot.serviceRestartCount}',
+                  ),
+                  const _DiagDivider(),
+                  _DiagRow(
+                    label: 'Last restore',
+                    value: snapshot.lastRestoreSource == null
+                        ? '—'
+                        : '${snapshot.lastRestoreSource} • '
+                              '${snapshot.lastRestoreSuccess ? 'OK' : 'FAILED'} • '
+                              '${_timeLabel(snapshot.lastRestoreTime)}',
+                    color: snapshot.lastRestoreSource == null
+                        ? null
+                        : (snapshot.lastRestoreSuccess
+                              ? AppColors.neon
+                              : AppColors.warning),
+                  ),
+                  const _DiagDivider(),
+                  _DiagRow(
                     label: 'Active minimum',
                     value: settings == null
                         ? '—'
@@ -424,6 +465,11 @@ class _DiagnosticsPageState extends ConsumerState<DiagnosticsPage> {
                         '${snapshot.detectionCount} / '
                         '${snapshot.persistedCount} / '
                         '${snapshot.notificationCount}',
+                  ),
+                  const _DiagDivider(),
+                  _DiagRow(
+                    label: 'Duplicates prevented',
+                    value: '${snapshot.duplicatePreventedCount}',
                   ),
                 ],
               ),

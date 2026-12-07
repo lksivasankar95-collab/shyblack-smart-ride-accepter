@@ -39,6 +39,9 @@ void main() {
     double? fare = 75,
     Eligibility eligibility = Eligibility.eligible,
     String fingerprint = 'uber|75.00|abc',
+    String dedupeKey = '',
+    String? pickupAddress,
+    String? dropAddress,
     DateTime? at,
   }) {
     return RideOffer(
@@ -49,6 +52,9 @@ void main() {
       eligibility: eligibility,
       confidence: 0.9,
       fingerprint: fingerprint,
+      dedupeKey: dedupeKey,
+      pickupAddress: pickupAddress,
+      dropAddress: dropAddress,
     );
   }
 
@@ -270,6 +276,60 @@ void main() {
       expect(offers.length, 2);
     });
 
+    test('suppresses the same stable identity inside the window', () async {
+      final first = offer(
+        id: 'offer-a',
+        fingerprint: 'uber|75.00|first-read',
+        dedupeKey: 'uber|7500|bike|cash|12-main-st|5-park-ave',
+      );
+      final second = offer(
+        id: 'offer-b',
+        fingerprint: 'uber|75.00|second-read',
+        dedupeKey: 'uber|7500|bike|cash|12-main-st|5-park-ave',
+        at: first.detectedAt.add(const Duration(seconds: 6)),
+      );
+
+      expect(await offerRepository.insertIfNew(first), isTrue);
+      expect(await offerRepository.insertIfNew(second), isFalse);
+      expect((await offerRepository.query()).length, 1);
+    });
+
+    test('keeps same fare with a different route', () async {
+      final first = offer(
+        id: 'offer-a',
+        fare: 75,
+        fingerprint: 'uber|75.00|route-a',
+        dedupeKey: 'uber|7500|bike|cash|12-main-st|5-park-ave',
+      );
+      final second = offer(
+        id: 'offer-b',
+        fare: 75,
+        fingerprint: 'uber|75.00|route-b',
+        dedupeKey: 'uber|7500|bike|cash|14-main-st|5-park-ave',
+        at: first.detectedAt.add(const Duration(seconds: 6)),
+      );
+
+      expect(await offerRepository.insertIfNew(first), isTrue);
+      expect(await offerRepository.insertIfNew(second), isTrue);
+      expect((await offerRepository.query()).length, 2);
+    });
+
+    test('allows the same identity after the window', () async {
+      final first = offer(
+        id: 'offer-a',
+        dedupeKey: 'uber|7500|bike|cash|12-main-st|5-park-ave',
+      );
+      final second = offer(
+        id: 'offer-b',
+        dedupeKey: 'uber|7500|bike|cash|12-main-st|5-park-ave',
+        at: first.detectedAt.add(const Duration(minutes: 5)),
+      );
+
+      expect(await offerRepository.insertIfNew(first), isTrue);
+      expect(await offerRepository.insertIfNew(second), isTrue);
+      expect((await offerRepository.query()).length, 2);
+    });
+
     test('clears history', () async {
       await offerRepository.insert(offer());
       await offerRepository.clear();
@@ -312,6 +372,9 @@ void main() {
         earningPerKm: '₹14.76/km',
         premiumAmount: '₹10',
         actionLabel: 'MATCH',
+        dedupeKey: 'uber|8266|bike|cash|indiranagar|koramangala',
+        pickupAddress: 'Indiranagar',
+        dropAddress: 'Koramangala',
       );
     }
 
@@ -329,6 +392,9 @@ void main() {
       expect(stored.earningPerKm, '₹14.76/km');
       expect(stored.premiumAmount, '₹10');
       expect(stored.actionLabel, 'MATCH');
+      expect(stored.dedupeKey, 'uber|8266|bike|cash|indiranagar|koramangala');
+      expect(stored.pickupAddress, 'Indiranagar');
+      expect(stored.dropAddress, 'Koramangala');
     });
 
     test('driver-reported confirmation stays unverified', () async {

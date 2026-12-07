@@ -22,16 +22,8 @@ class OffersController extends AsyncNotifier<List<RideOffer>> {
     var added = 0;
     for (final detection in detections) {
       if (detection.id.isEmpty) continue;
-      final since = detection.detectedAt.subtract(const Duration(seconds: 120));
-      final duplicate = await repository.existsRecent(
-        fingerprint: detection.fingerprint,
-        platform: detection.platform.name,
-        fare: detection.fingerprint.isEmpty ? detection.fare : null,
-        since: since,
-      );
-      if (duplicate) continue;
-      await repository.insert(detection.toRideOffer());
-      added++;
+      final inserted = await repository.insertIfNew(detection.toRideOffer());
+      if (inserted) added++;
     }
     if (added > 0) {
       await refresh();

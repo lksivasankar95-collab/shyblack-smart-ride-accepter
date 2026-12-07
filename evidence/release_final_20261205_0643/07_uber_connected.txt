@@ -1,0 +1,129 @@
+﻿  bash arg: -p
+  bash arg: com.ubercab.driver
+  bash arg: -c
+  bash arg: android.intent.category.LAUNCHER
+  bash arg: 1
+adb : args: [-p, com.ubercab.driver, -c, android.intent.category.LAUNCHER, 1]
+At line:1 char:142
++ ...  logcat -c; adb shell monkey -p com.ubercab.driver -c android.intent. ...
++                 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (args: [-p, com....ry.LAUNCHER, 1]:String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+ arg: "-p"
+ arg: "com.ubercab.driver"
+ arg: "-c"
+ arg: "android.intent.category.LAUNCHER"
+ arg: "1"
+data="com.ubercab.driver"
+data="android.intent.category.LAUNCHER"
+Events injected: 1
+## Network stats: elapsed time=18ms (0ms mobile, 0ms wifi, 18ms not connected)
+
+  mCurrentFocus=Window{5ade47b u0 com.ubercab.driver/com.ubercab.carbon.core.CarbonActivity}
+  mFocusedApp=ActivityRecord{111597841 u0 com.ubercab.driver/com.ubercab.carbon.core.CarbonActivity t1582}
+
+
+--------- beginning of main
+12-05 06:44:54.945 13910 13910 D ShyBlackDiag: node-skip win=6041 pkg=com.ubercab.driver platform=uber len=0 bounds=Rect(0, 115 - 131, 246) reason=not-visible-ride-window
+12-05 06:44:55.776 13910 13910 D ShyBlackDiag: win-summary windows=5 roots=5 ride=1 ocrCandidates=2 self=2 failure=none
+12-05 06:44:55.777 13910 13910 D ShyBlackDiag: win#2 id=6057 type=3 pkg=com.shyblack.shyblack_smart_ride_accepter bounds=Rect(37, 309 - 466, 546) root=true len=-1 platform=null skip=self
+12-05 06:44:55.777 13910 13910 D ShyBlackDiag: win#3 id=6041 type=3 pkg=com.ubercab.driver bounds=Rect(0, 115 - 131, 246) root=true len=0 platform=uber skip=short-text
+12-05 06:44:55.777 13910 13910 D ShyBlackDiag: win#4 id=6059 type=1 pkg=com.shyblack.shyblack_smart_ride_accepter bounds=Rect(0, 0 - 1080, 2400) root=true len=-1 platform=null skip=self
+12-05 06:44:55.777 13910 13910 D ShyBlackDiag: ocr-target#0 id=6057 type=3 pkg=com.shyblack.shyblack_smart_ride_accepter platform=null bounds=WindowRect(left=37, top=309, right=466, bottom=546) root=true textLen=-1 self=true
+12-05 06:44:55.777 13910 13910 D ShyBlackDiag: ocr-target#1 id=6059 type=1 pkg=com.shyblack.shyblack_smart_ride_accepter platform=null bounds=WindowRect(left=0, top=0, right=1080, bottom=2400) root=true textLen=-1 self=true
+12-05 06:44:55.784 13910 13910 D ShyBlackDiag: node-skip win=6041 pkg=com.ubercab.driver platform=uber len=0 bounds=Rect(0, 115 - 131, 246) reason=not-visible-ride-window
+12-05 06:44:57.131 13910 13910 D ShyBlackDiag: node-skip win=0 pkg=com.ubercab.driver platform=uber len=127 bounds=null reason=not-offer
+12-05 06:44:57.865 13910 13910 D ShyBlackDiag: win-summary windows=4 roots=4 ride=1 ocrCandidates=2 self=1 failure=none
+12-05 06:44:57.865 13910 13910 D ShyBlackDiag: win#2 id=6057 type=3 pkg=com.shyblack.shyblack_smart_ride_accepter bounds=Rect(37, 309 - 466, 546) root=true len=-1 platform=null skip=self
+12-05 06:44:57.865 13910 13910 D ShyBlackDiag: win#3 id=6049 type=1 pkg=com.ubercab.driver bounds=Rect(0, 0 - 1080, 2400) root=true len=127 platform=uber skip=root
+12-05 06:44:57.865 13910 13910 D ShyBlackDiag: ocr-target#0 id=6057 type=3 pkg=com.shyblack.shyblack_smart_ride_accepter platform=null bounds=WindowRect(left=37, top=309, right=466, bottom=546) root=true textLen=-1 self=true
+12-05 06:44:57.865 13910 13910 D ShyBlackDiag: ocr-target#1 id=6049 type=1 pkg=com.ubercab.driver platform=uber bounds=WindowRect(left=0, top=0, right=1080, bottom=2400) root=true textLen=127 self=false
+12-05 06:44:57.873 13910 13910 D ShyBlackDiag: node-skip win=6049 pkg=com.ubercab.driver platform=uber len=127 bounds=Rect(0, 0 - 1080, 2400) reason=not-offer
+12-05 06:44:57.875 13910 13910 D ShyBlackDiag: node-skip win=0 pkg=com.ubercab.driver platform=uber len=127 bounds=null reason=not-offer
+12-05 06:44:57.876 13910 13910 D ShyBlackDiag: ocr-start pkg=com.ubercab.driver platform=uber source=large-window crop=Rect(0, 1080 - 1080, 2400) masks=0
+12-05 06:44:57.877 13910 13910 D ShyBlackDiag: ocr-trigger trigger=periodic source=large-window window=6049 root=true crop=WindowRect(left=0, top=1080, right=1080, bottom=2400)
+12-05 06:44:58.581 13910 13910 D ShyBlackDiag: node-skip win=6049 pkg=com.ubercab.driver platform=uber len=127 bounds=Rect(0, 0 - 1080, 2400) reason=not-offer
+12-05 06:44:58.586 13910 13910 D ShyBlackDiag: node-skip win=0 pkg=com.ubercab.driver platform=uber len=127 bounds=null reason=not-offer
+12-05 06:44:58.586 13910 13910 D ShyBlackDiag: ocr-trigger trigger=event source=large-window window=6049 root=true crop=WindowRect(left=0, top=1080, right=1080, bottom=2400)
+12-05 06:44:58.592 13910 13910 D ShyBlackDiag: ocr-text pkg=com.ubercab.driver platform=uber rawLen=56 cleanLen=56 source=large-window crop=Rect(0, 1080 - 1080, 2400)
+12-05 06:44:58.608 13910 14674 D ShyBlackDiag: ocr-candidate pkg=com.ubercab.driver platform=uber len=56 confirm=false fare=null label=null offer=false
+12-05 06:44:58.609 13910 14674 D ShyBlackDiag: ocr-no-offer pkg=com.ubercab.driver platform=uber len=56 confirm=false
+12-05 06:44:58.695 13910 13910 D ShyBlackDiag: node-skip win=6049 pkg=com.ubercab.driver platform=uber len=127 bounds=Rect(0, 0 - 1080, 2400) reason=not-offer
+12-05 06:44:58.699 13910 13910 D ShyBlackDiag: node-skip win=0 pkg=com.ubercab.driver platform=uber len=127 bounds=null reason=not-offer
+12-05 06:44:59.012 13910 13910 D ShyBlackDiag: node-skip win=6049 pkg=com.ubercab.driver platform=uber len=127 bounds=Rect(0, 0 - 1080, 2400) reason=not-offer
+12-05 06:44:59.016 13910 13910 D ShyBlackDiag: node-skip win=0 pkg=com.ubercab.driver platform=uber len=127 bounds=null reason=not-offer
+12-05 06:44:59.113 13910 13910 D ShyBlackDiag: node-skip win=6049 pkg=com.ubercab.driver platform=uber len=127 bounds=Rect(0, 0 - 1080, 2400) reason=not-offer
+12-05 06:44:59.116 13910 13910 D ShyBlackDiag: node-skip win=0 pkg=com.ubercab.driver platform=uber len=127 bounds=null reason=not-offer
+12-05 06:44:59.713 13910 13910 D ShyBlackDiag: node-skip win=6049 pkg=com.ubercab.driver platform=uber len=127 bounds=Rect(0, 0 - 1080, 2400) reason=not-offer
+12-05 06:44:59.716 13910 13910 D ShyBlackDiag: node-skip win=0 pkg=com.ubercab.driver platform=uber len=127 bounds=null reason=not-offer
+12-05 06:44:59.716 13910 13910 D ShyBlackDiag: ocr-start pkg=com.ubercab.driver platform=uber source=large-window crop=Rect(0, 1080 - 1080, 2400) masks=0
+12-05 06:44:59.721 13910 13910 D ShyBlackDiag: ocr-trigger trigger=event source=large-window window=6049 root=true crop=WindowRect(left=0, top=1080, right=1080, bottom=2400)
+12-05 06:44:59.881 13910 13910 D ShyBlackDiag: win-summary windows=4 roots=4 ride=1 ocrCandidates=2 self=1 failure=none
+12-05 06:44:59.881 13910 13910 D ShyBlackDiag: win#2 id=6057 type=3 pkg=com.shyblack.shyblack_smart_ride_accepter bounds=Rect(37, 309 - 466, 546) root=true len=-1 platform=null skip=self
+12-05 06:44:59.881 13910 13910 D ShyBlackDiag: win#3 id=6049 type=1 pkg=com.ubercab.driver bounds=Rect(0, 0 - 1080, 2400) root=true len=127 platform=uber skip=root
+12-05 06:44:59.881 13910 13910 D ShyBlackDiag: ocr-target#0 id=6057 type=3 pkg=com.shyblack.shyblack_smart_ride_accepter platform=null bounds=WindowRect(left=37, top=309, right=466, bottom=546) root=true textLen=-1 self=true
+12-05 06:44:59.881 13910 13910 D ShyBlackDiag: ocr-target#1 id=6049 type=1 pkg=com.ubercab.driver platform=uber bounds=WindowRect(left=0, top=0, right=1080, bottom=2400) root=true textLen=127 self=false
+12-05 06:44:59.894 13910 13910 D ShyBlackDiag: node-skip win=6049 pkg=com.ubercab.driver platform=uber len=127 bounds=Rect(0, 0 - 1080, 2400) reason=not-offer
+12-05 06:44:59.895 13910 13910 D ShyBlackDiag: node-skip win=0 pkg=com.ubercab.driver platform=uber len=127 bounds=null reason=not-offer
+12-05 06:44:59.895 13910 13910 D ShyBlackDiag: ocr-trigger trigger=periodic source=large-window window=6049 root=true crop=WindowRect(left=0, top=1080, right=1080, bottom=2400)
+12-05 06:44:59.924 13910 13910 D ShyBlackDiag: ocr-text pkg=com.ubercab.driver platform=uber rawLen=56 cleanLen=56 source=large-window crop=Rect(0, 1080 - 1080, 2400)
+12-05 06:44:59.929 13910 14674 D ShyBlackDiag: ocr-candidate pkg=com.ubercab.driver platform=uber len=56 confirm=false fare=null label=null offer=false
+12-05 06:44:59.929 13910 14674 D ShyBlackDiag: ocr-no-offer pkg=com.ubercab.driver platform=uber len=56 confirm=false
+12-05 06:45:00.398 13910 13910 D ShyBlackDiag: node-skip win=6049 pkg=com.ubercab.driver platform=uber len=127 bounds=Rect(0, 0 - 1080, 2400) reason=not-offer
+12-05 06:45:00.400 13910 13910 D ShyBlackDiag: node-skip win=0 pkg=com.ubercab.driver platform=uber len=127 bounds=null reason=not-offer
+12-05 06:45:00.584 13910 13910 D ShyBlackDiag: node-skip win=6049 pkg=com.ubercab.driver platform=uber len=127 bounds=Rect(0, 0 - 1080, 2400) reason=not-offer
+12-05 06:45:00.586 13910 13910 D ShyBlackDiag: node-skip win=0 pkg=com.ubercab.driver platform=uber len=127 bounds=null reason=not-offer
+12-05 06:45:00.768 13910 13910 D ShyBlackDiag: node-skip win=6049 pkg=com.ubercab.driver platform=uber len=127 bounds=Rect(0, 0 - 1080, 2400) reason=not-offer
+12-05 06:45:00.773 13910 13910 D ShyBlackDiag: node-skip win=0 pkg=com.ubercab.driver platform=uber len=127 bounds=null reason=not-offer
+12-05 06:45:00.882 13910 13910 D ShyBlackDiag: node-skip win=6049 pkg=com.ubercab.driver platform=uber len=127 bounds=Rect(0, 0 - 1080, 2400) reason=not-offer
+12-05 06:45:00.884 13910 13910 D ShyBlackDiag: node-skip win=0 pkg=com.ubercab.driver platform=uber len=127 bounds=null reason=not-offer
+12-05 06:45:01.786 13910 13910 D ShyBlackDiag: node-skip win=6049 pkg=com.ubercab.driver platform=uber len=127 bounds=Rect(0, 0 - 1080, 2400) reason=not-offer
+12-05 06:45:01.789 13910 13910 D ShyBlackDiag: node-skip win=0 pkg=com.ubercab.driver platform=uber len=127 bounds=null reason=not-offer
+12-05 06:45:01.789 13910 13910 D ShyBlackDiag: ocr-start pkg=com.ubercab.driver platform=uber source=large-window crop=Rect(0, 1080 - 1080, 2400) masks=0
+12-05 06:45:01.791 13910 13910 D ShyBlackDiag: ocr-trigger trigger=periodic source=large-window window=6049 root=true crop=WindowRect(left=0, top=1080, right=1080, bottom=2400)
+12-05 06:45:01.983 13910 13910 D ShyBlackDiag: ocr-text pkg=com.ubercab.driver platform=uber rawLen=56 cleanLen=56 source=large-window crop=Rect(0, 1080 - 1080, 2400)
+12-05 06:45:01.992 13910 14674 D ShyBlackDiag: ocr-candidate pkg=com.ubercab.driver platform=uber len=56 confirm=false fare=null label=null offer=false
+12-05 06:45:01.992 13910 14674 D ShyBlackDiag: ocr-no-offer pkg=com.ubercab.driver platform=uber len=56 confirm=false
+12-05 06:45:02.664 13910 13910 D ShyBlackDiag: win-summary windows=4 roots=4 ride=1 ocrCandidates=2 self=1 failure=none
+12-05 06:45:02.664 13910 13910 D ShyBlackDiag: win#2 id=6057 type=3 pkg=com.shyblack.shyblack_smart_ride_accepter bounds=Rect(37, 309 - 466, 546) root=true len=-1 platform=null skip=self
+12-05 06:45:02.664 13910 13910 D ShyBlackDiag: win#3 id=6049 type=1 pkg=com.ubercab.driver bounds=Rect(0, 0 - 1080, 2400) root=true len=127 platform=uber skip=root
+12-05 06:45:02.664 13910 13910 D ShyBlackDiag: ocr-target#0 id=6057 type=3 pkg=com.shyblack.shyblack_smart_ride_accepter platform=null bounds=WindowRect(left=37, top=309, right=466, bottom=546) root=true textLen=-1 self=true
+12-05 06:45:02.664 13910 13910 D ShyBlackDiag: ocr-target#1 id=6049 type=1 pkg=com.ubercab.driver platform=uber bounds=WindowRect(left=0, top=0, right=1080, bottom=2400) root=true textLen=127 self=false
+12-05 06:45:02.671 13910 13910 D ShyBlackDiag: node-skip win=6049 pkg=com.ubercab.driver platform=uber len=127 bounds=Rect(0, 0 - 1080, 2400) reason=not-offer
+12-05 06:45:02.673 13910 13910 D ShyBlackDiag: node-skip win=0 pkg=com.ubercab.driver platform=uber len=127 bounds=null reason=not-offer
+12-05 06:45:02.822 13910 13910 D ShyBlackDiag: node-skip win=6049 pkg=com.ubercab.driver platform=uber len=127 bounds=Rect(0, 0 - 1080, 2400) reason=not-offer
+12-05 06:45:02.825 13910 13910 D ShyBlackDiag: node-skip win=0 pkg=com.ubercab.driver platform=uber len=127 bounds=null reason=not-offer
+12-05 06:45:02.924 13910 13910 D ShyBlackDiag: node-skip win=6049 pkg=com.ubercab.driver platform=uber len=127 bounds=Rect(0, 0 - 1080, 2400) reason=not-offer
+12-05 06:45:02.925 13910 13910 D ShyBlackDiag: node-skip win=0 pkg=com.ubercab.driver platform=uber len=127 bounds=null reason=not-offer
+12-05 06:45:03.256 13910 13910 D ShyBlackDiag: node-skip win=6049 pkg=com.ubercab.driver platform=uber len=127 bounds=Rect(0, 0 - 1080, 2400) reason=not-offer
+12-05 06:45:03.261 13910 13910 D ShyBlackDiag: node-skip win=0 pkg=com.ubercab.driver platform=uber len=127 bounds=null reason=not-offer
+12-05 06:45:03.909 13910 13910 D ShyBlackDiag: node-skip win=6049 pkg=com.ubercab.driver platform=uber len=127 bounds=Rect(0, 0 - 1080, 2400) reason=not-offer
+12-05 06:45:03.912 13910 13910 D ShyBlackDiag: node-skip win=0 pkg=com.ubercab.driver platform=uber len=127 bounds=null reason=not-offer
+12-05 06:45:03.914 13910 13910 D ShyBlackDiag: ocr-start pkg=com.ubercab.driver platform=uber source=large-window crop=Rect(0, 1080 - 1080, 2400) masks=0
+12-05 06:45:03.916 13910 13910 D ShyBlackDiag: ocr-trigger trigger=event source=large-window window=6049 root=true crop=WindowRect(left=0, top=1080, right=1080, bottom=2400)
+12-05 06:45:03.989 13910 13910 D ShyBlackDiag: node-skip win=6049 pkg=com.ubercab.driver platform=uber len=127 bounds=Rect(0, 0 - 1080, 2400) reason=not-offer
+12-05 06:45:03.991 13910 13910 D ShyBlackDiag: node-skip win=0 pkg=com.ubercab.driver platform=uber len=127 bounds=null reason=not-offer
+12-05 06:45:03.991 13910 13910 D ShyBlackDiag: ocr-trigger trigger=periodic source=large-window window=6049 root=true crop=WindowRect(left=0, top=1080, right=1080, bottom=2400)
+12-05 06:45:04.176 13910 13910 D ShyBlackDiag: ocr-text pkg=com.ubercab.driver platform=uber rawLen=56 cleanLen=56 source=large-window crop=Rect(0, 1080 - 1080, 2400)
+12-05 06:45:04.183 13910 14674 D ShyBlackDiag: ocr-candidate pkg=com.ubercab.driver platform=uber len=56 confirm=false fare=null label=null offer=false
+12-05 06:45:04.183 13910 14674 D ShyBlackDiag: ocr-no-offer pkg=com.ubercab.driver platform=uber len=56 confirm=false
+12-05 06:45:04.868 13910 13910 D ShyBlackDiag: win-summary windows=4 roots=4 ride=1 ocrCandidates=2 self=1 failure=none
+12-05 06:45:04.868 13910 13910 D ShyBlackDiag: win#2 id=6057 type=3 pkg=com.shyblack.shyblack_smart_ride_accepter bounds=Rect(37, 309 - 466, 546) root=true len=-1 platform=null skip=self
+12-05 06:45:04.868 13910 13910 D ShyBlackDiag: win#3 id=6049 type=1 pkg=com.ubercab.driver bounds=Rect(0, 0 - 1080, 2400) root=true len=127 platform=uber skip=root
+12-05 06:45:04.868 13910 13910 D ShyBlackDiag: ocr-target#0 id=6057 type=3 pkg=com.shyblack.shyblack_smart_ride_accepter platform=null bounds=WindowRect(left=37, top=309, right=466, bottom=546) root=true textLen=-1 self=true
+12-05 06:45:04.868 13910 13910 D ShyBlackDiag: ocr-target#1 id=6049 type=1 pkg=com.ubercab.driver platform=uber bounds=WindowRect(left=0, top=0, right=1080, bottom=2400) root=true textLen=127 self=false
+12-05 06:45:04.874 13910 13910 D ShyBlackDiag: node-skip win=6049 pkg=com.ubercab.driver platform=uber len=127 bounds=Rect(0, 0 - 1080, 2400) reason=not-offer
+12-05 06:45:04.874 13910 13910 D ShyBlackDiag: node-skip win=0 pkg=com.ubercab.driver platform=uber len=127 bounds=null reason=not-offer
+12-05 06:45:05.763 13910 13910 D ShyBlackDiag: node-skip win=6049 pkg=com.ubercab.driver platform=uber len=127 bounds=Rect(0, 0 - 1080, 2400) reason=not-offer
+12-05 06:45:05.766 13910 13910 D ShyBlackDiag: node-skip win=0 pkg=com.ubercab.driver platform=uber len=127 bounds=null reason=not-offer
+12-05 06:45:05.767 13910 13910 D ShyBlackDiag: ocr-start pkg=com.ubercab.driver platform=uber source=large-window crop=Rect(0, 1080 - 1080, 2400) masks=0
+12-05 06:45:05.769 13910 13910 D ShyBlackDiag: ocr-trigger trigger=periodic source=large-window window=6049 root=true crop=WindowRect(left=0, top=1080, right=1080, bottom=2400)
+12-05 06:45:05.862 13910 13910 D ShyBlackDiag: node-skip win=6049 pkg=com.ubercab.driver platform=uber len=127 bounds=Rect(0, 0 - 1080, 2400) reason=not-offer
+12-05 06:45:05.864 13910 13910 D ShyBlackDiag: node-skip win=0 pkg=com.ubercab.driver platform=uber len=127 bounds=null reason=not-offer
+12-05 06:45:05.864 13910 13910 D ShyBlackDiag: ocr-trigger trigger=event source=large-window window=6049 root=true crop=WindowRect(left=0, top=1080, right=1080, bottom=2400)
+12-05 06:45:06.048 13910 13910 D ShyBlackDiag: ocr-text pkg=com.ubercab.driver platform=uber rawLen=56 cleanLen=56 source=large-window crop=Rect(0, 1080 - 1080, 2400)
+12-05 06:45:06.054 13910 14674 D ShyBlackDiag: ocr-candidate pkg=com.ubercab.driver platform=uber len=56 confirm=false fare=null label=null offer=false
+12-05 06:45:06.054 13910 14674 D ShyBlackDiag: ocr-no-offer pkg=com.ubercab.driver platform=uber len=56 confirm=false
+12-05 06:45:06.664 13910 13910 D ShyBlackDiag: node-skip win=6049 pkg=com.ubercab.driver platform=uber len=127 bounds=Rect(0, 0 - 1080, 2400) reason=not-offer
+12-05 06:45:06.668 13910 13910 D ShyBlackDiag: node-skip win=0 pkg=com.ubercab.driver platform=uber len=127 bounds=null reason=not-offer

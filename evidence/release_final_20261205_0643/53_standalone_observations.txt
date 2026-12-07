@@ -1,0 +1,42 @@
+Session: release_final_20261205_0643
+Standalone (USB physically disconnected) test - user-confirmed.
+
+USER CONFIRMATION
+- User reported: "USB unplugged; offer received" and reconnected USB afterwards.
+- No ADB commands were used while the cable was disconnected; the app was
+  operated only from the phone UI. Data below was read after reconnection.
+
+BEFORE STANDALONE: 7 offers in History (Dashboard: 7 detected / 7 eligible).
+AFTER STANDALONE: 12 offers in History (Dashboard: 12 detected / 12 eligible).
+
+NEW DETECTIONS DURING THE DISCONNECTED WINDOW (History, newest first)
+- 05 Dec 07:29  Uber  Rs36      ELIGIBLE  Awaiting driver  90% confidence
+- 05 Dec 07:29  Uber  Rs36      ELIGIBLE  Awaiting driver  90% confidence
+- 05 Dec 07:21  Uber  Rs60.49   ELIGIBLE  Awaiting driver  90% confidence
+- 05 Dec 07:19  Uber  Rs60.49   ELIGIBLE  Awaiting driver  90% confidence
+- 05 Dec 07:19  Uber  Rs60.49   ELIGIBLE  Awaiting driver  90% confidence
+Previous connected-window detections remain:
+- 06:52/06:51 Rs100.62 (4 rows), 06:51 Rs90.62 (1 row), 06:07 Rs187.87 (2 rows)
+
+DASHBOARD AFTER RECONNECT (50_after_relaunch.xml)
+- 12 DETECTED / 12 ELIGIBLE / 0 IGNORED / 0 ACCEPTED
+- Minimum fare Rs30, Monitoring "Monitoring", Accessibility ready
+
+SERVICE STATE AFTER RECONNECT (dumpsys, no UI involved)
+- MonitoringForegroundService: isForeground=true, foregroundId=1001,
+  startRequested=true, lastStartId=2, channel=shyblack_monitoring
+- Accessibility: Enabled services includes ShyBlackAccessibilityService;
+  Bound services ShyBlack Smart Ride Accepter, capabilities=129,
+  eventTypes include WINDOW_STATE_CHANGED/WINDOW_CONTENT_CHANGED/WINDOWS_CHANGED
+- Battery whitelist: user,com.shyblack.shyblack_smart_ride_accepter,10441
+- FGS notification id=1001 with Pause and Stop actions
+
+FINDINGS
+- PASS: monitoring and accessibility remained alive after the physical USB
+  disconnect, and genuine Uber offers were detected and persisted.
+- PASS: detections above the Rs30 minimum were marked ELIGIBLE.
+- NOT OBSERVED: no genuine offer below Rs30 appeared, so the below-minimum
+  device path is covered only by unit tests in this session.
+- DEFECT: duplicate rows for the same fare persist (Rs36 x2, Rs60.49 x3,
+  Rs100.62 x4, Rs187.87 x2). The 20 s signature dedupe does not collapse an
+  offer that remains on screen across timer/text changes.

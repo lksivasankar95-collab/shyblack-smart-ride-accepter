@@ -2,6 +2,7 @@ package com.shyblack.shyblack_smart_ride_accepter.accessibility
 
 import android.accessibilityservice.AccessibilityService
 import android.accessibilityservice.AccessibilityServiceInfo
+import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
@@ -16,6 +17,7 @@ import android.view.Display
 import android.view.WindowManager
 import android.view.accessibility.AccessibilityEvent
 import android.view.accessibility.AccessibilityNodeInfo
+import androidx.core.content.ContextCompat
 import com.google.mlkit.vision.common.InputImage
 import com.google.mlkit.vision.text.TextRecognition
 import com.google.mlkit.vision.text.TextRecognizer
@@ -24,12 +26,15 @@ import com.shyblack.shyblack_smart_ride_accepter.database.AutoAcceptTestResult
 import com.shyblack.shyblack_smart_ride_accepter.database.DetectionRecord
 import com.shyblack.shyblack_smart_ride_accepter.database.DetectionStore
 import com.shyblack.shyblack_smart_ride_accepter.database.MonitoringSettings
+import com.shyblack.shyblack_smart_ride_accepter.database.OfferIdentity
 import com.shyblack.shyblack_smart_ride_accepter.ocr.TextNormalizer
 import com.shyblack.shyblack_smart_ride_accepter.platform.Eligibility
 import com.shyblack.shyblack_smart_ride_accepter.platform.FareExtractor
 import com.shyblack.shyblack_smart_ride_accepter.platform.RidePlatform
 import com.shyblack.shyblack_smart_ride_accepter.platform.SecureAppPolicy
 import com.shyblack.shyblack_smart_ride_accepter.platform.SecureAppSession
+import com.shyblack.shyblack_smart_ride_accepter.service.MonitoringActions
+import com.shyblack.shyblack_smart_ride_accepter.service.MonitoringForegroundService
 import com.shyblack.shyblack_smart_ride_accepter.service.NotificationHelper
 import io.flutter.plugin.common.EventChannel
 import java.util.UUID
@@ -59,9 +64,11 @@ class ShyBlackAccessibilityService : AccessibilityService() {
     private var lastEventCaptureAt = 0L
     private var lastWindowLogAt = 0L
     private var lastUberWindowSignature: String? = null
+    private var lastServiceHealAt = 0L
     private val periodicInspection = object : Runnable {
         override fun run() {
             try {
+                ensureMonitoringService()
                 val now = SystemClock.elapsedRealtime()
                 if (cadence.onTick(now) && store.isMonitoringActive() &&
                     securePackage == null &&
@@ -118,9 +125,32 @@ class ShyBlackAccessibilityService : AccessibilityService() {
             }
         }
         cadence.start(SystemClock.elapsedRealtime())
+        ensureMonitoringService()
         handler.removeCallbacks(periodicInspection)
         handler.postDelayed(periodicInspection, PERIODIC_INSPECTION_MS)
         handler.postDelayed({ reconcileSecureState() }, SERVICE_RECONCILE_DELAY_MS)
+    }
+
+    /**
+     * Revives the foreground service when the OEM has killed it but the
+     * driver's monitoring intent is still RUNNING. Throttled so it cannot loop.
+     */
+    private fun ensureMonitoringService() {
+        val now = SystemClock.elapsedRealtime()
+        if (now - lastServiceHealAt < SERVICE_HEAL_INTERVAL_MS) return
+        lastServiceHealAt = now
+        if (store.status() != DetectionStore.STATUS_RUNNING) return
+        if (store.isServiceAlive()) return
+        if (store.loadSettings().platforms.isEmpty()) return
+        try {
+            val intent = Intent(this, MonitoringForegroundService::class.java)
+                .setAction(MonitoringActions.ACTION_RESTORE)
+            ContextCompat.startForegroundService(this, intent)
+            Log.i(TIMING_TAG, "service-heal requested")
+        } catch (error: Exception) {
+            store.recordError("service heal: ${error.message}")
+            Log.w(TIMING_TAG, "Unable to restart monitoring service", error)
+        }
     }
 
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
@@ -246,8 +276,6 @@ class ShyBlackAccessibilityService : AccessibilityService() {
         cadence.stop()
         handler.removeCallbacks(periodicInspection)
         cancelSecureExit()
-        store.recordAccessibilityConnected(false)
-        store.recordDetectionEngineState("ERROR", "Accessibility service interrupted")
     }
 
     override fun onDestroy() {
@@ -258,8 +286,6 @@ class ShyBlackAccessibilityService : AccessibilityService() {
         cadence.stop()
         handler.removeCallbacks(periodicInspection)
         cancelSecureExit()
-        store.recordAccessibilityConnected(false)
-        store.recordDetectionEngineState("ERROR", "Accessibility service stopped")
         textRecognizer?.close()
         textRecognizer = null
         worker.shutdownNow()
@@ -972,6 +998,7 @@ class ShyBlackAccessibilityService : AccessibilityService() {
 
         val now = System.currentTimeMillis()
         if (signatureDedupe.isDuplicate(signature, now)) {
+            store.recordDuplicatePrevented()
             abandon()
             return
         }
@@ -1036,6 +1063,17 @@ class ShyBlackAccessibilityService : AccessibilityService() {
             productionEnabled = settings.automaticAcceptanceEnabled,
         )
         val fingerprint = TextNormalizer.fingerprint(platform, reading.farePaise, text)
+        val dedupeKey = OfferIdentity.create(
+            platform = platform.wireName,
+            farePaise = reading.farePaise,
+            category = uberDetails?.category,
+            paymentType = uberDetails?.paymentType,
+            pickupAddress = uberDetails?.pickupAddress,
+            dropAddress = uberDetails?.dropAddress,
+            earningPerKm = uberDetails?.earningPerKm,
+            actionLabel = uberDetails?.actionLabel,
+            premiumAmount = uberDetails?.premiumAmount,
+        )
         val duplicate = if (testMode) {
             store.isDuplicateTestOffer(platform.wireName, fingerprint, now)
         } else {
@@ -1080,6 +1118,9 @@ class ShyBlackAccessibilityService : AccessibilityService() {
             earningPerKm = uberDetails?.earningPerKm,
             premiumAmount = uberDetails?.premiumAmount,
             actionLabel = uberDetails?.actionLabel,
+            dedupeKey = dedupeKey,
+            pickupAddress = uberDetails?.pickupAddress,
+            dropAddress = uberDetails?.dropAddress,
         )
 
         val accepted = if (testMode) {
@@ -1095,7 +1136,8 @@ class ShyBlackAccessibilityService : AccessibilityService() {
                 "farePaise=${reading.farePaise} minimumPaise=${settings.minimumFarePaise} " +
                 "eligibility=${eligibility.wireName} testMode=$testMode " +
                 "duplicate=${!accepted || duplicate} " +
-                "fingerprint=${record.fingerprint} action=${record.actionLabel} " +
+                "fingerprint=${record.fingerprint} dedupeKey=${record.dedupeKey} " +
+                "action=${record.actionLabel} " +
                 "decision=${autoAccept.autoAcceptDecision} gate=$gateResult " +
                 "dispatch=$dispatchResult state=$acceptanceState reason=$decisionReason",
         )
@@ -1813,6 +1855,7 @@ class ShyBlackAccessibilityService : AccessibilityService() {
         private const val OCR_MIN_INTERVAL_MS = 1_500L
         private const val WINDOW_LOG_INTERVAL_MS = 2_000L
         private const val RIDE_CONTEXT_TTL_MS = 3_600_000L
+        private const val SERVICE_HEAL_INTERVAL_MS = 30_000L
         private const val OCR_MIN_CROP_PX = 32
         private const val OCR_MIN_WIDTH_PX = 300
         private const val OCR_MIN_HEIGHT_PX = 120

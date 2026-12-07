@@ -1,0 +1,6 @@
+﻿
+  mCurrentFocus=Window{df65fa0 u0 
+com.shyblack.shyblack_smart_ride_accepter/com.shyblack.shyblack_smart_ride_accepter.MainActivity}
+  mFocusedApp=ActivityRecord{20385683 u0 com.shyblack.shyblack_smart_ride_accepter/.MainActivity t1581}
+
+

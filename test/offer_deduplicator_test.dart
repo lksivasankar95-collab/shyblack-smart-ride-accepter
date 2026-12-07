@@ -12,6 +12,7 @@ void main() {
     RidePlatform platform = RidePlatform.uber,
     double? fare = 75,
     String fingerprint = 'uber|75.00|abc',
+    String dedupeKey = '',
     DateTime? at,
   }) {
     return RideOffer(
@@ -22,6 +23,7 @@ void main() {
       eligibility: Eligibility.eligible,
       confidence: 0.9,
       fingerprint: fingerprint,
+      dedupeKey: dedupeKey,
     );
   }
 
@@ -39,7 +41,7 @@ void main() {
       );
     });
 
-    test('same platform and fare inside window is rejected', () {
+    test('same platform and fare alone is not a duplicate', () {
       final deduplicator = OfferDeduplicator();
       final candidate = offer(
         id: 'new',
@@ -52,7 +54,48 @@ void main() {
           candidate: candidate,
           existing: [offer(id: 'old')],
         ),
+        isFalse,
+      );
+    });
+
+    test('same stable identity inside window is rejected', () {
+      final deduplicator = OfferDeduplicator();
+      final candidate = offer(
+        id: 'new',
+        fingerprint: 'different',
+        dedupeKey: 'uber|75|bike|cash|main-st|park-ave',
+        at: now.add(const Duration(seconds: 5)),
+      );
+      expect(
+        deduplicator.isDuplicate(
+          candidate: candidate,
+          existing: [
+            offer(id: 'old', dedupeKey: 'uber|75|bike|cash|main-st|park-ave'),
+          ],
+        ),
         isTrue,
+      );
+    });
+
+    test('same fare but different route is not a duplicate', () {
+      final deduplicator = OfferDeduplicator();
+      final candidate = offer(
+        id: 'new',
+        fare: 75,
+        dedupeKey: 'uber|75|bike|cash|14-main-st|park-ave',
+        at: now.add(const Duration(seconds: 5)),
+      );
+      expect(
+        deduplicator.isDuplicate(
+          candidate: candidate,
+          existing: [
+            offer(
+              id: 'old',
+              dedupeKey: 'uber|75|bike|cash|12-main-st|park-ave',
+            ),
+          ],
+        ),
+        isFalse,
       );
     });
 

@@ -1,0 +1,35 @@
+﻿Uber offer
+ELIGIBLE
+Rs36
+Detected
+05 Dec 2026 â€¢ 07:29:29 AM
+Eligibility
+Eligible
+Detection confidence
+90%
+Source
+accessibility
+Category
+Bike
+Action button
+MATCH
+Payment
+Cash
+Rate
+51.43/km
+Active minimum
+Rs30
+Decision reason
+Fare Rs36.00 meets minimum Rs30.00
+Acceptance state
+Expired
+Acceptance method
+Notification + manual driver action
+Driver confirmation
+Awaiting driver
+Acceptance result
+Not attempted
+Offer fingerprint
+uber|3600|18bcd4f96721cd52
+Automatic acceptance is native and opt-in. Confirmation below is a local driver status.
+Scrim

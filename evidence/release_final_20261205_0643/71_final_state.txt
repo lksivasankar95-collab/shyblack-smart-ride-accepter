@@ -1,0 +1,40 @@
+﻿=== FINAL STATE (post-reboot, post-standalone) ===
+captured: 2026-12-05 07:43:47
+
+=== adb devices ===
+List of devices attached
+ZN5224DQ2V             device product:mumba_gp model:moto_g57_power device:mumba transport_id:5
+
+
+=== boot_completed ===
+1
+
+=== package version ===
+
+    versionCode=1 minSdk=28 targetSdk=36
+    versionName=1.0.0
+    lastUpdateTime=2026-12-05 06:52:52
+      firstInstallTime=2026-12-04 21:05:53
+
+=== SHA-256 APK ===
+6E97F77356AC55910F0651F2EB0EF39A4A659BB332014443836E99948335023E
+APK bytes: 86466829
+
+=== battery whitelist ===
+user,com.shyblack.shyblack_smart_ride_accepter,10441
+
+=== accessibility enabled ===
+com.shyblack.shyblack_smart_ride_accepter/com.shyblack.shyblack_smart_ride_accepter.accessibility.ShyBlackAccessibilityService
+
+=== FGS service ===
+  * ServiceRecord{d114995 u0 com.shyblack.shyblack_smart_ride_accepter/.accessibility.ShyBlackAccessibilityService 
+c:android}
+  * ServiceRecord{b77a146 u0 com.shyblack.shyblack_smart_ride_accepter/.service.MonitoringForegroundService 
+c:com.shyblack.shyblack_smart_ride_accepter}
+    isForeground=true foregroundId=1001 types=0x40000000 foregroundNoti=Notification(channel=shyblack_monitoring 
+shortcut=null contentView=null vibrate=null sound=null defaults=0 
+flags=ONGOING_EVENT|ONLY_ALERT_ONCE|NO_CLEAR|FOREGROUND_SERVICE color=0xff3bff8f category=service actions=2 
+vis=PRIVATE)
+    startRequested=true delayedStop=false stopIfKilled=false callStart=true lastStartId=4
+
+

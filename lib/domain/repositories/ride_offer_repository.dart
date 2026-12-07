@@ -4,6 +4,11 @@ import '../entities/ride_platform.dart';
 abstract class RideOfferRepository {
   Future<void> insert(RideOffer offer);
 
+  Future<bool> insertIfNew(
+    RideOffer offer, {
+    Duration window = const Duration(seconds: 120),
+  });
+
   Future<List<RideOffer>> query({
     RidePlatform? platform,
     DateTime? from,

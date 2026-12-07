@@ -1,0 +1,41 @@
+Session: release_final_20261205_0643
+Note: uiautomator XML encodes the rupee sign as UTF-8 bytes displayed as "â‚¹".
+The trailing byte renders like a "1" in some terminals. Values below are decoded correctly.
+
+GENUINE UBER OFFERS OBSERVED (History, 7 total)
+- 05 Dec 06:07  Uber  Rs187.87  ELIGIBLE  Awaiting driver  90% confidence
+- 05 Dec 06:07  Uber  Rs187.87  ELIGIBLE  Awaiting driver  90% confidence
+- 05 Dec 06:51  Uber  Rs90.62   ELIGIBLE  Awaiting driver  90% confidence
+- 05 Dec 06:51  Uber  Rs100.62  ELIGIBLE  Awaiting driver  90% confidence
+- 05 Dec 06:51  Uber  Rs100.62  ELIGIBLE  Awaiting driver  90% confidence
+- 05 Dec 06:52  Uber  Rs100.62  ELIGIBLE  Awaiting driver  90% confidence
+- 05 Dec 06:52  Uber  Rs100.62  ELIGIBLE  Awaiting driver  90% confidence
+
+OFFER DETAIL (06:52:05)
+- Platform Uber, Category Bike, Action button MATCH, Payment Cash, Rate 13.98/km
+- Fare Rs100.62, Detection confidence 90%, Source accessibility
+- Active minimum Rs30
+- Decision reason: "Fare Rs100.62 meets minimum Rs30.00"
+- Fingerprint: uber|10062|c017b419813303b...
+- Acceptance state: Expired, Acceptance result: Not attempted
+
+DASHBOARD (42_dashboard_final.png)
+- Monitoring ON-DEVICE, Minimum fare Rs30, Platforms Rapido/Uber/Ola
+- 7 DETECTED / 7 ELIGIBLE / 0 IGNORED / 0 ACCEPTED
+
+DIAGNOSTICS (35_diagnostics_final.png)
+- Production auto accept OFF, Test mode OFF, Real platform actions BLOCKED
+- Accessibility CONNECTED, Foreground service ALIVE, Monitoring intent RUNNING
+- Service starts/restarts 2/2, Last restore MY_PACKAGE_REPLACED OK (about 10m ago)
+- Uber event reception ACTIVE, Window inspection HEALTHY, Detection engine ACTIVE
+- Detection latency 152 ms; p50/p95/p99 192/333/333 ms; max 372 ms
+
+OBSERVATIONS
+- The same Rs100.62 offer produced 4 stored rows across 06:51-06:52 and the
+  Rs187.87 offer produced 2 rows. Existing signature dedupe (20 s) did not
+  collapse them because the text signature changes while the offer persists.
+- Launching Paytm (protected app) raised the OS biometric/PIN prompt; ShyBlack
+  did not suppress it. Prompt was dismissed with Back/Home. The ShyBlack
+  overlay and monitoring resumed afterward.
+- Device auto-rotated to landscape during Paytm; rotation was locked back to
+  portrait for consistent evidence.

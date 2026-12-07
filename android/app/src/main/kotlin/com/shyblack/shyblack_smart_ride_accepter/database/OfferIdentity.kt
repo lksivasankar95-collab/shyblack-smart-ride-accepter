@@ -1,0 +1,69 @@
+package com.shyblack.shyblack_smart_ride_accepter.database
+
+import com.shyblack.shyblack_smart_ride_accepter.ocr.TextNormalizer
+
+/**
+ * Stable identity for one offer card.
+ *
+ * The live OCR/accessibility text changes while the same offer is on screen
+ * (timers, ETAs, render order). The identity deliberately uses only stable
+ * business attributes so repeated reads of one card collapse together.
+ */
+object OfferIdentity {
+    private const val SEPARATOR = "\u001F"
+    private const val NONE = "-"
+
+    fun create(
+        platform: String,
+        farePaise: Long?,
+        category: String? = null,
+        paymentType: String? = null,
+        pickupAddress: String? = null,
+        dropAddress: String? = null,
+        earningPerKm: String? = null,
+        actionLabel: String? = null,
+        premiumAmount: String? = null,
+    ): String {
+        val fare = farePaise?.takeIf { it > 0L }?.toString() ?: return ""
+        val categoryValue = normalize(category)
+        val payment = normalize(paymentType)
+        val pickup = normalize(pickupAddress)
+        val drop = normalize(dropAddress)
+        val rate = normalize(earningPerKm)
+        val action = normalize(actionLabel)
+        val premium = normalize(premiumAmount)
+
+        val hasStableDiscriminator = listOf(
+            categoryValue,
+            payment,
+            pickup,
+            drop,
+            rate,
+            action,
+            premium,
+        ).any { it != NONE }
+        if (!hasStableDiscriminator) return ""
+
+        return listOf(
+            platform.lowercase(),
+            fare,
+            categoryValue,
+            payment,
+            pickup,
+            drop,
+            rate,
+            action,
+            premium,
+        ).joinToString(SEPARATOR)
+    }
+
+    private fun normalize(value: String?): String {
+        if (value.isNullOrBlank()) return NONE
+        val normalized = TextNormalizer.signature(value)
+            .replace(Regex("\\b(?:rs|inr|rupees?)\\b"), " ")
+            .replace(Regex("[^a-z0-9]+"), " ")
+            .replace(Regex("\\s+"), " ")
+            .trim()
+        return normalized.ifBlank { NONE }
+    }
+}

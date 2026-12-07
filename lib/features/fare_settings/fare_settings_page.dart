@@ -91,8 +91,9 @@ class _FareFormState extends ConsumerState<_FareForm> {
     if (text.isEmpty) return 'Enter a minimum fare.';
     final parsed = _parse(text);
     if (parsed == null) return 'Use a valid rupee amount (up to 2 decimals).';
-    if (parsed > 100000)
+    if (parsed > 100000) {
       return 'Fare looks too high. Enter an amount below ₹1,00,000.';
+    }
     return null;
   }
 

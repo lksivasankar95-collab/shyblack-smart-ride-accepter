@@ -1,0 +1,36 @@
+Session: release_final_20261205_0643
+DUPLICATE DETECTION DEFECT - CONFIRMED WITH TWO DETAIL RECORDS
+
+Observed in History: 12 offers, with repeated identical fares:
+- Rs36      x2  (07:29:29 and 07:29:35)
+- Rs60.49   x3  (07:19 and 07:21)
+- Rs100.62  x4  (06:51 and 06:52)
+- Rs187.87  x2  (06:07)
+
+TWO DETAIL PAGES FOR THE TWO Rs36 ROWS
+Row A: 07:29:35 AM, fingerprint uber|3600|12f287309d8b3114
+Row B: 07:29:29 AM, fingerprint uber|3600|18bcd4f96721cd52
+Both: Uber, Rs36, Bike, Cash, MATCH, rate 51.43/km, ELIGIBLE,
+90% confidence, decision "Fare Rs36.00 meets minimum Rs30.00".
+
+ROOT CAUSE (code-level)
+- The stored offer fingerprint is built from platform + fare + a hash of the
+  visible text. The visible text includes the offer timer/ticker, so the same
+  offer produces a different fingerprint as the text changes.
+- The native in-memory signature dedupe uses a 20s window on the changing text
+  signature, so it does not collapse a persistent offer whose text/timer changes.
+- The Dart-side recent-fingerprint check therefore also misses it because the
+  fingerprint itself changes.
+- Result: one real offer can be stored multiple times (here, 6 seconds apart).
+
+IMPACT
+- History and "detected" counts are inflated.
+- Duplicate alerts/notifications may be raised for the same offer.
+- The acceptance safety gate is unaffected (duplicates remain ELIGIBLE and
+  auto-accept stays OFF/BLOCKED).
+
+STATUS
+- Fixed: NO. Reported as a known defect in this release.
+- A fix needs a stable offer identity (platform + fare + pickup/drop or a
+  time-windowed fare/category key) instead of a text hash, followed by a
+  rebuild/reinstall and re-validation.

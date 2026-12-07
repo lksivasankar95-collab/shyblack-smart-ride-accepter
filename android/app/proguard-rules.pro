@@ -1,3 +1,9 @@
+# Framework-instantiated components must survive R8 shrinking/renaming.
+-keep class com.shyblack.shyblack_smart_ride_accepter.MainActivity { *; }
+-keep class com.shyblack.shyblack_smart_ride_accepter.accessibility.ShyBlackAccessibilityService { *; }
+-keep class com.shyblack.shyblack_smart_ride_accepter.service.MonitoringForegroundService { *; }
+-keep class com.shyblack.shyblack_smart_ride_accepter.service.MonitoringRestartReceiver { *; }
+
 # Google ML Kit text recognition ships optional script recognizers that the
 # Flutter plugin references but this app does not bundle. They are only used
 # when a caller explicitly requests those scripts, so silence R8 for them.

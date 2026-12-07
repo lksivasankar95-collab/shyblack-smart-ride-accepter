@@ -8,6 +8,7 @@ import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
 import android.provider.Settings
+import android.util.Log
 import com.shyblack.shyblack_smart_ride_accepter.database.DetectionStore
 import com.shyblack.shyblack_smart_ride_accepter.floating.FloatingControlPanel
 import com.shyblack.shyblack_smart_ride_accepter.platform.SecureAppSession
@@ -36,6 +37,10 @@ class MonitoringForegroundService : Service() {
     override fun onCreate() {
         super.onCreate()
         store = DetectionStore(this)
+        val wasActive = store.status() == DetectionStore.STATUS_RUNNING ||
+            store.status() == DetectionStore.STATUS_PAUSED
+        store.recordServiceStart(restart = wasActive)
+        Log.i(TAG, "service-created status=${store.status()} restart=$wasActive")
         NotificationHelper.ensureChannels(this)
         store.touchHeartbeat()
         heartbeatHandler.postDelayed(heartbeat, HEARTBEAT_INTERVAL_MS)
@@ -73,6 +78,10 @@ class MonitoringForegroundService : Service() {
             MonitoringActions.ACTION_RESUME -> resumeMonitoring()
             MonitoringActions.ACTION_STOP -> stopMonitoring()
             MonitoringActions.ACTION_REFRESH -> refresh()
+            MonitoringActions.ACTION_RESTORE -> {
+                Log.i(TAG, "restore-request status=${store.status()}")
+                startMonitoring(explicit = false)
+            }
             null -> {
                 when (store.status()) {
                     DetectionStore.STATUS_RUNNING,
@@ -192,6 +201,7 @@ class MonitoringForegroundService : Service() {
     }
 
     companion object {
+        private const val TAG = "ShyBlackService"
         private const val HEARTBEAT_INTERVAL_MS = 5_000L
     }
 }

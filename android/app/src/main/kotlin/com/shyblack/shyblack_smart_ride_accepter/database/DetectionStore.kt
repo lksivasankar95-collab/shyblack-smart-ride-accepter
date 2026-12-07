@@ -1,6 +1,9 @@
 package com.shyblack.shyblack_smart_ride_accepter.database
 
+import android.accessibilityservice.AccessibilityServiceInfo
 import android.content.Context
+import android.provider.Settings
+import android.view.accessibility.AccessibilityManager
 import com.shyblack.shyblack_smart_ride_accepter.platform.RidePlatform
 import com.shyblack.shyblack_smart_ride_accepter.platform.SecureAppPolicy
 import org.json.JSONArray
@@ -168,6 +171,9 @@ data class DetectionRecord(
     val earningPerKm: String? = null,
     val premiumAmount: String? = null,
     val actionLabel: String? = null,
+    val dedupeKey: String = "",
+    val pickupAddress: String? = null,
+    val dropAddress: String? = null,
 ) {
     fun toJson(): JSONObject {
         return JSONObject()
@@ -189,6 +195,9 @@ data class DetectionRecord(
             .put("earningPerKm", earningPerKm ?: JSONObject.NULL)
             .put("premiumAmount", premiumAmount ?: JSONObject.NULL)
             .put("actionLabel", actionLabel ?: JSONObject.NULL)
+            .put("dedupeKey", dedupeKey)
+            .put("pickupAddress", pickupAddress ?: JSONObject.NULL)
+            .put("dropAddress", dropAddress ?: JSONObject.NULL)
     }
 
     fun toMap(): Map<String, Any?> {
@@ -211,6 +220,9 @@ data class DetectionRecord(
             "earningPerKm" to earningPerKm,
             "premiumAmount" to premiumAmount,
             "actionLabel" to actionLabel,
+            "dedupeKey" to dedupeKey,
+            "pickupAddress" to pickupAddress,
+            "dropAddress" to dropAddress,
         )
     }
 
@@ -269,6 +281,17 @@ data class DetectionRecord(
                 } else {
                     json.optString("actionLabel")
                 },
+                dedupeKey = json.optString("dedupeKey", ""),
+                pickupAddress = if (json.isNull("pickupAddress")) {
+                    null
+                } else {
+                    json.optString("pickupAddress")
+                },
+                dropAddress = if (json.isNull("dropAddress")) {
+                    null
+                } else {
+                    json.optString("dropAddress")
+                },
             )
         }
 
@@ -290,8 +313,9 @@ data class DetectionRecord(
 }
 
 class DetectionStore(context: Context) {
+    private val appContext = context.applicationContext
     private val prefs =
-        context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        appContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
 
     @Synchronized
     fun loadSettings(): MonitoringSettings {
@@ -431,6 +455,7 @@ class DetectionStore(context: Context) {
                     OfferDedupePolicy.Entry(
                         platform = item.optString("platform"),
                         fingerprint = item.optString("fingerprint"),
+                        dedupeKey = item.optString("dedupeKey"),
                         detectedAt = item.optLong("detectedAt", 0L),
                     ),
                 )
@@ -439,6 +464,7 @@ class DetectionStore(context: Context) {
         return OfferDedupePolicy.isDuplicate(
             platform = platform,
             fingerprint = fingerprint,
+            dedupeKey = "",
             detectedAt = detectedAt,
             existing = entries,
         )
@@ -511,9 +537,15 @@ class DetectionStore(context: Context) {
         return age in 0..HEARTBEAT_TIMEOUT_MS
     }
 
+    /**
+     * Detection is governed by the driver's explicit monitoring intent and the
+     * UPI/secure-app safety lock, not by the foreground service heartbeat. The
+     * heartbeat pauses while the CPU sleeps and must never make the detection
+     * pipeline silently stop; the foreground service is revived separately.
+     */
     @Synchronized
     fun isMonitoringActive(): Boolean =
-        status() == STATUS_RUNNING && isServiceAlive() && !isUpiProtectionActive()
+        status() == STATUS_RUNNING && !isUpiProtectionActive()
 
     @Synchronized
     fun effectiveStatus(): String {
@@ -585,6 +617,30 @@ class DetectionStore(context: Context) {
                 prefs.getLong(KEY_DIAG_RIDE_EVENT_COUNT, 0L) + if (isRideEvent) 1L else 0L,
             )
             .apply()
+    }
+
+    /**
+     * Reads the live accessibility enablement instead of trusting a persisted
+     * flag that can be clobbered by the outgoing process during an app update.
+     */
+    @Synchronized
+    fun isAccessibilityServiceEnabled(): Boolean {
+        val expected = "${appContext.packageName}/" +
+            "com.shyblack.shyblack_smart_ride_accepter.accessibility.ShyBlackAccessibilityService"
+        val enabled = Settings.Secure.getString(
+            appContext.contentResolver,
+            Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES,
+        ).orEmpty()
+        if (enabled.split(':').any { it.equals(expected, ignoreCase = true) }) {
+            return true
+        }
+        val manager = appContext.getSystemService(AccessibilityManager::class.java)
+            ?: return false
+        return manager.getEnabledAccessibilityServiceList(
+            AccessibilityServiceInfo.FEEDBACK_ALL_MASK,
+        ).any { info ->
+            info.resolveInfo?.serviceInfo?.packageName == appContext.packageName
+        }
     }
 
     @Synchronized
@@ -867,6 +923,38 @@ class DetectionStore(context: Context) {
     }
 
     @Synchronized
+    fun recordServiceStart(restart: Boolean) {
+        val editor = prefs.edit().putLong(
+            KEY_DIAG_SERVICE_START_COUNT,
+            prefs.getLong(KEY_DIAG_SERVICE_START_COUNT, 0L) + 1L,
+        )
+        if (restart) {
+            editor.putLong(
+                KEY_DIAG_SERVICE_RESTART_COUNT,
+                prefs.getLong(KEY_DIAG_SERVICE_RESTART_COUNT, 0L) + 1L,
+            )
+        }
+        editor.apply()
+    }
+
+    @Synchronized
+    fun recordDuplicatePrevented() {
+        prefs.edit().putLong(
+            KEY_DIAG_DUPLICATE_COUNT,
+            prefs.getLong(KEY_DIAG_DUPLICATE_COUNT, 0L) + 1L,
+        ).apply()
+    }
+
+    @Synchronized
+    fun recordRestoreAttempt(source: String, success: Boolean) {
+        prefs.edit()
+            .putString(KEY_HEALTH_LAST_RESTORE_SOURCE, source)
+            .putBoolean(KEY_HEALTH_LAST_RESTORE_SUCCESS, success)
+            .putLong(KEY_HEALTH_LAST_RESTORE_AT, System.currentTimeMillis())
+            .apply()
+    }
+
+    @Synchronized
     fun recordError(message: String, at: Long = System.currentTimeMillis()) {
         prefs.edit()
             .putString(KEY_DIAG_LAST_ERROR, message)
@@ -943,7 +1031,15 @@ class DetectionStore(context: Context) {
             "errorCount" to prefs.getLong(KEY_DIAG_ERROR_COUNT, 0L),
             "lastError" to prefs.getString(KEY_DIAG_LAST_ERROR, null),
             "lastErrorAt" to prefs.getLong(KEY_DIAG_LAST_ERROR_AT, 0L),
-            "accessibilityConnected" to prefs.getBoolean(KEY_HEALTH_ACCESSIBILITY_CONNECTED, false),
+            "serviceStartCount" to prefs.getLong(KEY_DIAG_SERVICE_START_COUNT, 0L),
+            "serviceRestartCount" to prefs.getLong(KEY_DIAG_SERVICE_RESTART_COUNT, 0L),
+            "duplicatePreventedCount" to prefs.getLong(KEY_DIAG_DUPLICATE_COUNT, 0L),
+            "foregroundServiceAlive" to isServiceAlive(),
+            "monitoringIntentActive" to (status() == STATUS_RUNNING),
+            "lastRestoreSource" to prefs.getString(KEY_HEALTH_LAST_RESTORE_SOURCE, null),
+            "lastRestoreSuccess" to prefs.getBoolean(KEY_HEALTH_LAST_RESTORE_SUCCESS, false),
+            "lastRestoreAt" to prefs.getLong(KEY_HEALTH_LAST_RESTORE_AT, 0L),
+            "accessibilityConnected" to isAccessibilityServiceEnabled(),
             "accessibilityChangedAt" to prefs.getLong(KEY_HEALTH_ACCESSIBILITY_CHANGED_AT, 0L),
             "uberEventReception" to prefs.getString(KEY_HEALTH_UBER_EVENT_RECEPTION, "INACTIVE"),
             "lastUberWindowEventAt" to prefs.getLong(KEY_HEALTH_LAST_UBER_EVENT_AT, 0L),
@@ -1025,6 +1121,7 @@ class DetectionStore(context: Context) {
                     OfferDedupePolicy.Entry(
                         platform = item.optString("platform"),
                         fingerprint = item.optString("fingerprint"),
+                        dedupeKey = item.optString("dedupeKey"),
                         detectedAt = item.optLong("detectedAt", 0L),
                     ),
                 )
@@ -1033,10 +1130,12 @@ class DetectionStore(context: Context) {
         if (OfferDedupePolicy.isDuplicate(
                 platform = record.platform.wireName,
                 fingerprint = record.fingerprint,
+                dedupeKey = record.dedupeKey,
                 detectedAt = now,
                 existing = entries,
             )
         ) {
+            recordDuplicatePrevented()
             return false
         }
 
@@ -1102,7 +1201,9 @@ class DetectionStore(context: Context) {
         const val DEFAULT_MINIMUM_FARE_PAISE = 5_000L
         private const val MAX_PENDING = 200
         private const val MAX_TEST_RESULTS = 300
-        private const val HEARTBEAT_TIMEOUT_MS = 20_000L
+        // Generous window so delayed main-looper ticks during CPU sleep do not
+        // mark a live foreground service as dead.
+        private const val HEARTBEAT_TIMEOUT_MS = 90_000L
 
         private const val PREFS_NAME = "shyblack_detection_store"
         private const val KEY_MINIMUM_FARE = "minimum_fare"
@@ -1202,6 +1303,12 @@ class DetectionStore(context: Context) {
         private const val KEY_DIAG_AUTO_ACCEPT_LAST_DISPATCH =
             "diag_auto_accept_last_dispatch"
         private const val KEY_DIAG_AUTO_ACCEPT_LAST_GATE = "diag_auto_accept_last_gate"
+        private const val KEY_DIAG_SERVICE_START_COUNT = "diag_service_start_count"
+        private const val KEY_DIAG_SERVICE_RESTART_COUNT = "diag_service_restart_count"
+        private const val KEY_DIAG_DUPLICATE_COUNT = "diag_duplicate_count"
+        private const val KEY_HEALTH_LAST_RESTORE_SOURCE = "health_last_restore_source"
+        private const val KEY_HEALTH_LAST_RESTORE_SUCCESS = "health_last_restore_success"
+        private const val KEY_HEALTH_LAST_RESTORE_AT = "health_last_restore_at"
     }
 }
 

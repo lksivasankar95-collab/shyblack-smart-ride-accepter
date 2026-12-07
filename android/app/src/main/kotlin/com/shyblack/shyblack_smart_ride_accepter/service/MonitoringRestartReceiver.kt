@@ -1,0 +1,50 @@
+package com.shyblack.shyblack_smart_ride_accepter.service
+
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.Intent
+import android.util.Log
+import androidx.core.content.ContextCompat
+import com.shyblack.shyblack_smart_ride_accepter.database.DetectionStore
+
+/**
+ * Restarts an already-enabled monitoring session after a device reboot or an
+ * application update. Without this, Android clears the foreground service while
+ * the accessibility service and the persisted monitoring status survive, so
+ * detection silently stops until the Flutter UI is reopened.
+ */
+class MonitoringRestartReceiver : BroadcastReceiver() {
+    override fun onReceive(context: Context, intent: Intent?) {
+        val action = intent?.action ?: "unknown"
+        val store = DetectionStore(context)
+        val status = store.status()
+        val settings = store.loadSettings()
+        Log.i(
+            TAG,
+            "restart-broadcast action=$action status=$status " +
+                "platforms=${settings.platforms.size}",
+        )
+        if (status != DetectionStore.STATUS_RUNNING) {
+            store.recordRestoreAttempt(action, success = false)
+            return
+        }
+        if (settings.platforms.isEmpty()) {
+            store.recordRestoreAttempt(action, success = false)
+            return
+        }
+        val serviceIntent = Intent(context, MonitoringForegroundService::class.java)
+            .setAction(MonitoringActions.ACTION_RESTORE)
+        try {
+            ContextCompat.startForegroundService(context, serviceIntent)
+            store.recordRestoreAttempt(action, success = true)
+        } catch (error: Exception) {
+            store.recordRestoreAttempt(action, success = false)
+            store.recordError("restart receiver: ${error.message}")
+            Log.w(TAG, "Unable to restore monitoring service", error)
+        }
+    }
+
+    companion object {
+        private const val TAG = "ShyBlackRestart"
+    }
+}

@@ -1,0 +1,47 @@
+Session: release_final_20261205_0643
+REBOOT TEST - real device reboot, user unlocked after boot
+
+Command: adb reboot (2026-12-05). After boot: sys.boot_completed=1.
+Device: ZN5224DQ2V / moto g57 power / Android 17 (API 37).
+
+OBSERVED WITHOUT LAUNCHING THE APP AFTER REBOOT
+- MonitoringForegroundService running in foreground:
+  isForeground=true, foregroundId=1001, channel=shyblack_monitoring,
+  actions=2 (Pause/Stop).
+- Accessibility service bound and enabled:
+  com.shyblack.shyblack_smart_ride_accepter/.accessibility.ShyBlackAccessibilityService
+- Battery optimization exemption persisted:
+  user,com.shyblack.shyblack_smart_ride_accepter,10441
+- The app was NOT manually launched before these checks.
+
+DIAGNOSTICS PAGE AFTER REBOOT (57_postboot_diagnostics.xml, 58_postboot_diagnostics.png)
+- Accessibility service: CONNECTED
+- Monitoring service: Monitoring
+- Foreground service: ALIVE
+- Monitoring intent: RUNNING
+- Service starts / restarts: 5 / 3
+- Last restore: android.intent.action.BOOT_COMPLETED - OK - 49s ago
+- Active minimum: Rs30
+- Production auto accept: OFF
+- Test mode: OFF
+- Real platform actions: BLOCKED
+- Auto Accept outcome: PRODUCTION_OFF
+- Detection engine: ACTIVE
+- Uber event reception: ACTIVE
+- Window inspection: HEALTHY
+- Last Uber window event: 2m ago
+- Detection latency: 152 ms; p50/p95/p99 = 199/383/383 ms; max 730 ms
+- Acceptance verification: blocked_by_safety_gate
+
+POST-REBOOT DATA PERSISTENCE
+- Dashboard: 12 DETECTED / 12 ELIGIBLE / 0 IGNORED / 0 ACCEPTED,
+  minimum Rs30, Monitoring ON-DEVICE
+  (59_dashboard_valid.xml, 60_dashboard_valid.png)
+- History: 12 offers retained, including the standalone-window detections
+  (61_history_valid.xml, 62_history_valid.png)
+
+INTERPRETATION
+- The BOOT_COMPLETED receiver restarted the monitoring foreground service and
+  the persisted diagnostics record confirms the restore source (BOOT_COMPLETED)
+  and success (OK). Detection state and history survived reboot.
+- This closes the "no boot restart" root cause identified in Phase 2.

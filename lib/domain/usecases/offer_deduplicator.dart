@@ -48,15 +48,16 @@ class OfferDeduplicator {
       final age = reference.difference(offer.detectedAt);
       if (age.isNegative || age > window) continue;
 
-      if (candidate.fingerprint.isNotEmpty &&
-          offer.fingerprint.isNotEmpty &&
-          candidate.fingerprint == offer.fingerprint) {
+      if (candidate.dedupeKey.isNotEmpty &&
+          offer.dedupeKey.isNotEmpty &&
+          candidate.dedupeKey == offer.dedupeKey) {
         return true;
       }
 
-      if (candidate.fare != null &&
-          offer.fare != null &&
-          (candidate.fare! - offer.fare!).abs() < 0.01) {
+      if (candidate.dedupeKey.isEmpty &&
+          candidate.fingerprint.isNotEmpty &&
+          offer.fingerprint.isNotEmpty &&
+          candidate.fingerprint == offer.fingerprint) {
         return true;
       }
     }

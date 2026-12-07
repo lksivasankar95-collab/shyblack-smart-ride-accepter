@@ -1,0 +1,7 @@
+﻿Persistent record of every processed offer. Stored locally.
+Uber
+12 offers
+Uber | 05 Dec â€¢ 06:52 AM | Rs100.62 | ELIGIBLE | Awaiting driver | 90% confidence
+Uber | 05 Dec â€¢ 06:51 AM | Rs100.62 | ELIGIBLE | Awaiting driver | 90% confidence
+Uber | 05 Dec â€¢ 06:51 AM | Rs90.62 | ELIGIBLE | Awaiting driver | 90% confidence
+Uber | 05 Dec â€¢ 06:07 AM | Rs187.87 | ELIGIBLE | Awaiting driver | 90% confidence

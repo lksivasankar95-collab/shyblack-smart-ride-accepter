@@ -1,0 +1,33 @@
+STANDALONE OFFER DETAIL (USB physically disconnected window)
+Evidence: 63_standalone_offer_detail.xml, 64_standalone_offer_detail.png
+
+- Uber offer
+- Eligibility: ELIGIBLE
+- Fare: Rs36
+- Detected: 05 Dec 2026 - 07:29:35 AM
+- Detection confidence: 90%
+- Source: accessibility
+- Category: Bike
+- Action button: MATCH
+- Payment: Cash
+- Rate: 51.43/km
+- Active minimum: Rs30
+- Decision reason: Fare Rs36.00 meets minimum Rs30.00
+- Acceptance state: Expired
+- Acceptance method: Notification + manual driver action
+- Driver confirmation: Awaiting driver
+- Acceptance result: Not attempted
+- Offer fingerprint: uber|3600|12f287309d8b3114
+- Note: automatic acceptance is native and opt-in; this is a local driver status.
+
+This record was created while USB was physically disconnected and retrieved
+after reconnection, confirming standalone detection + SQLite persistence.
+
+RELATED DUPLICATE ROW (same fare, 6 seconds earlier)
+Evidence: 78_history_dupe.xml, 79_dupe_offer_detail.xml, 80_dupe_offer_detail.png
+- Detected: 05 Dec 2026 - 07:29:29 AM
+- Fare Rs36, Rate 51.43/km, Category Bike, Payment Cash, ELIGIBLE, 90%
+- Offer fingerprint: uber|3600|18bcd4f96721cd52
+- Different fingerprint because the fingerprint embeds a hash of the visible text,
+  which changes as the offer timer/ticker changes. This is direct evidence of the
+  duplicate-detection defect (see 82_duplicate_finding.txt).

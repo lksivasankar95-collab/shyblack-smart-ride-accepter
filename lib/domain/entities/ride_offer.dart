@@ -117,6 +117,9 @@ class RideOffer {
     this.earningPerKm,
     this.premiumAmount,
     this.actionLabel,
+    this.dedupeKey = '',
+    this.pickupAddress,
+    this.dropAddress,
   });
 
   final String id;
@@ -143,6 +146,9 @@ class RideOffer {
   final String? earningPerKm;
   final String? premiumAmount;
   final String? actionLabel;
+  final String dedupeKey;
+  final String? pickupAddress;
+  final String? dropAddress;
 
   static const Duration driverActionWindow = Duration(minutes: 2);
 
@@ -218,6 +224,9 @@ class RideOffer {
     String? earningPerKm,
     String? premiumAmount,
     String? actionLabel,
+    String? dedupeKey,
+    String? pickupAddress,
+    String? dropAddress,
   }) {
     return RideOffer(
       id: id ?? this.id,
@@ -245,6 +254,9 @@ class RideOffer {
       earningPerKm: earningPerKm ?? this.earningPerKm,
       premiumAmount: premiumAmount ?? this.premiumAmount,
       actionLabel: actionLabel ?? this.actionLabel,
+      dedupeKey: dedupeKey ?? this.dedupeKey,
+      pickupAddress: pickupAddress ?? this.pickupAddress,
+      dropAddress: dropAddress ?? this.dropAddress,
     );
   }
 
@@ -274,6 +286,9 @@ class RideOffer {
       'earning_per_km': earningPerKm,
       'premium_amount': premiumAmount,
       'action_label': actionLabel,
+      'dedupe_key': dedupeKey,
+      'pickup_address': pickupAddress,
+      'drop_address': dropAddress,
     };
   }
 
@@ -333,6 +348,9 @@ class RideOffer {
       earningPerKm: map['earning_per_km'] as String?,
       premiumAmount: map['premium_amount'] as String?,
       actionLabel: map['action_label'] as String?,
+      dedupeKey: map['dedupe_key'] as String? ?? '',
+      pickupAddress: map['pickup_address'] as String?,
+      dropAddress: map['drop_address'] as String?,
     );
   }
 
