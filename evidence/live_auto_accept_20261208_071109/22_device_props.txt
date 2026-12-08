@@ -1,0 +1,12 @@
+﻿
+[ro.build.fingerprint]: [motorola/mumba_gp/mumba:17/A171WAAH.31-9-17/933d2-e0dc5d:user/release-keys]
+[ro.build.version.release]: [17]
+[ro.build.version.release_or_codename]: [17]
+[ro.build.version.release_or_preview_display]: [17]
+[ro.build.version.sdk]: [37]
+[ro.build.version.sdk_full]: [37.0]
+[ro.product.model]: [moto g57 power]
+[ro.product.model_for_attestation]: [mumba]
+[ro.serialno]: [ZN5224DQ2V]
+
+

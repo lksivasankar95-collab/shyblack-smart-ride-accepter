@@ -118,4 +118,70 @@ void main() {
       }
     });
   });
+
+  group('PickupDistance status', () {
+    test('known text distance', () {
+      final result = PickupDistance.resolveResult(
+        'Pickup: 7 min (0.6 km)',
+        null,
+      );
+      expect(result.status, PickupDistanceStatus.knownDistance);
+      expect(result.distanceKm, 0.6);
+      expect(result.source, 'text');
+    });
+
+    test('distance not visible when only a per-km rate is present', () {
+      final result = PickupDistance.resolveResult(
+        'Uber\nBike\nRs.82.66\nRs.13.01/km\nMatch',
+        null,
+      );
+      expect(result.status, PickupDistanceStatus.distanceNotVisible);
+      expect(result.distanceKm, isNull);
+    });
+
+    test('never treats the per-km rate as pickup distance', () {
+      expect(PickupDistance.fromText('Pickup Rs.13.01/km'), isNull);
+      expect(
+        PickupDistance.resolveResult('Pickup Rs.13.01/km', null).status,
+        PickupDistanceStatus.extractionFailed,
+      );
+      expect(PickupDistance.parseKm('13.01 km / km'), isNull);
+    });
+
+    test('ignores the drop distance', () {
+      expect(PickupDistance.fromText('Drop 6 km only'), isNull);
+      expect(
+        PickupDistance.resolveResult('Drop 6 km only', null).status,
+        PickupDistanceStatus.distanceNotVisible,
+      );
+    });
+
+    test('parses the Tamil kilometre unit', () {
+      expect(PickupDistance.fromText('Pickup 1.2 கி.மீ'), 1.2);
+    });
+
+    test('invalid non-positive visible distance', () {
+      final result = PickupDistance.resolveResult('Pickup 0 km', null);
+      expect(result.status, PickupDistanceStatus.invalidDistance);
+      expect(result.distanceKm, isNull);
+    });
+
+    test('extraction failure for a malformed extracted field', () {
+      final result = PickupDistance.resolveResult('Pickup soon', 'soon');
+      expect(result.status, PickupDistanceStatus.extractionFailed);
+      expect(result.distanceKm, isNull);
+    });
+
+    test('invalid extracted token', () {
+      final result = PickupDistance.resolveResult('Pickup soon', '0 km');
+      expect(result.status, PickupDistanceStatus.invalidDistance);
+    });
+
+    test('extracted field wins over text', () {
+      final result = PickupDistance.resolveResult('Pickup 1.4 km', '0.6 km');
+      expect(result.status, PickupDistanceStatus.knownDistance);
+      expect(result.distanceKm, 0.6);
+      expect(result.source, 'extracted');
+    });
+  });
 }

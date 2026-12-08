@@ -10,6 +10,10 @@ void main() {
         RidePlatform.rapido,
       );
       expect(
+        PlatformRegistry.fromPackageName('com.rapido.rider'),
+        RidePlatform.rapido,
+      );
+      expect(
         PlatformRegistry.fromPackageName('com.ubercab.driver'),
         RidePlatform.uber,
       );
@@ -19,9 +23,8 @@ void main() {
       );
     });
 
-    test('rejects rider and passenger apps', () {
+    test('rejects passenger apps', () {
       expect(PlatformRegistry.fromPackageName('com.rapido.passenger'), isNull);
-      expect(PlatformRegistry.fromPackageName('com.rapido.rider'), isNull);
       expect(PlatformRegistry.fromPackageName('com.olacabs.customer'), isNull);
       expect(PlatformRegistry.fromPackageName('com.ubercab'), isNull);
       expect(PlatformRegistry.fromPackageName('com.android.systemui'), isNull);

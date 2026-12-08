@@ -30,10 +30,6 @@ object OcrOfferPolicy {
         """^\s*(?:\u20B9|rs\.?|inr)\s*\d{1,6}(?:[.,]\d{1,2})?\s*$""",
         RegexOption.IGNORE_CASE,
     )
-    private val actionRegex = Regex(
-        """(^|[^a-z])(match|confirm|accept)([^a-z]|$)""",
-        RegexOption.IGNORE_CASE,
-    )
     private val categoryRegex = Regex(
         """(^|[^a-z])(bike|parcel|saver)([^a-z]|$)""",
         RegexOption.IGNORE_CASE,
@@ -75,7 +71,7 @@ object OcrOfferPolicy {
         return kept.joinToString("\n").trim()
     }
 
-    fun hasAction(text: String): Boolean = actionRegex.containsMatchIn(text)
+    fun hasAction(text: String): Boolean = ActionLabelPolicy.hasAction(text)
 
     fun hasRideCategoryOrRoute(text: String): Boolean {
         if (categoryRegex.containsMatchIn(text)) return true
@@ -103,19 +99,8 @@ object OcrOfferPolicy {
         }
     }
 
-    fun actionLabel(text: String): String? {
-        val clean = sanitize(text)
-        val lower = clean.lowercase()
-        return when {
-            token(lower, "match") -> "MATCH"
-            token(lower, "confirm") -> "CONFIRM"
-            token(lower, "accept") -> "CONFIRM"
-            else -> null
-        }
-    }
-
-    private fun token(lower: String, value: String): Boolean =
-        Regex("""(^|[^a-z])${Regex.escape(value)}([^a-z]|$)""").containsMatchIn(lower)
+    fun actionLabel(text: String): String? =
+        ActionLabelPolicy.labelInText(sanitize(text))
 
     private const val MIN_TEXT_LENGTH = 6
 }

@@ -502,6 +502,68 @@ class DetectionStore(context: Context) {
     }
 
     @Synchronized
+    fun isDuplicateRecentOffer(
+        platform: String,
+        fingerprint: String,
+        dedupeKey: String,
+        detectedAt: Long,
+    ): Boolean {
+        val existing = readRecentOffersJson()
+        val entries = sequence {
+            for (index in 0 until existing.length()) {
+                val item = existing.optJSONObject(index) ?: continue
+                yield(
+                    OfferDedupePolicy.Entry(
+                        platform = item.optString("platform"),
+                        fingerprint = item.optString("fingerprint"),
+                        dedupeKey = item.optString("dedupeKey"),
+                        detectedAt = item.optLong("detectedAt", 0L),
+                    ),
+                )
+            }
+        }
+        return OfferDedupePolicy.isDuplicate(
+            platform = platform,
+            fingerprint = fingerprint,
+            dedupeKey = dedupeKey,
+            detectedAt = detectedAt,
+            existing = entries,
+            ttlMs = PROCESSED_OFFER_TTL_MS,
+        )
+    }
+
+    @Synchronized
+    fun recordRecentOffer(
+        platform: String,
+        fingerprint: String,
+        dedupeKey: String,
+        detectedAt: Long,
+    ) {
+        if (fingerprint.isBlank() && dedupeKey.isBlank()) return
+        val existing = readRecentOffersJson()
+        existing.put(
+            JSONObject()
+                .put("platform", platform)
+                .put("fingerprint", fingerprint)
+                .put("dedupeKey", dedupeKey)
+                .put("detectedAt", detectedAt),
+        )
+        while (existing.length() > MAX_RECENT_OFFERS) {
+            existing.remove(0)
+        }
+        prefs.edit().putString(KEY_RECENT_OFFERS, existing.toString()).apply()
+    }
+
+    private fun readRecentOffersJson(): JSONArray {
+        val raw = prefs.getString(KEY_RECENT_OFFERS, "[]") ?: "[]"
+        return try {
+            JSONArray(raw)
+        } catch (_: Exception) {
+            JSONArray()
+        }
+    }
+
+    @Synchronized
     fun addAutoAcceptTestResult(result: AutoAcceptTestResult) {
         val existing = readTestResultsJson()
         existing.put(result.toJson())
@@ -1087,7 +1149,7 @@ class DetectionStore(context: Context) {
             "lastAcceptanceAttempt" to prefs.getLong(KEY_HEALTH_LAST_ACCEPTANCE_ATTEMPT, 0L),
             "acceptanceVerification" to prefs.getString(
                 KEY_HEALTH_ACCEPTANCE_VERIFICATION,
-                "automaticAcceptanceUnavailable",
+                "not_attempted",
             ),
             "productionAutoAcceptEnabled" to prefs.getBoolean(
                 KEY_AUTOMATIC_ACCEPTANCE,
@@ -1095,10 +1157,11 @@ class DetectionStore(context: Context) {
             ),
             "autoAcceptTestMode" to prefs.getBoolean(KEY_TEST_MODE, false),
             "autoAcceptTestDecisionEnabled" to prefs.getBoolean(KEY_TEST_DECISION, false),
-            "realPlatformActionsAllowed" to prefs.getBoolean(
-                KEY_REAL_PLATFORM_ACTIONS_ALLOWED,
-                false,
-            ),
+            "realPlatformActionsAllowed" to if (prefs.getBoolean(KEY_TEST_MODE, false)) {
+                prefs.getBoolean(KEY_REAL_PLATFORM_ACTIONS_ALLOWED, false)
+            } else {
+                prefs.getBoolean(KEY_AUTOMATIC_ACCEPTANCE, false)
+            },
             "autoAcceptTestScenario" to prefs.getString(KEY_TEST_SCENARIO, "unset"),
             "autoAcceptTestResultCount" to readTestResultsJson().length(),
             "autoAcceptDispatchCount" to prefs.getLong(KEY_DIAG_AUTO_ACCEPT_DISPATCH, 0L),
@@ -1205,6 +1268,22 @@ class DetectionStore(context: Context) {
     }
 
     @Synchronized
+    fun updatePendingAcceptanceState(id: String, state: String): Boolean {
+        val existing = readPendingJson()
+        var changed = false
+        for (index in 0 until existing.length()) {
+            val item = existing.optJSONObject(index) ?: continue
+            if (item.optString("id") != id) continue
+            item.put("acceptanceState", state)
+            changed = true
+        }
+        if (changed) {
+            prefs.edit().putString(KEY_PENDING, existing.toString()).apply()
+        }
+        return changed
+    }
+
+    @Synchronized
     fun clearPending() {
         prefs.edit().putString(KEY_PENDING, "[]").apply()
     }
@@ -1234,6 +1313,8 @@ class DetectionStore(context: Context) {
         const val MAX_PICKUP_DISTANCE_KM = 50.0
         private const val MAX_PENDING = 200
         private const val MAX_TEST_RESULTS = 300
+        private const val MAX_RECENT_OFFERS = 100
+        private const val PROCESSED_OFFER_TTL_MS = 10 * 60 * 1000L
         // Generous window so delayed main-looper ticks during CPU sleep do not
         // mark a live foreground service as dead.
         private const val HEARTBEAT_TIMEOUT_MS = 90_000L
@@ -1261,6 +1342,7 @@ class DetectionStore(context: Context) {
         private const val KEY_STATUS = "monitoring_status"
         private const val KEY_SERVICE_HEARTBEAT = "service_heartbeat"
         private const val KEY_PENDING = "pending_detections"
+        private const val KEY_RECENT_OFFERS = "recent_processed_offers"
 
         private const val KEY_DIAG_LAST_EVENT_AT = "diag_last_event_at"
         private const val KEY_DIAG_LAST_EVENT_PACKAGE = "diag_last_event_package"

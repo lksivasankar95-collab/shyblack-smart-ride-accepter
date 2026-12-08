@@ -23,11 +23,12 @@ object OfferDedupePolicy {
         dedupeKey: String,
         detectedAt: Long,
         existing: Sequence<Entry>,
+        ttlMs: Long = TTL_MS,
     ): Boolean {
         if (fingerprint.isBlank() && dedupeKey.isBlank()) return false
         for (entry in existing) {
             if (entry.platform != platform) continue
-            if (kotlin.math.abs(detectedAt - entry.detectedAt) >= TTL_MS) continue
+            if (kotlin.math.abs(detectedAt - entry.detectedAt) >= ttlMs) continue
             if (dedupeKey.isNotBlank()) {
                 if (entry.dedupeKey == dedupeKey) return true
                 continue

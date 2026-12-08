@@ -51,7 +51,7 @@ class DiagnosticsSnapshot {
     this.p99LatencyMs = 0,
     this.maxLatencyMs = 0,
     this.lastAcceptanceAttempt = 0,
-    this.acceptanceVerification = 'automaticAcceptanceUnavailable',
+    this.acceptanceVerification = 'not_attempted',
     this.productionAutoAcceptEnabled = false,
     this.autoAcceptTestMode = false,
     this.autoAcceptTestDecisionEnabled = false,

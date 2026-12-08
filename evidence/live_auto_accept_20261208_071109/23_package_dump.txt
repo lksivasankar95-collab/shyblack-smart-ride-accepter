@@ -1,0 +1,244 @@
+﻿Activity Resolver Table:
+  Non-Data Actions:
+      android.intent.action.MAIN:
+        e6823d9 com.shyblack.shyblack_smart_ride_accepter/.MainActivity filter 19919e
+          Action: "android.intent.action.MAIN"
+          Category: "android.intent.category.LAUNCHER"
+
+Receiver Resolver Table:
+  Non-Data Actions:
+      android.intent.action.QUICKBOOT_POWERON:
+        375547f com.shyblack.shyblack_smart_ride_accepter/.service.MonitoringRestartReceiver filter 1eddc4c
+          Action: "android.intent.action.QUICKBOOT_POWERON"
+          Action: "android.intent.action.BOOT_COMPLETED"
+          Action: "android.intent.action.MY_PACKAGE_REPLACED"
+      androidx.profileinstaller.action.SAVE_PROFILE:
+        a2e2495 com.shyblack.shyblack_smart_ride_accepter/androidx.profileinstaller.ProfileInstallReceiver filter 9427138
+          Action: "androidx.profileinstaller.action.SAVE_PROFILE"
+      androidx.profileinstaller.action.INSTALL_PROFILE:
+        a2e2495 com.shyblack.shyblack_smart_ride_accepter/androidx.profileinstaller.ProfileInstallReceiver filter 50929aa
+          Action: "androidx.profileinstaller.action.INSTALL_PROFILE"
+      androidx.profileinstaller.action.SKIP_FILE:
+        a2e2495 com.shyblack.shyblack_smart_ride_accepter/androidx.profileinstaller.ProfileInstallReceiver filter 314b99b
+          Action: "androidx.profileinstaller.action.SKIP_FILE"
+      androidx.profileinstaller.action.BENCHMARK_OPERATION:
+        a2e2495 com.shyblack.shyblack_smart_ride_accepter/androidx.profileinstaller.ProfileInstallReceiver filter 9197511
+          Action: "androidx.profileinstaller.action.BENCHMARK_OPERATION"
+      android.intent.action.BOOT_COMPLETED:
+        375547f com.shyblack.shyblack_smart_ride_accepter/.service.MonitoringRestartReceiver filter 1eddc4c
+          Action: "android.intent.action.QUICKBOOT_POWERON"
+          Action: "android.intent.action.BOOT_COMPLETED"
+          Action: "android.intent.action.MY_PACKAGE_REPLACED"
+      android.intent.action.MY_PACKAGE_REPLACED:
+        375547f com.shyblack.shyblack_smart_ride_accepter/.service.MonitoringRestartReceiver filter 1eddc4c
+          Action: "android.intent.action.QUICKBOOT_POWERON"
+          Action: "android.intent.action.BOOT_COMPLETED"
+          Action: "android.intent.action.MY_PACKAGE_REPLACED"
+
+Service Resolver Table:
+  Non-Data Actions:
+      android.accessibilityservice.AccessibilityService:
+        da83676 com.shyblack.shyblack_smart_ride_accepter/.accessibility.ShyBlackAccessibilityService filter 67b5477 permission android.permission.BIND_ACCESSIBILITY_SERVICE
+          Action: "android.accessibilityservice.AccessibilityService"
+
+Domain verification status:
+
+Permissions:
+  Permission [com.shyblack.shyblack_smart_ride_accepter.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION] (feecb61):
+    sourcePackage=com.shyblack.shyblack_smart_ride_accepter
+    uid=10441 gids=[] type=0 prot=signature
+    perm=PermissionInfo{5ba0bb com.shyblack.shyblack_smart_ride_accepter.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION}
+    flags=0x0
+
+Registered ContentProviders:
+  com.shyblack.shyblack_smart_ride_accepter/com.google.mlkit.common.internal.MlKitInitProvider:
+    Provider{d9e99d8 com.shyblack.shyblack_smart_ride_accepter/com.google.mlkit.common.internal.MlKitInitProvider}
+  com.shyblack.shyblack_smart_ride_accepter/androidx.startup.InitializationProvider:
+    Provider{4778131 com.shyblack.shyblack_smart_ride_accepter/androidx.startup.InitializationProvider}
+
+ContentProvider Authorities:
+  [com.shyblack.shyblack_smart_ride_accepter.androidx-startup]:
+    Provider{4778131 com.shyblack.shyblack_smart_ride_accepter/androidx.startup.InitializationProvider}
+      applicationInfo=ApplicationInfo{8aa5686 com.shyblack.shyblack_smart_ride_accepter}
+  [com.shyblack.shyblack_smart_ride_accepter.mlkitinitprovider]:
+    Provider{d9e99d8 com.shyblack.shyblack_smart_ride_accepter/com.google.mlkit.common.internal.MlKitInitProvider}
+      applicationInfo=ApplicationInfo{887db47 com.shyblack.shyblack_smart_ride_accepter}
+
+Key Set Manager:
+  [com.shyblack.shyblack_smart_ride_accepter]
+      Signing KeySets: 267
+
+Packages:
+  Package [com.shyblack.shyblack_smart_ride_accepter] (db4548b):
+    appId=10441
+    pccId=-1
+    pkg=Package{91ff6d com.shyblack.shyblack_smart_ride_accepter}
+    codePath=/data/app/~~IJGdvJpp49EDl3qXAVw_xg==/com.shyblack.shyblack_smart_ride_accepter-ZrJx5HR4zVQ4892IW1Xmxw==
+    resourcePath=/data/app/~~IJGdvJpp49EDl3qXAVw_xg==/com.shyblack.shyblack_smart_ride_accepter-ZrJx5HR4zVQ4892IW1Xmxw==
+    legacyNativeLibraryDir=/data/app/~~IJGdvJpp49EDl3qXAVw_xg==/com.shyblack.shyblack_smart_ride_accepter-ZrJx5HR4zVQ4892IW1Xmxw==/lib
+    extractNativeLibs=false
+    primaryCpuAbi=arm64-v8a
+    secondaryCpuAbi=null
+    cpuAbiOverride=null
+    versionCode=1 minSdk=28 targetSdk=36
+    minExtensionVersions=[]
+    versionName=1.0.0
+    hiddenApiEnforcementPolicy=2
+    usesNonSdkApi=false
+    splits=[base]
+    apkSigningVersion=2
+    flags=[ HAS_CODE ALLOW_CLEAR_USER_DATA ]
+    privateFlags=[ PRIVATE_FLAG_ACTIVITIES_RESIZE_MODE_RESIZEABLE_VIA_SDK_VERSION ALLOW_AUDIO_PLAYBACK_CAPTURE PARTIALLY_DIRECT_BOOT_AWARE PRIVATE_FLAG_ALLOW_NATIVE_HEAP_POINTER_TAGGING ]
+    forceQueryable=false
+    pageSizeCompat=0
+    queriesPackages=[com.rapido.captain, com.ubercab.driver, com.olacabs.driver, com.olacabs.oladriver]
+    scannedAsStoppedSystemApp=false
+    supportsScreens=[small, medium, large, xlarge, resizeable, anyDensity]
+    usesOptionalLibraries:
+      androidx.window.extensions
+      androidx.window.sidecar
+    usesLibraryFiles:
+      /system_ext/framework/androidx.window.extensions.jar
+      /system_ext/framework/androidx.window.sidecar.jar
+    timeStamp=2026-12-08 06:42:51
+    lastUpdateTime=2026-12-08 06:42:53
+    installerPackageName=null
+    installerPackageUid=-1
+    initiatingPackageName=com.android.shell
+    originatingPackageName=null
+    packageSource=1
+    appMetadataFilePath=null
+    appMetadataSource=0
+    signatures=PackageSignatures{e24b130 version:2, signatures:[95e20b44], past signatures:[]}
+    installPermissionsFixed=false
+    pkgFlags=[ HAS_CODE ALLOW_CLEAR_USER_DATA ]
+    privatePkgFlags=[ PRIVATE_FLAG_ACTIVITIES_RESIZE_MODE_RESIZEABLE_VIA_SDK_VERSION ALLOW_AUDIO_PLAYBACK_CAPTURE PARTIALLY_DIRECT_BOOT_AWARE PRIVATE_FLAG_ALLOW_NATIVE_HEAP_POINTER_TAGGING ]
+    apexModuleName=null
+    declared permissions:
+      com.shyblack.shyblack_smart_ride_accepter.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION: prot=signature
+    requested permissions:
+      android.permission.POST_NOTIFICATIONS
+      android.permission.ACCESS_LOCAL_NETWORK
+      android.permission.SYSTEM_ALERT_WINDOW
+      android.permission.FOREGROUND_SERVICE
+      android.permission.RECEIVE_BOOT_COMPLETED
+      android.permission.FOREGROUND_SERVICE_SPECIAL_USE
+      com.shyblack.shyblack_smart_ride_accepter.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION
+      android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS
+      android.permission.INTERNET
+      android.permission.ACCESS_NETWORK_STATE
+    install permissions:
+      android.permission.SYSTEM_ALERT_WINDOW: granted=false, flags=[ USER_SET]
+      android.permission.FOREGROUND_SERVICE: granted=true
+      android.permission.RECEIVE_BOOT_COMPLETED: granted=true
+      android.permission.FOREGROUND_SERVICE_SPECIAL_USE: granted=true
+      com.shyblack.shyblack_smart_ride_accepter.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION: granted=true
+      android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS: granted=true
+      android.permission.INTERNET: granted=true
+      android.permission.ACCESS_NETWORK_STATE: granted=true
+    User 0: ceDataInode=92016 deDataInode=57436 pccCeDataInode=0 pccDeDataInode=0 installed=true hidden=false suspended=false appLockEnabled=false distractionFlags=0 stopped=false notLaunched=false enabled=0 instant=false virtual=false quarantined=false
+      installReason=0
+      dataDir=/data/user/0/com.shyblack.shyblack_smart_ride_accepter
+      firstInstallTime=2026-12-04 21:05:53
+      uninstallReason=0
+      overlay paths:
+        /product/overlay/NavigationBarModeGestural/NavigationBarModeGesturalOverlay.apk
+        /data/resource-cache/com.android.systemui-neutral-bSjj.frro
+        /product/overlay/FontRookeryRegular/FontRookeryRegularOverlay.apk
+        /data/resource-cache/com.android.systemui-accent-QvRp.frro
+        /data/resource-cache/com.android.systemui-dynamic-36Ly.frro
+      legacy overlay paths:
+        /product/overlay/NavigationBarModeGestural/NavigationBarModeGesturalOverlay.apk
+        /product/overlay/FontRookeryRegular/FontRookeryRegularOverlay.apk
+      gids=[3003]
+      runtime permissions:
+        android.permission.POST_NOTIFICATIONS: granted=true, flags=[ USER_SENSITIVE_WHEN_GRANTED|USER_SENSITIVE_WHEN_DENIED]
+        android.permission.ACCESS_LOCAL_NETWORK: granted=true, flags=[ REVOKE_WHEN_REQUESTED|USER_SENSITIVE_WHEN_GRANTED|USER_SENSITIVE_WHEN_DENIED]
+
+Queries:
+  system apps queryable: false
+  queries via forceQueryable:
+  queries via package name:
+    com.shyblack.shyblack_smart_ride_accepter:
+      com.ubercab.driver
+      com.olacabs.oladriver
+  queries via component:
+    com.google.android.as:
+      com.shyblack.shyblack_smart_ride_accepter
+    com.motorola.gamemode:
+      com.shyblack.shyblack_smart_ride_accepter
+    com.glance.lockscreenM:
+      com.shyblack.shyblack_smart_ride_accepter
+    com.motorola.actions:
+      com.shyblack.shyblack_smart_ride_accepter
+    com.motorola.appforecast:
+      com.shyblack.shyblack_smart_ride_accepter
+    com.motorola.mobiledesktop:
+      com.shyblack.shyblack_smart_ride_accepter
+    com.motorola.om:
+      com.shyblack.shyblack_smart_ride_accepter
+    com.google.android.as.oss:
+      com.shyblack.shyblack_smart_ride_accepter
+    com.android.settings.intelligence:
+      com.shyblack.shyblack_smart_ride_accepter
+    com.taboola.mip:
+      com.shyblack.shyblack_smart_ride_accepter
+    com.rapido.rider:
+      com.shyblack.shyblack_smart_ride_accepter
+    com.flipkart.shopsy:
+      com.shyblack.shyblack_smart_ride_accepter
+    com.inmobi.weather:
+      com.shyblack.shyblack_smart_ride_accepter
+    com.motorola.ccc.notification:
+      com.shyblack.shyblack_smart_ride_accepter
+    com.fitbit.FitbitMobile:
+      com.shyblack.shyblack_smart_ride_accepter
+    com.flipkart.android:
+      com.shyblack.shyblack_smart_ride_accepter
+    net.one97.paytm:
+      com.shyblack.shyblack_smart_ride_accepter
+    com.binance.dev:
+      com.shyblack.shyblack_smart_ride_accepter
+    in.amazon.mShop.android.shopping:
+      com.shyblack.shyblack_smart_ride_accepter
+    com.olacabs.oladriver:
+      com.shyblack.shyblack_smart_ride_accepter
+    com.razorpay.payments.app:
+      com.shyblack.shyblack_smart_ride_accepter
+    com.openai.chatgpt:
+      com.shyblack.shyblack_smart_ride_accepter
+    com.whatsapp:
+      com.shyblack.shyblack_smart_ride_accepter
+    com.kotak811mobilebankingapp.instantsavingsupiscanandpayrecharge:
+      com.shyblack.shyblack_smart_ride_accepter
+    com.sbi.lotusintouch:
+      com.shyblack.shyblack_smart_ride_accepter
+    com.dts.freefiremax:
+      com.shyblack.shyblack_smart_ride_accepter
+    ru.zdevs.zarchiver:
+      com.shyblack.shyblack_smart_ride_accepter
+    com.zeptoconsumerapp:
+      com.shyblack.shyblack_smart_ride_accepter
+  queryable via interaction:
+    User 0:
+      [com.android.dynsystem,com.android.location.fused,com.android.inputdevices,com.android.localtransport,com.android.DeviceAsWebcam,com.android.providers.settings,com.motorola.android.providers.settings,com.android.keychain,com.android.settings,android,vendor.qti.frameworks.utils,com.android.server.telecom,com.qualcomm.qti.xrvd.service]:
+        com.shyblack.shyblack_smart_ride_accepter
+      com.google.android.inputmethod.latin:
+        com.shyblack.shyblack_smart_ride_accepter
+      com.motorola.launcher3:
+        com.shyblack.shyblack_smart_ride_accepter
+      com.android.systemui:
+        com.shyblack.shyblack_smart_ride_accepter
+      com.google.android.gms:
+        com.shyblack.shyblack_smart_ride_accepter
+      com.google.android.ext.services:
+        com.shyblack.shyblack_smart_ride_accepter
+      com.shyblack.shyblack_smart_ride_accepter:
+        [com.android.dynsystem,com.android.location.fused,com.android.inputdevices,com.android.localtransport,com.android.DeviceAsWebcam,com.android.providers.settings,com.motorola.android.providers.settings,com.android.keychain,com.android.settings,android,vendor.qti.frameworks.utils,com.android.server.telecom,com.qualcomm.qti.xrvd.service]
+  queryable via uses-library:
+
+Dexopt state:
+  [com.shyblack.shyblack_smart_ride_accepter]
+    path: /data/app/~~IJGdvJpp49EDl3qXAVw_xg==/com.shyblack.shyblack_smart_ride_accepter-ZrJx5HR4zVQ4892IW1Xmxw==/base.apk
+      arm64: [status=verify] [reason=install] [primary-abi]
+        [location is /data/app/~~IJGdvJpp49EDl3qXAVw_xg==/com.shyblack.shyblack_smart_ride_accepter-ZrJx5HR4zVQ4892IW1Xmxw==/oat/arm64/base.odex]

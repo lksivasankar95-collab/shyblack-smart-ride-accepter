@@ -76,6 +76,21 @@ class DashboardPage extends ConsumerWidget {
                   onAction: () => _open(context, const UpiSafetyPage()),
                 ),
               ],
+              if (settings?.automaticAcceptanceEnabled == true) ...[
+                const SizedBox(height: 12),
+                InfoBanner(
+                  icon: Icons.bolt_rounded,
+                  color: AppColors.danger,
+                  message:
+                      'Production auto accept is ON. Eligible offers will be accepted automatically.',
+                  actionLabel: 'TURN OFF',
+                  onAction: () async {
+                    await ref
+                        .read(settingsProvider.notifier)
+                        .setAutomaticAcceptanceEnabled(false);
+                  },
+                ),
+              ],
               if (!permissions.accessibilityEnabled) ...[
                 const SizedBox(height: 12),
                 InfoBanner(

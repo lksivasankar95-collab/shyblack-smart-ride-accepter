@@ -275,14 +275,14 @@ class FareExtractorTest {
     @Test
     fun `platform identification maps known packages`() {
         assertEquals(RidePlatform.RAPIDO, RidePlatform.fromPackage("com.rapido.captain"))
+        assertEquals(RidePlatform.RAPIDO, RidePlatform.fromPackage("com.rapido.rider"))
         assertEquals(RidePlatform.UBER, RidePlatform.fromPackage("com.ubercab.driver"))
         assertEquals(RidePlatform.OLA, RidePlatform.fromPackage("com.olacabs.oladriver"))
         assertNull(RidePlatform.fromPackage("com.example.notarideapp"))
     }
 
     @Test
-    fun `rider and passenger apps are never driver platforms`() {
-        assertNull(RidePlatform.fromPackage("com.rapido.rider"))
+    fun `passenger apps are never driver platforms`() {
         assertNull(RidePlatform.fromPackage("com.rapido.passenger"))
         assertNull(RidePlatform.fromPackage("com.olacabs.customer"))
         assertNull(RidePlatform.fromPackage("com.android.systemui"))

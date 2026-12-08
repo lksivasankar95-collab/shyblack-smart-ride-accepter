@@ -1,0 +1,3 @@
+﻿List of devices attached
+ZN5224DQ2V             device product:mumba_gp model:moto_g57_power device:mumba transport_id:15
+

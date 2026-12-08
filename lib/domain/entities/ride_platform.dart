@@ -14,14 +14,16 @@ extension RidePlatformX on RidePlatform {
   };
 
   String get packageName => switch (this) {
-    RidePlatform.rapido => 'com.rapido.captain',
+    RidePlatform.rapido => 'com.rapido.rider',
     RidePlatform.uber => 'com.ubercab.driver',
     RidePlatform.ola => 'com.olacabs.driver',
   };
 
   List<String> get knownPackages => switch (this) {
-    // Rider/passenger apps must never be treated as driver offer sources.
-    RidePlatform.rapido => const ['com.rapido.captain'],
+    // Current Rapido builds ship a single combined app under
+    // com.rapido.rider that runs captain mode. Passenger-only package
+    // (com.rapido.passenger) must never be treated as a driver source.
+    RidePlatform.rapido => const ['com.rapido.captain', 'com.rapido.rider'],
     RidePlatform.uber => const ['com.ubercab.driver'],
     RidePlatform.ola => const ['com.olacabs.driver', 'com.olacabs.oladriver'],
   };

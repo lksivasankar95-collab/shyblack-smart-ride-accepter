@@ -101,8 +101,7 @@ class SettingsPage extends ConsumerWidget {
                       subtitle: settings.maxPickupDistanceLabel,
                       onTap: () => Navigator.of(context).push(
                         MaterialPageRoute<void>(
-                          builder: (_) =>
-                              const PickupDistanceSettingsPage(),
+                          builder: (_) => const PickupDistanceSettingsPage(),
                         ),
                       ),
                     ),
@@ -169,14 +168,48 @@ class SettingsPage extends ConsumerWidget {
                       color: AppColors.border,
                     ),
                     _SwitchTile(
-                      icon: Icons.block_rounded,
-                      title: 'Automatic acceptance decisions',
+                      icon: Icons.bolt_rounded,
+                      title: 'Production auto accept',
                       subtitle:
-                          'Evaluate eligible Uber offers. Real platform actions remain separately blocked.',
+                          'Accept eligible Uber, Rapido and Ola offers automatically after explicit confirmation.',
                       value: settings.automaticAcceptanceEnabled,
-                      onChanged: (value) => ref
-                          .read(settingsProvider.notifier)
-                          .setAutomaticAcceptanceEnabled(value),
+                      onChanged: (value) async {
+                        if (!value) {
+                          await ref
+                              .read(settingsProvider.notifier)
+                              .setAutomaticAcceptanceEnabled(false);
+                          return;
+                        }
+                        final confirmed = await showDialog<bool>(
+                          context: context,
+                          builder: (dialogContext) => AlertDialog(
+                            title: const Text('Enable production auto accept?'),
+                            content: const Text(
+                              'Eligible Uber, Rapido and Ola offers will be '
+                              'accepted automatically. Only enable this if '
+                              'your platform permits automated acceptance. '
+                              'You can turn it off immediately from the '
+                              'dashboard.',
+                            ),
+                            actions: [
+                              TextButton(
+                                onPressed: () =>
+                                    Navigator.of(dialogContext).pop(false),
+                                child: const Text('CANCEL'),
+                              ),
+                              FilledButton(
+                                onPressed: () =>
+                                    Navigator.of(dialogContext).pop(true),
+                                child: const Text('ENABLE'),
+                              ),
+                            ],
+                          ),
+                        );
+                        if (confirmed != true) return;
+                        await ref
+                            .read(settingsProvider.notifier)
+                            .setAutomaticAcceptanceEnabled(true);
+                      },
                     ),
                   ],
                 ),
@@ -280,7 +313,7 @@ class SettingsPage extends ConsumerWidget {
                     const Divider(height: 1, color: AppColors.border),
                     const SizedBox(height: 14),
                     const Text(
-                      'ShyBlack filters ride offers using the fare floor you configure. Automatic decision checks are opt-in; real platform actions remain protected by a separate safety gate.',
+                      'ShyBlack filters ride offers using the fare floor and pickup limit you configure. Production auto accept is opt-in and dispatches real platform actions only while it is enabled. Turn it off from the dashboard at any time.',
                       style: TextStyle(
                         fontSize: 11,
                         height: 1.5,

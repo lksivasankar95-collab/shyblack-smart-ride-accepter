@@ -85,4 +85,85 @@ class PickupDistancePolicyTest {
             0.001,
         )
     }
+
+    @Test
+    fun `classifies a known text distance`() {
+        val result = PickupDistancePolicy.resolveResult(
+            "Pickup: 7 min (0.6 km)",
+            null,
+        )
+        assertEquals(PickupDistanceStatus.KNOWN_DISTANCE, result.status)
+        assertEquals(0.6, result.distanceKm ?: 0.0, 0.001)
+        assertEquals("text", result.source)
+    }
+
+    @Test
+    fun `classifies a not-visible distance when no pickup label exists`() {
+        val result = PickupDistancePolicy.resolveResult(
+            "Uber\nBike\nFare Rs.82.66\nRs.13.01/km\nMatch",
+            null,
+        )
+        assertEquals(PickupDistanceStatus.DISTANCE_NOT_VISIBLE, result.status)
+        assertNull(result.distanceKm)
+    }
+
+    @Test
+    fun `never treats the per-km earning rate as pickup distance`() {
+        assertNull(PickupDistancePolicy.fromText("Pickup Rs.13.01/km"))
+        assertEquals(
+            PickupDistanceStatus.EXTRACTION_FAILED,
+            PickupDistancePolicy.resolveResult("Pickup Rs.13.01/km", null).status,
+        )
+        assertNull(PickupDistancePolicy.parseKm("13.01 km / km"))
+    }
+
+    @Test
+    fun `ignores the drop distance`() {
+        assertNull(PickupDistancePolicy.fromText("Drop 6 km only"))
+        assertEquals(
+            PickupDistanceStatus.DISTANCE_NOT_VISIBLE,
+            PickupDistancePolicy.resolveResult("Drop 6 km only", null).status,
+        )
+    }
+
+    @Test
+    fun `parses the Tamil kilometre unit`() {
+        assertEquals(
+            1.2,
+            PickupDistancePolicy.fromText("Pickup 1.2 கி.மீ") ?: 0.0,
+            0.001,
+        )
+    }
+
+    @Test
+    fun `reports invalid when a visible pickup distance is not positive`() {
+        val result = PickupDistancePolicy.resolveResult("Pickup 0 km", null)
+        assertEquals(PickupDistanceStatus.INVALID_DISTANCE, result.status)
+        assertNull(result.distanceKm)
+    }
+
+    @Test
+    fun `reports extraction failure for a malformed extracted field`() {
+        val result = PickupDistancePolicy.resolveResult("Pickup soon", "soon")
+        assertEquals(PickupDistanceStatus.EXTRACTION_FAILED, result.status)
+        assertNull(result.distanceKm)
+    }
+
+    @Test
+    fun `reports invalid for a malformed extracted distance token`() {
+        val result = PickupDistancePolicy.resolveResult("Pickup soon", "0 km")
+        assertEquals(PickupDistanceStatus.INVALID_DISTANCE, result.status)
+        assertNull(result.distanceKm)
+    }
+
+    @Test
+    fun `extracted field wins over text`() {
+        val result = PickupDistancePolicy.resolveResult(
+            "Pickup 1.4 km",
+            "0.6 km",
+        )
+        assertEquals(PickupDistanceStatus.KNOWN_DISTANCE, result.status)
+        assertEquals(0.6, result.distanceKm ?: 0.0, 0.001)
+        assertEquals("extracted", result.source)
+    }
 }

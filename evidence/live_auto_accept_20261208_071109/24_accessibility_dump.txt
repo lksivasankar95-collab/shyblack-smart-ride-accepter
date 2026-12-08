@@ -1,0 +1,70 @@
+﻿ACCESSIBILITY MANAGER (dumpsys accessibility)
+
+currentUserId=0
+hasMagnificationConnection=false
+Magnifier on display#0
+    MagnificationConfig[mode: 1, activated: false, scale: 1.0, centerX: 540.0, centerY: 1200.0] 
+    Magnification region=SkRegion((0,0,1080,2400))
+    IdOfLastServiceToMagnify=-1
+    SupportWindowMagnification=true
+    WindowMagnificationConnectionState=DISCONNECTED
+User state[
+     attributes:{id=0, touchExplorationEnabled=false, serviceHandlesDoubleTap=false, requestMultiFingerGestures=false, requestTwoFingerPassthrough=false, sendMotionEventsEnabledfalse, displayMagnificationEnabled=false, autoclickEnabled=false, nonInteractiveUiTimeout=0, interactiveUiTimeout=0, installedServiceCount=6, magnificationModes={0=1}, magnificationCapabilities=3, audioDescriptionByDefaultEnabled=true, magnificationCursorFollowingMode=0, magnificationFollowTypingEnabled=true, magnificationFollowKeyboardEnabled=true, alwaysOnMagnificationEnabled=true}
+     button mode: 1
+     shortcut key:{}
+     button:{}
+     button target:{null}
+     gesture:{}
+     qs shortcut targets:{}
+     a11y tiles in QS panel:{}
+     top row key:{}
+     quick access dialog:{}
+     keyboard shortcuts targets:{}
+     Bound services:{Service[label=ShyBlack Smart Ride Accepter, feedbackType[FEEDBACK_GENERIC], capabilities=161, eventTypes=[TYPE_VIEW_CLICKED, TYPE_WINDOW_STATE_CHANGED, TYPE_WINDOW_CONTENT_CHANGED, TYPE_VIEW_SCROLLED, TYPE_WINDOWS_CHANGED], notificationTimeout=250, requestA11yBtn=false]}
+     Enabled services:{{com.shyblack.shyblack_smart_ride_accepter/com.shyblack.shyblack_smart_ride_accepter.accessibility.ShyBlackAccessibilityService}}
+     Binding services:{}
+     Crashed services:{}
+     Client list info:{
+          Client list callbacks: 22
+          Client list killed: false
+          Client list broadcasts count: -1
+          Registered clients:{
+[com.google.chromeremotedesktop][com.google.android.youtube][com.google.android.inputmethod.latin][com.google.android.gm][com.ubercab.driver][com.rapido.rider][com.motorola.timeweatherwidget][com.shyblack.shyblack_smart_ride_accepter][com.android.printspooler][com.glance.lockscreenM][com.google.android.apps.maps][com.openai.chatgpt][com.google.android.apps.photos][com.google.android.googlequicksearchbox][com.linkedin.android][com.whatsapp][com.motorola.mobiledesktop][com.android.chrome][com.motorola.launcher3][com.binance.dev][com.motorola.smartfeed][com.google.android.googlequicksearchbox]}]
+Global Info [ Top focused display Id = 0
+     Active Window Id = 1191
+     Top Focused Window Id = 1191
+     Accessibility Focused Window Id = -1 ]
+
+Display[0] : 
+A11yWindow[AccessibilityWindowInfo[title=null, displayId=0, id=1170, taskId=-1, type=TYPE_SYSTEM, layer=4, region=SkRegion((1039,0,1080,115)), bounds=Rect(1039, 0 - 1080, 115), focused=false, active=false, pictureInPicture=false, transitionTime=189084101, hasParent=false, isAnchored=false, hasChildren=false]]
+WindowInfo[WindowInfo[title=null, displayId=0, taskId=-1, type=2024, layer=0, token=android.os.BinderProxy@b1efcc7, region=SkRegion((1039,0,1080,115)), bounds=Rect(1039, 0 - 1080, 115), parent=null, focused=false, children=null, accessibility anchor=9223372034707292159, pictureInPicture=false, watchOutsideTouch=false, mTransformMatrix=Matrix{[1.0, 0.0, -0.0][0.0, 1.0, -0.0][0.0, 0.0, 1.0]}, mMagnificationSpec=<scale:1.0,offsetX:0.0,offsetY:0.0>, locales=[en_IN]]]
+,
+A11yWindow[AccessibilityWindowInfo[title=null, displayId=0, id=1161, taskId=-1, type=TYPE_SYSTEM, layer=3, region=SkRegion((0,0,1080,115)), bounds=Rect(0, 0 - 1080, 115), focused=false, active=false, pictureInPicture=false, transitionTime=189084101, hasParent=false, isAnchored=false, hasChildren=false]]
+WindowInfo[WindowInfo[title=null, displayId=0, taskId=-1, type=2000, layer=1, token=android.os.BinderProxy@d89bfc6, region=SkRegion((0,0,1080,115)), bounds=Rect(0, 0 - 1080, 115), parent=null, focused=false, children=null, accessibility anchor=9223372034707292159, pictureInPicture=false, watchOutsideTouch=false, mTransformMatrix=Matrix{[1.0, 0.0, -0.0][0.0, 1.0, -0.0][0.0, 0.0, 1.0]}, mMagnificationSpec=<scale:1.0,offsetX:0.0,offsetY:0.0>, locales=[en_IN]]]
+,
+A11yWindow[AccessibilityWindowInfo[title=null, displayId=0, id=1219, taskId=-1, type=TYPE_SYSTEM, layer=2, region=SkRegion((0,115,131,246)), bounds=Rect(0, 115 - 131, 246), focused=false, active=false, pictureInPicture=false, transitionTime=189131488, hasParent=false, isAnchored=false, hasChildren=false]]
+WindowInfo[WindowInfo[title=null, displayId=0, taskId=-1, type=2038, layer=2, token=android.os.BinderProxy@2caa4ad, region=SkRegion((0,115,131,246)), bounds=Rect(0, 115 - 131, 246), parent=null, focused=false, children=null, accessibility anchor=9223372034707292159, pictureInPicture=false, watchOutsideTouch=false, mTransformMatrix=Matrix{[1.0, 0.0, 0.0][0.0, 1.0, 115.0][0.0, 0.0, 1.0]}, mMagnificationSpec=<scale:1.0,offsetX:0.0,offsetY:0.0>, locales=[en_IN]]]
+,
+A11yWindow[AccessibilityWindowInfo[title=null, displayId=0, id=1175, taskId=-1, type=TYPE_SYSTEM, layer=1, region=SkRegion((870,135,1080,345)), bounds=Rect(870, 135 - 1080, 345), focused=false, active=false, pictureInPicture=false, transitionTime=189131488, hasParent=false, isAnchored=false, hasChildren=false]]
+WindowInfo[WindowInfo[title=null, displayId=0, taskId=-1, type=2038, layer=3, token=android.os.BinderProxy@b7c9d23, region=SkRegion((870,135,1080,345)), bounds=Rect(870, 135 - 1080, 345), parent=null, focused=false, children=null, accessibility anchor=9223372034707292159, pictureInPicture=false, watchOutsideTouch=false, mTransformMatrix=Matrix{[1.0, 0.0, 870.0][0.0, 1.0, 135.0][0.0, 0.0, 1.0]}, mMagnificationSpec=<scale:1.0,offsetX:0.0,offsetY:0.0>, locales=[en]]]
+,
+A11yWindow[AccessibilityWindowInfo[title=ShyBlack Smart Ride Accepter, displayId=0, id=1191, taskId=512, type=TYPE_APPLICATION, layer=0, region=SkRegion((0,0,1080,2400)), bounds=Rect(0, 0 - 1080, 2400), focused=true, active=true, pictureInPicture=false, transitionTime=189084101, hasParent=false, isAnchored=false, hasChildren=false]]
+WindowInfo[WindowInfo[title=ShyBlack Smart Ride Accepter, displayId=0, taskId=512, type=1, layer=4, token=android.os.BinderProxy@7abfec, region=SkRegion((0,0,1080,2400)), bounds=Rect(0, 0 - 1080, 2400), parent=null, focused=true, children=null, accessibility anchor=9223372034707292159, pictureInPicture=false, watchOutsideTouch=false, mTransformMatrix=Matrix{[1.0, 0.0, -0.0][0.0, 1.0, -0.0][0.0, 0.0, 1.0]}, mMagnificationSpec=<scale:1.0,offsetX:0.0,offsetY:0.0>, locales=[en_IN]]]
+
+
+Window attributes:[{1112=AccessibilityWindowAttributes{mAccessibilityWindowTitle=ChatGPTmLocales=[en_IN]}, 1161=AccessibilityWindowAttributes{mAccessibilityWindowTitle=nullmLocales=[en_IN]}, 1162=AccessibilityWindowAttributes{mAccessibilityWindowTitle=nullmLocales=[en_IN]}, 1163=AccessibilityWindowAttributes{mAccessibilityWindowTitle=nullmLocales=[en_IN]}, 1164=AccessibilityWindowAttributes{mAccessibilityWindowTitle=nullmLocales=[en_IN]}, 1165=AccessibilityWindowAttributes{mAccessibilityWindowTitle=α«Äα«úα»ì α«òα»Çα«¬α»ïα«░α»ìα«ƒα»ümLocales=[en_IN]}, 1166=AccessibilityWindowAttributes{mAccessibilityWindowTitle=Navigation bar Edge PanelmLocales=[en_IN]}, 1167=AccessibilityWindowAttributes{mAccessibilityWindowTitle=Rapido CaptainmLocales=[en_IN]}, 1168=AccessibilityWindowAttributes{mAccessibilityWindowTitle=nullmLocales=[en_IN]}, 1169=AccessibilityWindowAttributes{mAccessibilityWindowTitle=nullmLocales=[en_IN]}, 1170=AccessibilityWindowAttributes{mAccessibilityWindowTitle=nullmLocales=[en_IN]}, 1172=AccessibilityWindowAttributes{mAccessibilityWindowTitle=nullmLocales=[en_IN]}, 1173=AccessibilityWindowAttributes{mAccessibilityWindowTitle=Recent appsmLocales=[en_IN]}, 1174=AccessibilityWindowAttributes{mAccessibilityWindowTitle=Uber DrivermLocales=[en_IN]}, 1175=AccessibilityWindowAttributes{mAccessibilityWindowTitle=nullmLocales=[en]}, 1178=AccessibilityWindowAttributes{mAccessibilityWindowTitle=Recent appsmLocales=[en_IN]}, 1180=AccessibilityWindowAttributes{mAccessibilityWindowTitle=nullmLocales=[en_IN]}, 1181=AccessibilityWindowAttributes{mAccessibilityWindowTitle=ChromemLocales=[en_IN]}, 1182=AccessibilityWindowAttributes{mAccessibilityWindowTitle=Navigation barmLocales=[en_IN]}, 1183=AccessibilityWindowAttributes{mAccessibilityWindowTitle=Recent appsmLocales=[en_IN]}, 1189=AccessibilityWindowAttributes{mAccessibilityWindowTitle=Remote DesktopmLocales=[en_IN]}, 1191=AccessibilityWindowAttributes{mAccessibilityWindowTitle=ShyBlack Smart Ride AcceptermLocales=[en_IN]}, 1199=AccessibilityWindowAttributes{mAccessibilityWindowTitle=ChatGPTmLocales=[en_IN]}, 1219=AccessibilityWindowAttributes{mAccessibilityWindowTitle=nullmLocales=[en_IN]}}]
+A11yInputFilter Info : 
+Enabled features of Display [0] = [MotionEventInjector]
+Global client list info:{
+    Client list callbacks: 13
+    Client list killed: false
+    Client list broadcasts count: -1
+    Registered clients:{
+[com.google.android.dialer][com.google.android.as][com.android.providers.settings, vendor.qti.frameworks.utils, com.qualcomm.qti.xrvd.service, com.android.keychain, com.android.server.telecom, com.android.location.fused, com.android.dynsystem, com.android.inputdevices, android, com.motorola.android.providers.settings, com.android.localtransport, com.android.DeviceAsWebcam, com.android.settings][com.google.android.gms][com.google.android.apps.wellbeing][com.motorola.motocare][com.android.providers.settings, vendor.qti.frameworks.utils, com.qualcomm.qti.xrvd.service, com.android.keychain, com.android.server.telecom, com.android.location.fused, com.android.dynsystem, com.android.inputdevices, android, com.motorola.android.providers.settings, com.android.localtransport, com.android.DeviceAsWebcam, com.android.settings][com.android.vending][com.google.android.ext.services][com.android.systemui][com.motorola.freeform][com.google.android.permissioncontroller][com.google.android.gms]
+
+Proxy manager state:
+    Number of proxy connections: 0
+    Registered proxy connections:
+Accessibility Display Listener:
+    SystemUI uid: 10339
+    1 valid display: 0

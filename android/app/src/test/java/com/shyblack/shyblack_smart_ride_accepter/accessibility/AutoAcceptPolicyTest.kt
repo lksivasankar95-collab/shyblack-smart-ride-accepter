@@ -14,18 +14,24 @@ class AutoAcceptPolicyTest {
         eligibility: Eligibility = Eligibility.ELIGIBLE,
         platform: RidePlatform = RidePlatform.UBER,
         farePaise: Long? = 5_000L,
+        pickupDistanceKm: Double? = 1.0,
+        maxPickupDistanceKm: Double? = 2.0,
         decisionEnabled: Boolean = true,
         duplicate: Boolean = false,
+        offerExpired: Boolean = false,
         realPlatformActionsAllowed: Boolean = false,
-        hasActionNode: Boolean = true,
+        hasActionTarget: Boolean = true,
     ) = AutoAcceptPolicy.evaluate(
         eligibility = eligibility,
         platform = platform,
         farePaise = farePaise,
+        pickupDistanceKm = pickupDistanceKm,
+        maxPickupDistanceKm = maxPickupDistanceKm,
         decisionEnabled = decisionEnabled,
         duplicate = duplicate,
+        offerExpired = offerExpired,
         realPlatformActionsAllowed = realPlatformActionsAllowed,
-        hasActionNode = hasActionNode,
+        hasActionTarget = hasActionTarget,
     )
 
     @Test
@@ -65,6 +71,42 @@ class AutoAcceptPolicyTest {
     }
 
     @Test
+    fun `production authorization comes from production setting`() {
+        assertTrue(
+            AutoAcceptPolicy.realActionsAuthorized(
+                testMode = false,
+                testRealActionsAllowed = false,
+                productionEnabled = true,
+            ),
+        )
+        assertFalse(
+            AutoAcceptPolicy.realActionsAuthorized(
+                testMode = false,
+                testRealActionsAllowed = true,
+                productionEnabled = false,
+            ),
+        )
+    }
+
+    @Test
+    fun `test authorization never inherits production setting`() {
+        assertFalse(
+            AutoAcceptPolicy.realActionsAuthorized(
+                testMode = true,
+                testRealActionsAllowed = false,
+                productionEnabled = true,
+            ),
+        )
+        assertTrue(
+            AutoAcceptPolicy.realActionsAuthorized(
+                testMode = true,
+                testRealActionsAllowed = true,
+                productionEnabled = false,
+            ),
+        )
+    }
+
+    @Test
     fun `eligible uber fare reaches decision and dispatch but gate blocks real tap`() {
         val decision = evaluate(realPlatformActionsAllowed = false)
 
@@ -76,26 +118,45 @@ class AutoAcceptPolicyTest {
         assertEquals("blocked", AutoAcceptPolicy.safetyGateResult(decision))
         assertEquals(
             "blocked_by_safety_gate",
-            AutoAcceptPolicy.dispatchResult(decision, hasActionNode = true),
+            AutoAcceptPolicy.dispatchResult(decision, hasActionTarget = true),
         )
     }
 
     @Test
-    fun `gate allowed performs real action only when an action node exists`() {
-        val withNode = evaluate(realPlatformActionsAllowed = true, hasActionNode = true)
-        assertTrue(withNode.autoAcceptDecision)
-        assertTrue(withNode.safetyGateAllowsRealAction)
-        assertFalse(withNode.realPlatformActionBlocked)
-        assertTrue(withNode.realPlatformActionPerformed)
-        assertEquals("allowed", AutoAcceptPolicy.safetyGateResult(withNode))
-
-        val withoutNode = evaluate(realPlatformActionsAllowed = true, hasActionNode = false)
-        assertTrue(withoutNode.autoAcceptDecision)
-        assertFalse(withoutNode.realPlatformActionPerformed)
-        assertEquals(
-            "no_action_node",
-            AutoAcceptPolicy.dispatchResult(withoutNode, hasActionNode = false),
+    fun `gate allowed performs real action only when an action target exists`() {
+        val withTarget = evaluate(
+            realPlatformActionsAllowed = true,
+            hasActionTarget = true,
         )
+        assertTrue(withTarget.autoAcceptDecision)
+        assertTrue(withTarget.safetyGateAllowsRealAction)
+        assertFalse(withTarget.realPlatformActionBlocked)
+        assertTrue(withTarget.realPlatformActionPerformed)
+        assertEquals("allowed", AutoAcceptPolicy.safetyGateResult(withTarget))
+
+        val withoutTarget = evaluate(
+            realPlatformActionsAllowed = true,
+            hasActionTarget = false,
+        )
+        assertTrue(withoutTarget.autoAcceptDecision)
+        assertFalse(withoutTarget.realPlatformActionPerformed)
+        assertEquals(
+            "no_action_target",
+            AutoAcceptPolicy.dispatchResult(withoutTarget, hasActionTarget = false),
+        )
+    }
+
+    @Test
+    fun `rapido and ola are supported platforms`() {
+        for (platform in listOf(RidePlatform.RAPIDO, RidePlatform.OLA)) {
+            val decision = evaluate(
+                platform = platform,
+                realPlatformActionsAllowed = true,
+            )
+            assertTrue(decision.platformSupported)
+            assertTrue(decision.autoAcceptDecision)
+            assertTrue(decision.realPlatformActionPerformed)
+        }
     }
 
     @Test
@@ -108,7 +169,7 @@ class AutoAcceptPolicyTest {
         assertEquals("not_reached", AutoAcceptPolicy.safetyGateResult(decision))
         assertEquals(
             "not_reached",
-            AutoAcceptPolicy.dispatchResult(decision, hasActionNode = true),
+            AutoAcceptPolicy.dispatchResult(decision, hasActionTarget = true),
         )
     }
 
@@ -128,16 +189,39 @@ class AutoAcceptPolicyTest {
     }
 
     @Test
-    fun `non uber platform never decides`() {
-        assertFalse(evaluate(platform = RidePlatform.RAPIDO).autoAcceptDecision)
-        assertFalse(evaluate(platform = RidePlatform.OLA).autoAcceptDecision)
-    }
-
-    @Test
     fun `null or zero fare never decides`() {
         assertFalse(evaluate(farePaise = null).autoAcceptDecision)
         assertFalse(evaluate(farePaise = 0L).autoAcceptDecision)
         assertFalse(evaluate(farePaise = -100L).autoAcceptDecision)
+    }
+
+    @Test
+    fun `missing pickup distance blocks automatic acceptance`() {
+        val decision = evaluate(pickupDistanceKm = null)
+
+        assertFalse(decision.pickupDistanceAvailable)
+        assertFalse(decision.pickupWithinLimit)
+        assertFalse(decision.autoAcceptDecision)
+        assertFalse(decision.dispatchReached)
+    }
+
+    @Test
+    fun `pickup distance beyond configured limit blocks automatic acceptance`() {
+        val decision = evaluate(pickupDistanceKm = 3.4, maxPickupDistanceKm = 2.0)
+
+        assertTrue(decision.pickupDistanceAvailable)
+        assertFalse(decision.pickupWithinLimit)
+        assertFalse(decision.autoAcceptDecision)
+        assertFalse(decision.realPlatformActionPerformed)
+    }
+
+    @Test
+    fun `expired offer never decides`() {
+        val decision = evaluate(offerExpired = true)
+
+        assertTrue(decision.offerExpired)
+        assertFalse(decision.autoAcceptDecision)
+        assertFalse(decision.dispatchReached)
     }
 
     @Test
@@ -188,6 +272,26 @@ class AutoAcceptPolicyTest {
         assertFalse(decision.autoAcceptDecision)
         assertFalse(decision.dispatchReached)
         assertEquals("not_reached", AutoAcceptPolicy.safetyGateResult(decision))
+    }
+
+    @Test
+    fun `recent processed offer is deduped for the longer processed window`() {
+        val now = 1_000_000L
+        val duplicate = OfferDedupePolicy.isDuplicate(
+            platform = "uber",
+            fingerprint = "uber|5800|abc",
+            dedupeKey = "",
+            detectedAt = now,
+            existing = sequenceOf(
+                OfferDedupePolicy.Entry(
+                    platform = "uber",
+                    fingerprint = "uber|5800|abc",
+                    detectedAt = now - OfferDedupePolicy.TTL_MS - 1_000L,
+                ),
+            ),
+            ttlMs = 10 * 60 * 1000L,
+        )
+        assertTrue(duplicate)
     }
 
     @Test

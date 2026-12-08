@@ -2,11 +2,13 @@ package com.shyblack.shyblack_smart_ride_accepter.accessibility
 
 import android.accessibilityservice.AccessibilityService
 import android.accessibilityservice.AccessibilityServiceInfo
+import android.accessibilityservice.GestureDescription
 import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
+import android.graphics.Path
 import android.graphics.Rect
 import android.os.Build
 import android.os.Handler
@@ -19,6 +21,7 @@ import android.view.accessibility.AccessibilityEvent
 import android.view.accessibility.AccessibilityNodeInfo
 import androidx.core.content.ContextCompat
 import com.google.mlkit.vision.common.InputImage
+import com.google.mlkit.vision.text.Text
 import com.google.mlkit.vision.text.TextRecognition
 import com.google.mlkit.vision.text.TextRecognizer
 import com.google.mlkit.vision.text.latin.TextRecognizerOptions
@@ -524,6 +527,7 @@ class ShyBlackAccessibilityService : AccessibilityService() {
                         identifiedAt = identifiedAt,
                         uberDetails = uberDetails,
                         actionNode = rootSnapshot.actionNode,
+                        actionLabel = rootSnapshot.actionLabel,
                     )
                 } catch (error: Exception) {
                     store.recordError("detection worker: ${error.message}")
@@ -706,6 +710,11 @@ class ShyBlackAccessibilityService : AccessibilityService() {
                                 .addOnSuccessListener { recognized ->
                                     val rawText = recognized.text
                                     val text = OcrOfferPolicy.sanitize(rawText)
+                                    val gestureTarget = findOcrActionTarget(
+                                        recognized,
+                                        safeCrop.left,
+                                        safeCrop.top,
+                                    )
                                     store.recordOcrCompletion(
                                         success = true,
                                         textLength = text.length,
@@ -727,6 +736,7 @@ class ShyBlackAccessibilityService : AccessibilityService() {
                                                 platform = platform,
                                                 text = text,
                                                 eventAt = ocrEventAt,
+                                                gestureTarget = gestureTarget,
                                             )
                                         }
                                     } else {
@@ -772,6 +782,40 @@ class ShyBlackAccessibilityService : AccessibilityService() {
             Log.w(DIAG_TAG, "Screenshot exception", error)
             false
         }
+    }
+
+    private fun findOcrActionTarget(
+        recognized: Text,
+        offsetX: Int,
+        offsetY: Int,
+    ): GestureTarget? {
+        val candidates = recognized.textBlocks
+            .asSequence()
+            .flatMap { it.lines.asSequence() }
+            .flatMap { it.elements.asSequence() }
+            .mapNotNull { element ->
+                val raw = element.text.trim()
+                if (raw.isEmpty() || raw.length > MAX_ACTION_LABEL_LENGTH) {
+                    return@mapNotNull null
+                }
+                val label = actionLabelFor(raw.lowercase()) ?: return@mapNotNull null
+                val box = element.boundingBox ?: return@mapNotNull null
+                if (box.width() < MIN_ACTION_TARGET_WIDTH ||
+                    box.height() < MIN_ACTION_TARGET_HEIGHT
+                ) {
+                    return@mapNotNull null
+                }
+                GestureTarget(
+                    x = box.centerX() + offsetX,
+                    y = box.centerY() + offsetY,
+                    label = label,
+                )
+            }
+            .toList()
+        // Ambiguous crops (for example two different action labels) are
+        // rejected; several glyphs of the same label are still one target.
+        if (candidates.map { it.label }.distinct().size > 1) return null
+        return candidates.maxByOrNull { it.y }
     }
 
     private fun applyMasks(
@@ -876,6 +920,7 @@ class ShyBlackAccessibilityService : AccessibilityService() {
         platform: RidePlatform,
         text: String,
         eventAt: Long,
+        gestureTarget: GestureTarget?,
     ) {
         // The OCR source package must map to the same platform it is being
         // attributed to. This blocks system UI, IMEs and unrelated foreground
@@ -944,6 +989,8 @@ class ShyBlackAccessibilityService : AccessibilityService() {
                 identifiedAt = SystemClock.elapsedRealtime(),
                 uberDetails = details,
                 actionNode = null,
+                actionLabel = gestureTarget?.label ?: actionLabel,
+                gestureTarget = gestureTarget,
                 enforceIntakeTtl = false,
             )
         } catch (error: Exception) {
@@ -963,6 +1010,8 @@ class ShyBlackAccessibilityService : AccessibilityService() {
         identifiedAt: Long,
         uberDetails: UberOrderDetails?,
         actionNode: AccessibilityNodeInfo?,
+        actionLabel: String? = null,
+        gestureTarget: GestureTarget? = null,
         enforceIntakeTtl: Boolean = true,
     ) {
         fun abandon() {
@@ -1024,18 +1073,20 @@ class ShyBlackAccessibilityService : AccessibilityService() {
             minimumFarePaise = settings.minimumFarePaise,
             ambiguous = reading.ambiguous,
         )
-        val pickupDistanceKm = PickupDistancePolicy.resolve(
+        val pickupResult = PickupDistancePolicy.resolveResult(
             text,
             uberDetails?.pickupDistance,
         )
+        val pickupDistanceKm = pickupResult.distanceKm
         val pickupExceeds = PickupDistancePolicy.exceedsLimit(
             pickupDistanceKm,
             settings.maxPickupDistanceKm,
         )
-        val eligibility = if (pickupExceeds) {
-            Eligibility.REJECTED
-        } else {
-            baseEligibility
+        val offerExpired = FareExtractor.hasExpiredSignal(text)
+        val eligibility = when {
+            offerExpired -> Eligibility.REJECTED
+            pickupExceeds -> Eligibility.REJECTED
+            else -> baseEligibility
         }
         val decidedAt = SystemClock.elapsedRealtime()
         val fareLabel = reading.fare?.let {
@@ -1045,11 +1096,12 @@ class ShyBlackAccessibilityService : AccessibilityService() {
         val decisionReason = when (eligibility) {
             Eligibility.ELIGIBLE -> "Fare $fareLabel meets minimum $minimumLabel"
             Eligibility.IGNORED -> "Fare $fareLabel is below minimum $minimumLabel"
-            Eligibility.REJECTED -> if (pickupExceeds && pickupDistanceKm != null) {
-                "Pickup ${PickupDistancePolicy.formatKm(pickupDistanceKm)} km exceeds " +
-                    "configured ${PickupDistancePolicy.formatKm(settings.maxPickupDistanceKm)} km"
-            } else {
-                reading.reason.ifBlank {
+            Eligibility.REJECTED -> when {
+                offerExpired -> "Offer expired before it could be accepted"
+                pickupExceeds && pickupDistanceKm != null ->
+                    "Pickup ${PickupDistancePolicy.formatKm(pickupDistanceKm)} km exceeds " +
+                        "configured ${PickupDistancePolicy.formatKm(settings.maxPickupDistanceKm)} km"
+                else -> reading.reason.ifBlank {
                     "Extraction failed: fare could not be read"
                 }
             }
@@ -1092,25 +1144,38 @@ class ShyBlackAccessibilityService : AccessibilityService() {
             actionLabel = uberDetails?.actionLabel,
             premiumAmount = uberDetails?.premiumAmount,
         )
+        val resolvedActionLabel = actionLabel ?: uberDetails?.actionLabel
+        val hasActionTarget = actionNode != null || gestureTarget != null
         val duplicate = if (testMode) {
             store.isDuplicateTestOffer(platform.wireName, fingerprint, now)
         } else {
-            false
+            store.isDuplicateRecentOffer(
+                platform = platform.wireName,
+                fingerprint = fingerprint,
+                dedupeKey = dedupeKey,
+                detectedAt = now,
+            )
         }
+        val realActionsAuthorized = AutoAcceptPolicy.realActionsAuthorized(
+            testMode = testMode,
+            testRealActionsAllowed = settings.realPlatformActionsAllowed,
+            productionEnabled = settings.automaticAcceptanceEnabled,
+        )
         val autoAccept = AutoAcceptPolicy.evaluate(
             eligibility = eligibility,
             platform = platform,
             farePaise = reading.farePaise,
+            pickupDistanceKm = pickupDistanceKm,
+            maxPickupDistanceKm = settings.maxPickupDistanceKm,
             decisionEnabled = decisionEnabled,
             duplicate = duplicate,
-            realPlatformActionsAllowed = settings.realPlatformActionsAllowed,
-            hasActionNode = actionNode != null,
+            offerExpired = offerExpired,
+            realPlatformActionsAllowed = realActionsAuthorized,
+            hasActionTarget = hasActionTarget,
         )
         val gateResult = AutoAcceptPolicy.safetyGateResult(autoAccept)
-        val dispatchResult = AutoAcceptPolicy.dispatchResult(autoAccept, actionNode != null)
+        val dispatchResult = AutoAcceptPolicy.dispatchResult(autoAccept, hasActionTarget)
         val acceptanceState = when {
-            // A click is only ever recorded as unverified until Uber's own UI
-            // confirms it. It is never written as accepted here.
             autoAccept.autoAcceptDecision && autoAccept.realPlatformActionPerformed ->
                 "acceptanceUnverified"
             autoAccept.autoAcceptDecision -> "acceptancePending"
@@ -1135,25 +1200,29 @@ class ShyBlackAccessibilityService : AccessibilityService() {
             riderRating = uberDetails?.riderRating,
             earningPerKm = uberDetails?.earningPerKm,
             premiumAmount = uberDetails?.premiumAmount,
-            actionLabel = uberDetails?.actionLabel,
+            actionLabel = resolvedActionLabel,
             dedupeKey = dedupeKey,
             pickupAddress = uberDetails?.pickupAddress,
             dropAddress = uberDetails?.dropAddress,
         )
 
-        val accepted = if (testMode) {
-            // The isolated test configuration never writes to production
-            // history. The audit record is written to the test store below.
-            true
-        } else {
-            store.addPending(record)
+        val accepted = when {
+            testMode -> true
+            duplicate -> {
+                store.recordDuplicatePrevented()
+                false
+            }
+            else -> store.addPending(record)
         }
         Log.d(
             DIAG_TAG,
             "detect pkg=$packageName platform=${platform.wireName} " +
                 "farePaise=${reading.farePaise} minimumPaise=${settings.minimumFarePaise} " +
-                "pickupKm=$pickupDistanceKm maxPickupKm=${settings.maxPickupDistanceKm} " +
+                "pickupKm=$pickupDistanceKm pickupStatus=${pickupResult.status.wireName} " +
+                "pickupSource=${pickupResult.source} " +
+                "maxPickupKm=${settings.maxPickupDistanceKm} " +
                 "eligibility=${eligibility.wireName} testMode=$testMode " +
+                "expired=$offerExpired actionTarget=$hasActionTarget " +
                 "duplicate=${!accepted || duplicate} " +
                 "fingerprint=${record.fingerprint} dedupeKey=${record.dedupeKey} " +
                 "action=${record.actionLabel} " +
@@ -1165,6 +1234,12 @@ class ShyBlackAccessibilityService : AccessibilityService() {
             return
         }
         if (!testMode) {
+            store.recordRecentOffer(
+                platform = platform.wireName,
+                fingerprint = fingerprint,
+                dedupeKey = dedupeKey,
+                detectedAt = now,
+            )
             publishDetection(record, uberDetails)
         }
         val persistedAt = SystemClock.elapsedRealtime()
@@ -1198,14 +1273,24 @@ class ShyBlackAccessibilityService : AccessibilityService() {
                     )
                     abandon()
                 }
-                actionNode == null -> {
+                !hasActionTarget -> {
                     store.recordAcceptanceAttempt(
                         attemptedAt = System.currentTimeMillis(),
-                        verification = "no_action_node",
+                        verification = "no_action_target",
                     )
                     abandon()
                 }
-                else -> executeUberAction(actionNode, uberDetails?.actionLabel)
+                actionNode != null -> executeAcceptAction(
+                    actionNode = actionNode,
+                    actionLabel = resolvedActionLabel,
+                    recordId = record.id,
+                )
+                gestureTarget != null -> executeAcceptGesture(
+                    target = gestureTarget,
+                    actionLabel = resolvedActionLabel ?: gestureTarget.label,
+                    recordId = record.id,
+                )
+                else -> abandon()
             }
         } else {
             abandon()
@@ -1235,7 +1320,7 @@ class ShyBlackAccessibilityService : AccessibilityService() {
                     sourcePackage = packageName,
                     fingerprint = record.fingerprint,
                     reason = decisionReason,
-                    actionLabel = uberDetails?.actionLabel,
+                    actionLabel = resolvedActionLabel,
                 ),
             )
             Log.i(
@@ -1253,6 +1338,7 @@ class ShyBlackAccessibilityService : AccessibilityService() {
         val notifiedPaise = record.farePaise
         if (!testMode &&
             eligibility == Eligibility.ELIGIBLE &&
+            !autoAccept.realPlatformActionPerformed &&
             notifiedPaise != null &&
             notifiedPaise > 0L &&
             settings.notificationsEnabled &&
@@ -1262,6 +1348,12 @@ class ShyBlackAccessibilityService : AccessibilityService() {
             store.recordNotified(System.currentTimeMillis())
         }
     }
+
+    private data class GestureTarget(
+        val x: Int,
+        val y: Int,
+        val label: String,
+    )
 
     private data class WindowSnapshot(
         val text: String,
@@ -1655,25 +1747,13 @@ class ShyBlackAccessibilityService : AccessibilityService() {
             normalized.startsWith("com.shyblack.")
     }
 
-    private fun hasConfirmNodeText(text: String): Boolean {
-        val lower = text.lowercase()
-        return actionToken(lower, "confirm") ||
-            actionToken(lower, "match") ||
-            actionToken(lower, "accept") ||
-            containsPhrase(lower, "accept ride")
-    }
+    private fun hasConfirmNodeText(text: String): Boolean =
+        ActionLabelPolicy.hasAction(text)
 
-    private fun actionToken(lower: String, token: String): Boolean {
-        return Regex("(^|[^a-z])$token([^a-z]|$)").containsMatchIn(lower)
-    }
-
-    private fun containsPhrase(lower: String, phrase: String): Boolean {
-        return Regex("(^|[^a-z])${Regex.escape(phrase)}([^a-z]|$)").containsMatchIn(lower)
-    }
-
-    private fun executeUberAction(
+    private fun executeAcceptAction(
         actionNode: AccessibilityNodeInfo,
         actionLabel: String?,
+        recordId: String,
     ) {
         val attemptAt = SystemClock.elapsedRealtime()
         handler.post {
@@ -1686,12 +1766,11 @@ class ShyBlackAccessibilityService : AccessibilityService() {
                         attemptedAt = System.currentTimeMillis(),
                         verification = "failed_node_not_actionable",
                     )
+                    store.updatePendingAcceptanceState(recordId, "acceptanceFailed")
                     actionNode.recycle()
                     return@post
                 }
-                val action = actionLabel?.uppercase()
-                    ?.takeIf { it == "MATCH" || it == "CONFIRM" }
-                    ?: "CONFIRM/MATCH"
+                val action = normalizeActionLabel(actionLabel)
                 store.recordAcceptanceAttempt(
                     attemptedAt = System.currentTimeMillis(),
                     verification = "click_attempted:$action",
@@ -1704,16 +1783,17 @@ class ShyBlackAccessibilityService : AccessibilityService() {
                         attemptedAt = System.currentTimeMillis(),
                         verification = "failed_click_returned_false",
                     )
+                    store.updatePendingAcceptanceState(recordId, "acceptanceFailed")
                     actionNode.recycle()
                     return@post
                 }
                 val actionDuration = SystemClock.elapsedRealtime() - attemptAt
                 Log.d(
                     TIMING_TAG,
-                    "Uber action=$action clickDurationMs=$actionDuration",
+                    "accept action=$action clickDurationMs=$actionDuration",
                 )
                 handler.postDelayed({
-                    verifyUberAction(action)
+                    verifyAcceptAction(action, recordId)
                     actionNode.recycle()
                 }, ACCEPTANCE_VERIFY_DELAY_MS)
             } catch (error: Exception) {
@@ -1721,33 +1801,122 @@ class ShyBlackAccessibilityService : AccessibilityService() {
                     attemptedAt = System.currentTimeMillis(),
                     verification = "failed_exception:${error.message}",
                 )
+                store.updatePendingAcceptanceState(recordId, "acceptanceFailed")
                 actionNode.recycle()
-                Log.w(TIMING_TAG, "Uber action execution failed", error)
+                Log.w(TIMING_TAG, "Accept action execution failed", error)
             }
         }
     }
 
-    private fun verifyUberAction(action: String) {
+    private fun executeAcceptGesture(
+        target: GestureTarget,
+        actionLabel: String?,
+        recordId: String,
+    ) {
+        val action = normalizeActionLabel(actionLabel)
+        val screen = displayBounds()
+        val minX = screen?.left ?: 0
+        val minY = screen?.top ?: 0
+        val maxX = ((screen?.right ?: (target.x + 1)) - 1).coerceAtLeast(minX)
+        val maxY = ((screen?.bottom ?: (target.y + 1)) - 1).coerceAtLeast(minY)
+        val x = target.x.coerceIn(minX, maxX)
+        val y = target.y.coerceIn(minY, maxY)
+        val path = Path().apply {
+            moveTo(x.toFloat(), y.toFloat())
+        }
+        val gesture = GestureDescription.Builder()
+            .addStroke(GestureDescription.StrokeDescription(path, 0L, GESTURE_TAP_DURATION_MS))
+            .build()
+        val dispatched = try {
+            dispatchGesture(
+                gesture,
+                object : GestureResultCallback() {
+                    override fun onCompleted(gestureDescription: GestureDescription?) {
+                        store.recordAcceptanceAttempt(
+                            attemptedAt = System.currentTimeMillis(),
+                            verification = "gesture_completed:$action",
+                        )
+                    }
+
+                    override fun onCancelled(gestureDescription: GestureDescription?) {
+                        store.recordAcceptanceAttempt(
+                            attemptedAt = System.currentTimeMillis(),
+                            verification = "gesture_cancelled:$action",
+                        )
+                        store.updatePendingAcceptanceState(recordId, "acceptanceFailed")
+                    }
+                },
+                handler,
+            )
+        } catch (error: Exception) {
+            store.recordAcceptanceAttempt(
+                attemptedAt = System.currentTimeMillis(),
+                verification = "failed_gesture_exception:${error.message}",
+            )
+            store.updatePendingAcceptanceState(recordId, "acceptanceFailed")
+            false
+        }
+        if (!dispatched) {
+            store.recordAcceptanceAttempt(
+                attemptedAt = System.currentTimeMillis(),
+                verification = "failed_gesture_not_dispatched:$action",
+            )
+            store.updatePendingAcceptanceState(recordId, "acceptanceFailed")
+            return
+        }
+        store.recordAcceptanceAttempt(
+            attemptedAt = System.currentTimeMillis(),
+            verification = "gesture_dispatched:$action@$x,$y",
+        )
+        handler.postDelayed(
+            { verifyAcceptAction(action, recordId) },
+            ACCEPTANCE_VERIFY_DELAY_MS,
+        )
+    }
+
+    private fun normalizeActionLabel(actionLabel: String?): String {
+        val upper = actionLabel?.trim()?.uppercase().orEmpty()
+        return when (upper) {
+            "MATCH", "CONFIRM", "ACCEPT" -> upper
+            else -> "CONFIRM"
+        }
+    }
+
+    private fun verifyAcceptAction(action: String, recordId: String) {
         val verifyStart = SystemClock.elapsedRealtime()
         val roots = inspectRelevantWindows().roots
-        val stillShowingAction = roots.any { snapshot ->
-            val lower = snapshot.text.lowercase()
-            lower.contains(action.lowercase()) &&
-                (lower.contains("new request") ||
-                    lower.contains("trip request") ||
-                    lower.contains("bike") ||
-                    lower.contains("parcel"))
+        val texts = roots.map { it.text }
+        val stillShowingAction = texts.any {
+            AcceptanceConfirmationPolicy.actionStillVisible(it, action)
         }
-        val verification = if (stillShowingAction) {
-            "pending_or_not_verified"
-        } else {
-            "action_disappeared_verification_needed"
+        val confirmed = !stillShowingAction && texts.any {
+            AcceptanceConfirmationPolicy.isConfirmed(it)
+        }
+        val state = when {
+            confirmed -> {
+                store.updatePendingAcceptanceState(recordId, "acceptedConfirmed")
+                "acceptedConfirmed"
+            }
+            stillShowingAction -> {
+                store.updatePendingAcceptanceState(recordId, "acceptancePending")
+                "acceptancePending"
+            }
+            else -> {
+                store.updatePendingAcceptanceState(recordId, "acceptanceUnverified")
+                "acceptanceUnverified"
+            }
+        }
+        val verification = when {
+            confirmed -> "accepted_confirmed"
+            stillShowingAction -> "pending_or_not_verified"
+            else -> "action_disappeared_verification_needed"
         }
         val duration = SystemClock.elapsedRealtime() - verifyStart
         store.recordAcceptanceAttempt(
             attemptedAt = System.currentTimeMillis(),
-            verification = "$verification:$action:verifyMs=$duration",
+            verification = "$verification:$action:verifyMs=$duration state=$state",
         )
+        roots.forEach { it.actionNode?.recycle() }
     }
 
     private fun publishDetection(record: DetectionRecord, details: UberOrderDetails?) {
@@ -1765,7 +1934,7 @@ class ShyBlackAccessibilityService : AccessibilityService() {
         payload["pickupAddress"] = details?.pickupAddress
         payload["dropAddress"] = details?.dropAddress
         payload["premiumAmount"] = details?.premiumAmount
-        payload["actionLabel"] = details?.actionLabel
+        payload["actionLabel"] = record.actionLabel ?: details?.actionLabel
         handler.post {
             eventSink?.success(payload)
         }
@@ -1785,9 +1954,10 @@ class ShyBlackAccessibilityService : AccessibilityService() {
         val description = node.contentDescription?.toString().orEmpty()
         val combined = "$text $description".lowercase()
         val label = actionLabelFor(combined)
-        // Only a real, clickable control counts as the Confirm/Match button.
-        // Long sentences that happen to contain "confirm" must not qualify.
-        if (node.isVisibleToUser && node.isClickable && label != null) {
+        // Only a real, clickable, enabled control counts as the Confirm/Match
+        // button. Long sentences that happen to contain "confirm" must not
+        // qualify, and disabled controls must never be tapped.
+        if (node.isVisibleToUser && node.isEnabled && node.isClickable && label != null) {
             onConfirmNode()
             onActionNode(label, node)
         }
@@ -1815,17 +1985,8 @@ class ShyBlackAccessibilityService : AccessibilityService() {
         }
     }
 
-    private fun actionLabelFor(combined: String): String? {
-        val trimmed = combined.trim()
-        if (trimmed.isEmpty() || trimmed.length > 24) return null
-        return when {
-            actionToken(trimmed, "match") -> "MATCH"
-            actionToken(trimmed, "confirm") -> "CONFIRM"
-            actionToken(trimmed, "accept") -> "CONFIRM"
-            containsPhrase(trimmed, "accept ride") -> "CONFIRM"
-            else -> null
-        }
-    }
+    private fun actionLabelFor(combined: String): String? =
+        ActionLabelPolicy.labelFor(combined, MAX_ACTION_LABEL_LENGTH)
 
     private fun appendText(output: StringBuilder, value: CharSequence?) {
         if (value.isNullOrBlank()) return
@@ -1862,7 +2023,11 @@ class ShyBlackAccessibilityService : AccessibilityService() {
                 AccessibilityServiceInfo.FLAG_RETRIEVE_INTERACTIVE_WINDOWS
 
         private const val RETRY_SETTLE_MS = 80L
-        private const val ACCEPTANCE_VERIFY_DELAY_MS = 120L
+        private const val ACCEPTANCE_VERIFY_DELAY_MS = 800L
+        private const val GESTURE_TAP_DURATION_MS = 60L
+        private const val MAX_ACTION_LABEL_LENGTH = 24
+        private const val MIN_ACTION_TARGET_WIDTH = 24
+        private const val MIN_ACTION_TARGET_HEIGHT = 12
         private const val MAX_CAPTURE_ATTEMPTS = 3
         private const val DIAG_EVENT_THROTTLE_MS = 1_000L
         private const val SECURE_EXIT_GRACE_MS = 300L

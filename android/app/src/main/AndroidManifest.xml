@@ -75,6 +75,7 @@
     <!-- Required by NotificationHelper to resolve only supported driver apps. -->
     <queries>
         <package android:name="com.rapido.captain" />
+        <package android:name="com.rapido.rider" />
         <package android:name="com.ubercab.driver" />
         <package android:name="com.olacabs.driver" />
         <package android:name="com.olacabs.oladriver" />

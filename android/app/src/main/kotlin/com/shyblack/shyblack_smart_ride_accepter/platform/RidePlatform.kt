@@ -9,11 +9,14 @@ enum class RidePlatform(
 ) {
     RAPIDO(
         displayName = "Rapido",
-        // Only verified captain/driver packages are monitored. The rider and
-        // passenger apps (com.rapido.rider / com.rapido.passenger) must never
-        // be classified as driver offers, so they are intentionally omitted.
+        // Only verified captain/driver packages are monitored. Current Rapido
+        // builds ship a single combined app under com.rapido.rider that runs
+        // captain mode, so it is monitored alongside the legacy
+        // com.rapido.captain package. The passenger-only package
+        // (com.rapido.passenger) must never be classified as a driver offer.
         packageNames = setOf(
             "com.rapido.captain",
+            "com.rapido.rider",
         ),
         strongOfferKeywords = listOf(
             "new ride",

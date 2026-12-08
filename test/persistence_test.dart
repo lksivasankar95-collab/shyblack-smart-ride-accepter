@@ -74,23 +74,43 @@ void main() {
       expect(settings.maxPickupDistanceKm, 2);
     });
 
-    test('saves and reloads pickup distance changes', () async {
+    test('defaults production auto accept off', () async {
+      final settings = await settingsRepository.load();
+      expect(settings.automaticAcceptanceEnabled, isFalse);
+    });
+
+    test('saves and reloads production auto accept opt-in', () async {
       await settingsRepository.save(
-        const AppSettings(maxPickupDistanceKm: 5),
+        const AppSettings(automaticAcceptanceEnabled: true),
       );
+      expect(
+        (await settingsRepository.load()).automaticAcceptanceEnabled,
+        isTrue,
+      );
+      await settingsRepository.save(
+        const AppSettings(automaticAcceptanceEnabled: false),
+      );
+      expect(
+        (await settingsRepository.load()).automaticAcceptanceEnabled,
+        isFalse,
+      );
+    });
+
+    test('saves and reloads pickup distance changes', () async {
+      await settingsRepository.save(const AppSettings(maxPickupDistanceKm: 5));
       expect(
         (await SqliteSettingsRepository(database).load()).maxPickupDistanceKm,
         5,
       );
 
-      await settingsRepository.save(
-        const AppSettings(maxPickupDistanceKm: 1),
-      );
+      await settingsRepository.save(const AppSettings(maxPickupDistanceKm: 1));
       expect((await settingsRepository.load()).maxPickupDistanceKm, 1);
     });
 
     test('retains pickup distance across database reopen', () async {
-      final directory = await Directory.systemTemp.createTemp('shyblack-pickup');
+      final directory = await Directory.systemTemp.createTemp(
+        'shyblack-pickup',
+      );
       final path = '${directory.path}/restart.db';
 
       var db = await AppDatabase.open(

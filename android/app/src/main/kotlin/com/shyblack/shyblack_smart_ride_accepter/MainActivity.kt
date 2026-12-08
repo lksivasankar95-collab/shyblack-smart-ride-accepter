@@ -17,6 +17,7 @@ import android.view.accessibility.AccessibilityManager
 import androidx.core.app.ActivityCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
+import com.shyblack.shyblack_smart_ride_accepter.accessibility.AutoAcceptPolicy
 import com.shyblack.shyblack_smart_ride_accepter.accessibility.ShyBlackAccessibilityService
 import com.shyblack.shyblack_smart_ride_accepter.database.DetectionStore
 import com.shyblack.shyblack_smart_ride_accepter.platform.RidePlatform
@@ -323,7 +324,11 @@ class MainActivity : FlutterActivity() {
         val settings = store.loadSettings()
         val latest = store.peekAutoAcceptTestResults().lastOrNull()
         val testMode = settings.autoAcceptTestMode
-        val realActionsAllowed = settings.realPlatformActionsAllowed
+        val realActionsAllowed = AutoAcceptPolicy.realActionsAuthorized(
+            testMode = testMode,
+            testRealActionsAllowed = settings.realPlatformActionsAllowed,
+            productionEnabled = settings.automaticAcceptanceEnabled,
+        )
         val lastDecision = latest?.get("autoAcceptDecision") as? Boolean
         val lastDispatch = diagnostics["autoAcceptLastDispatchResult"] as? String
         val lastGate = diagnostics["autoAcceptLastGateResult"] as? String
@@ -332,8 +337,6 @@ class MainActivity : FlutterActivity() {
             testMode && lastGate == "blocked" -> "TEST_DISPATCH_BLOCKED"
             testMode && lastDecision == true -> "SIMULATED_ACCEPTANCE_ONLY"
             testMode -> "TEST_MODE_ON"
-            settings.automaticAcceptanceEnabled && !realActionsAllowed ->
-                "PRODUCTION_DECISION_ON_ACTIONS_BLOCKED"
             settings.automaticAcceptanceEnabled -> "PRODUCTION_ON"
             else -> "PRODUCTION_OFF"
         }
