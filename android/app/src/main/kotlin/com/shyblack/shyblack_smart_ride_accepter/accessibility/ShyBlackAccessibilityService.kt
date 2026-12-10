@@ -562,6 +562,7 @@ class ShyBlackAccessibilityService : AccessibilityService() {
                     crop = plan.crop.toRect(),
                     masks = plan.masks.map { it.toRect() },
                     source = plan.source,
+                    windowId = plan.candidateWindowId ?: 0,
                 )
                 if (started) {
                     Log.d(
@@ -651,6 +652,7 @@ class ShyBlackAccessibilityService : AccessibilityService() {
         crop: Rect,
         masks: List<Rect>,
         source: String,
+        windowId: Int,
     ): Boolean {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) return false
         if (securePackage != null || store.isSecureAppActive()) return false
@@ -714,6 +716,7 @@ class ShyBlackAccessibilityService : AccessibilityService() {
                                         recognized,
                                         safeCrop.left,
                                         safeCrop.top,
+                                        windowId,
                                     )
                                     store.recordOcrCompletion(
                                         success = true,
@@ -788,6 +791,7 @@ class ShyBlackAccessibilityService : AccessibilityService() {
         recognized: Text,
         offsetX: Int,
         offsetY: Int,
+        windowId: Int,
     ): GestureTarget? {
         val candidates = recognized.textBlocks
             .asSequence()
@@ -809,6 +813,7 @@ class ShyBlackAccessibilityService : AccessibilityService() {
                     x = box.centerX() + offsetX,
                     y = box.centerY() + offsetY,
                     label = label,
+                    windowId = windowId,
                 )
             }
             .toList()
@@ -1076,6 +1081,7 @@ class ShyBlackAccessibilityService : AccessibilityService() {
         val pickupResult = PickupDistancePolicy.resolveResult(
             text,
             uberDetails?.pickupDistance,
+            allowUnlabeledPairInference = platform == RidePlatform.UBER,
         )
         val pickupDistanceKm = pickupResult.distanceKm
         val pickupExceeds = PickupDistancePolicy.exceedsLimit(
@@ -1214,12 +1220,19 @@ class ShyBlackAccessibilityService : AccessibilityService() {
             }
             else -> store.addPending(record)
         }
+        val pickupRawLog = pickupResult.rawText
+            ?.replace(Regex("\\s+"), " ")
+            ?.trim()
+            ?.take(120)
+            ?: "null"
         Log.d(
             DIAG_TAG,
-            "detect pkg=$packageName platform=${platform.wireName} " +
+            "detect offerId=${record.id} pkg=$packageName platform=${platform.wireName} " +
                 "farePaise=${reading.farePaise} minimumPaise=${settings.minimumFarePaise} " +
                 "pickupKm=$pickupDistanceKm pickupStatus=${pickupResult.status.wireName} " +
-                "pickupSource=${pickupResult.source} " +
+                "pickupDiagnostic=${pickupResult.diagnosticStatus} " +
+                "pickupSource=${pickupResult.source} pickupRawText=$pickupRawLog " +
+                "pickupParseError=${pickupResult.parseError ?: "null"} " +
                 "maxPickupKm=${settings.maxPickupDistanceKm} " +
                 "eligibility=${eligibility.wireName} testMode=$testMode " +
                 "expired=$offerExpired actionTarget=$hasActionTarget " +
@@ -1227,7 +1240,8 @@ class ShyBlackAccessibilityService : AccessibilityService() {
                 "fingerprint=${record.fingerprint} dedupeKey=${record.dedupeKey} " +
                 "action=${record.actionLabel} " +
                 "decision=${autoAccept.autoAcceptDecision} gate=$gateResult " +
-                "dispatch=$dispatchResult state=$acceptanceState reason=$decisionReason",
+                "dispatch=$dispatchResult state=$acceptanceState " +
+                "decisionReason=$decisionReason reason=$decisionReason",
         )
         if (!accepted) {
             abandon()
@@ -1284,11 +1298,13 @@ class ShyBlackAccessibilityService : AccessibilityService() {
                     actionNode = actionNode,
                     actionLabel = resolvedActionLabel,
                     recordId = record.id,
+                    platform = platform,
                 )
                 gestureTarget != null -> executeAcceptGesture(
                     target = gestureTarget,
                     actionLabel = resolvedActionLabel ?: gestureTarget.label,
                     recordId = record.id,
+                    platform = platform,
                 )
                 else -> abandon()
             }
@@ -1353,6 +1369,7 @@ class ShyBlackAccessibilityService : AccessibilityService() {
         val x: Int,
         val y: Int,
         val label: String,
+        val windowId: Int,
     )
 
     private data class WindowSnapshot(
@@ -1750,30 +1767,136 @@ class ShyBlackAccessibilityService : AccessibilityService() {
     private fun hasConfirmNodeText(text: String): Boolean =
         ActionLabelPolicy.hasAction(text)
 
+    private fun isDispatchAuthorized(settings: MonitoringSettings): Boolean =
+        DispatchAuthorizationPolicy.isAuthorized(
+            monitoringActive = store.isMonitoringActive(),
+            secureAppActive = store.isSecureAppActive(),
+            upiProtectionActive = store.isManualUpiProtectionActive(),
+            testMode = settings.autoAcceptTestMode,
+            testRealActionsAllowed = settings.realPlatformActionsAllowed,
+            productionEnabled = settings.automaticAcceptanceEnabled,
+        )
+
+    private fun recordDispatchBlocked(recordId: String, reason: String) {
+        store.recordAcceptanceAttempt(
+            attemptedAt = System.currentTimeMillis(),
+            verification = reason,
+        )
+        store.updatePendingAcceptanceState(recordId, "acceptanceFailed")
+        Log.w(
+            TIMING_TAG,
+            "accept-dispatch-blocked offerId=$recordId reason=$reason",
+        )
+    }
+
+    /**
+     * Snapshot of the currently visible windows with their verified package and
+     * bounds. Used to prove an OCR gesture target still exists right before the
+     * tap, so a coordinate captured from a dismissed offer can never be reused.
+     */
+    private fun currentDispatchWindows(): List<DispatchWindow> {
+        return try {
+            getWindows().orEmpty().mapNotNull { window ->
+                var root: AccessibilityNodeInfo? = null
+                try {
+                    val bounds = Rect().also { window.getBoundsInScreen(it) }
+                    root = try {
+                        window.root
+                    } catch (_: Exception) {
+                        null
+                    }
+                    val packageName = root?.packageName?.toString()
+                        ?.trim()
+                        ?.lowercase()
+                        ?.takeIf { it.isNotEmpty() }
+                    DispatchWindow(
+                        windowId = window.id,
+                        packageName = packageName,
+                        left = bounds.left,
+                        top = bounds.top,
+                        right = bounds.right,
+                        bottom = bounds.bottom,
+                        layer = window.layer,
+                    )
+                } catch (_: Exception) {
+                    null
+                } finally {
+                    root?.recycle()
+                    window.recycle()
+                }
+            }
+        } catch (error: Exception) {
+            Log.w(DIAG_TAG, "Dispatch window snapshot failed", error)
+            emptyList()
+        }
+    }
+
     private fun executeAcceptAction(
         actionNode: AccessibilityNodeInfo,
         actionLabel: String?,
         recordId: String,
+        platform: RidePlatform,
     ) {
         val attemptAt = SystemClock.elapsedRealtime()
         handler.post {
             try {
+                val settings = store.loadSettings()
+                if (!isDispatchAuthorized(settings)) {
+                    recordDispatchBlocked(recordId, "failed_dispatch_not_authorized")
+                    actionNode.recycle()
+                    return@post
+                }
+                val activePackage = activeWindowPackage()
+                if (DispatchAuthorizationPolicy.foregroundConflicts(activePackage, platform)) {
+                    recordDispatchBlocked(
+                        recordId,
+                        "failed_foreground_platform_conflict:$activePackage",
+                    )
+                    actionNode.recycle()
+                    return@post
+                }
+                // refresh() fails when the node handle no longer points at a
+                // live view, which is how a stale offer button is rejected.
+                if (!actionNode.refresh()) {
+                    recordDispatchBlocked(recordId, "failed_stale_action_node")
+                    actionNode.recycle()
+                    return@post
+                }
+                val nodePackage = actionNode.packageName?.toString()
+                if (!DispatchAuthorizationPolicy.nodeMatchesPlatform(nodePackage, platform)) {
+                    recordDispatchBlocked(
+                        recordId,
+                        "failed_action_node_package:$nodePackage",
+                    )
+                    actionNode.recycle()
+                    return@post
+                }
                 if (!actionNode.isVisibleToUser ||
                     !actionNode.isEnabled ||
                     !actionNode.isClickable
                 ) {
-                    store.recordAcceptanceAttempt(
-                        attemptedAt = System.currentTimeMillis(),
-                        verification = "failed_node_not_actionable",
-                    )
-                    store.updatePendingAcceptanceState(recordId, "acceptanceFailed")
+                    recordDispatchBlocked(recordId, "failed_node_not_actionable")
                     actionNode.recycle()
                     return@post
                 }
-                val action = normalizeActionLabel(actionLabel)
+                val refreshedLabel = actionLabelFor(
+                    "${actionNode.text ?: ""} " +
+                        "${actionNode.contentDescription ?: ""}".lowercase(),
+                )
+                if (refreshedLabel == null) {
+                    recordDispatchBlocked(recordId, "failed_action_label_stale")
+                    actionNode.recycle()
+                    return@post
+                }
+                val action = normalizeActionLabel(actionLabel ?: refreshedLabel)
                 store.recordAcceptanceAttempt(
                     attemptedAt = System.currentTimeMillis(),
                     verification = "click_attempted:$action",
+                )
+                Log.i(
+                    TIMING_TAG,
+                    "accept-dispatch offerId=$recordId action=$action path=node " +
+                        "pkg=$nodePackage active=$activePackage",
                 )
                 val clicked = actionNode.performAction(
                     AccessibilityNodeInfo.ACTION_CLICK,
@@ -1790,7 +1913,7 @@ class ShyBlackAccessibilityService : AccessibilityService() {
                 val actionDuration = SystemClock.elapsedRealtime() - attemptAt
                 Log.d(
                     TIMING_TAG,
-                    "accept action=$action clickDurationMs=$actionDuration",
+                    "accept action=$action offerId=$recordId clickDurationMs=$actionDuration",
                 )
                 handler.postDelayed({
                     verifyAcceptAction(action, recordId)
@@ -1812,7 +1935,33 @@ class ShyBlackAccessibilityService : AccessibilityService() {
         target: GestureTarget,
         actionLabel: String?,
         recordId: String,
+        platform: RidePlatform,
     ) {
+        val settings = store.loadSettings()
+        if (!isDispatchAuthorized(settings)) {
+            recordDispatchBlocked(recordId, "failed_dispatch_not_authorized")
+            return
+        }
+        val activePackage = activeWindowPackage()
+        if (DispatchAuthorizationPolicy.foregroundConflicts(activePackage, platform)) {
+            recordDispatchBlocked(
+                recordId,
+                "failed_foreground_platform_conflict:$activePackage",
+            )
+            return
+        }
+        val windows = currentDispatchWindows()
+        if (!DispatchAuthorizationPolicy.gestureWindowStillPresent(
+                windows = windows,
+                platform = platform,
+                targetWindowId = target.windowId,
+                x = target.x,
+                y = target.y,
+            )
+        ) {
+            recordDispatchBlocked(recordId, "failed_stale_offer_window")
+            return
+        }
         val action = normalizeActionLabel(actionLabel)
         val screen = displayBounds()
         val minX = screen?.left ?: 0
@@ -1827,6 +1976,10 @@ class ShyBlackAccessibilityService : AccessibilityService() {
         val gesture = GestureDescription.Builder()
             .addStroke(GestureDescription.StrokeDescription(path, 0L, GESTURE_TAP_DURATION_MS))
             .build()
+        Log.i(
+            TIMING_TAG,
+            "accept-dispatch offerId=$recordId action=$action path=gesture x=$x y=$y",
+        )
         val dispatched = try {
             dispatchGesture(
                 gesture,
@@ -1882,7 +2035,7 @@ class ShyBlackAccessibilityService : AccessibilityService() {
         }
     }
 
-    private fun verifyAcceptAction(action: String, recordId: String) {
+    private fun verifyAcceptAction(action: String, recordId: String, attempt: Int = 0) {
         val verifyStart = SystemClock.elapsedRealtime()
         val roots = inspectRelevantWindows().roots
         val texts = roots.map { it.text }
@@ -1914,9 +2067,28 @@ class ShyBlackAccessibilityService : AccessibilityService() {
         val duration = SystemClock.elapsedRealtime() - verifyStart
         store.recordAcceptanceAttempt(
             attemptedAt = System.currentTimeMillis(),
-            verification = "$verification:$action:verifyMs=$duration state=$state",
+            verification = "$verification:$action:verifyMs=$duration state=$state " +
+                "attempt=$attempt",
+        )
+        Log.i(
+            TIMING_TAG,
+            "accept-verify offerId=$recordId action=$action confirmed=$confirmed " +
+                "stillShowing=$stillShowingAction state=$state verifyMs=$duration " +
+                "attempt=$attempt",
         )
         roots.forEach { it.actionNode?.recycle() }
+        // Platform confirmation can lag the accepted tap. Poll a little longer
+        // instead of recording a false "unverified" as soon as one frame still
+        // shows the accept control.
+        if (!confirmed &&
+            stillShowingAction &&
+            attempt + 1 < ACCEPTANCE_VERIFY_MAX_ATTEMPTS
+        ) {
+            handler.postDelayed(
+                { verifyAcceptAction(action, recordId, attempt + 1) },
+                ACCEPTANCE_VERIFY_RETRY_MS,
+            )
+        }
     }
 
     private fun publishDetection(record: DetectionRecord, details: UberOrderDetails?) {
@@ -2024,6 +2196,8 @@ class ShyBlackAccessibilityService : AccessibilityService() {
 
         private const val RETRY_SETTLE_MS = 80L
         private const val ACCEPTANCE_VERIFY_DELAY_MS = 800L
+        private const val ACCEPTANCE_VERIFY_RETRY_MS = 700L
+        private const val ACCEPTANCE_VERIFY_MAX_ATTEMPTS = 3
         private const val GESTURE_TAP_DURATION_MS = 60L
         private const val MAX_ACTION_LABEL_LENGTH = 24
         private const val MIN_ACTION_TARGET_WIDTH = 24

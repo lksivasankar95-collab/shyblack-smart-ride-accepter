@@ -14,25 +14,41 @@ enum class PickupDistanceStatus(val wireName: String) {
     DISTANCE_NOT_VISIBLE("DISTANCE_NOT_VISIBLE"),
     EXTRACTION_FAILED("EXTRACTION_FAILED"),
     INVALID_DISTANCE("INVALID_DISTANCE"),
+    NOT_REQUIRED("NOT_REQUIRED"),
 }
 
 data class PickupDistanceResult(
     val distanceKm: Double?,
     val status: PickupDistanceStatus,
     val source: String,
+    val rawText: String? = null,
+    val parseError: String? = null,
 ) {
     val hasKnownDistance: Boolean
         get() = status == PickupDistanceStatus.KNOWN_DISTANCE && distanceKm != null
+
+    /**
+     * Diagnostic label used by telemetry. It mirrors the phase wording while
+     * keeping the existing status enum stable for callers and tests.
+     */
+    val diagnosticStatus: String
+        get() = when (status) {
+            PickupDistanceStatus.KNOWN_DISTANCE -> "VALID_DISTANCE"
+            PickupDistanceStatus.DISTANCE_NOT_VISIBLE -> "DISTANCE_UNAVAILABLE"
+            PickupDistanceStatus.EXTRACTION_FAILED -> "PARSE_FAILED"
+            PickupDistanceStatus.INVALID_DISTANCE -> "PARSE_FAILED"
+            PickupDistanceStatus.NOT_REQUIRED -> "NOT_REQUIRED"
+        }
 }
 
 /**
  * Shared, platform-agnostic pickup-distance gate.
  *
- * Uber's engine already extracts a pickup distance string (for example
- * "0.6 km"). Rapido and Ola do not have a dedicated extractor, so the same
- * configured limit is applied by reading the pickup distance from the offer
- * text. General eligibility keeps the gate open when no reliable distance can
- * be read, but automatic acceptance separately requires a valid distance.
+ * Uber's engine extracts a pickup distance when the label is present (for
+ * example "Pickup: 7 min (0.6 km)"). Real offer cards sometimes render the two
+ * route rows as unlabelled "3 min (0.4 km)" / "18 min (8.1 km)" pairs, so the
+ * policy can optionally infer the pickup row by order while always excluding
+ * explicitly drop/trip-labelled distances and per-kilometre earning rates.
  */
 object PickupDistancePolicy {
     // Latin and Tamil ("கி.மீ" / "கிலோமீட்டர்") kilometre units.
@@ -49,11 +65,35 @@ object PickupDistancePolicy {
         """(?:pickup|pick\s*up|pick-up)""",
         RegexOption.IGNORE_CASE,
     )
+    private val dropLabelRegex = Regex(
+        """(?:drop|drop\s*off|dropoff|trip)""",
+        RegexOption.IGNORE_CASE,
+    )
+    private val awayRegex = Regex("""\baway\b""", RegexOption.IGNORE_CASE)
     private val pickupRegex = Regex(
         """(?:pickup|pick\s*up|pick-up)[^\n]{0,60}?$AMOUNT\s*$UNIT""",
         RegexOption.IGNORE_CASE,
     )
     private val rateSuffixRegex = Regex("""^\s*(?:/|per\b)""", RegexOption.IGNORE_CASE)
+    private val whitespaceRegex = Regex("""\s+""")
+
+    private data class DistanceMention(
+        val value: Double?,
+        val raw: String,
+        val start: Int,
+        val end: Int,
+        val snippet: String,
+        val isRate: Boolean,
+        val hasPickupLabel: Boolean,
+        val hasDropLabel: Boolean,
+        val hasAwayCue: Boolean,
+    )
+
+    private enum class LabelKind {
+        NONE,
+        PICKUP,
+        DROP,
+    }
 
     fun parseKm(value: String?): Double? {
         if (value.isNullOrBlank()) return null
@@ -77,11 +117,26 @@ object PickupDistancePolicy {
      * Resolves the pickup distance with an explicit, non-throwing status.
      * [extractedPickupDistance] is the platform engine's own pickup field;
      * [text] is the cleaned offer text that reached the pipeline.
+     *
+     * [allowUnlabeledPairInference] is enabled for Uber offer cards that render
+     * pickup/drop as icon rows without the literal "Pickup"/"Drop" words. It is
+     * never used to guess when an explicit drop/trip label is present.
      */
     fun resolveResult(
         text: String,
         extractedPickupDistance: String?,
+        allowUnlabeledPairInference: Boolean = false,
+        pickupRequired: Boolean = true,
     ): PickupDistanceResult {
+        if (!pickupRequired) {
+            return PickupDistanceResult(
+                distanceKm = null,
+                status = PickupDistanceStatus.NOT_REQUIRED,
+                source = "none",
+                parseError = "pickup_not_required",
+            )
+        }
+
         val extracted = extractedPickupDistance?.trim()
         if (!extracted.isNullOrEmpty()) {
             val parsed = parseKm(extracted)
@@ -90,47 +145,73 @@ object PickupDistancePolicy {
                     distanceKm = parsed,
                     status = PickupDistanceStatus.KNOWN_DISTANCE,
                     source = "extracted",
+                    rawText = extracted.take(MAX_RAW_TEXT),
                 )
                 distanceTokenRegex.containsMatchIn(extracted) -> PickupDistanceResult(
                     distanceKm = null,
                     status = PickupDistanceStatus.INVALID_DISTANCE,
                     source = "extracted",
+                    rawText = extracted.take(MAX_RAW_TEXT),
+                    parseError = "non_positive_distance",
                 )
                 else -> PickupDistanceResult(
                     distanceKm = null,
                     status = PickupDistanceStatus.EXTRACTION_FAILED,
                     source = "extracted",
+                    rawText = extracted.take(MAX_RAW_TEXT),
+                    parseError = "no_distance_token",
                 )
             }
         }
 
-        val match = findLabeledPickup(text)
-        if (match == null) {
-            val status = if (pickupLabelRegex.containsMatchIn(text)) {
-                PickupDistanceStatus.EXTRACTION_FAILED
-            } else {
-                PickupDistanceStatus.DISTANCE_NOT_VISIBLE
+        // Fast path: a distance on the same line as an explicit pickup label.
+        val labeled = findLabeledPickup(text)
+        if (labeled != null) {
+            return resultFromMatch(labeled, "text")
+        }
+
+        val mentions = collectDistances(text)
+        val labeledMention = mentions.firstOrNull { it.hasPickupLabel && !it.isRate }
+        if (labeledMention != null) {
+            return resultFromMention(labeledMention, "text")
+        }
+
+        val awayMention = mentions.firstOrNull {
+            it.hasAwayCue && !it.isRate && !it.hasDropLabel
+        }
+        if (awayMention != null) {
+            return resultFromMention(awayMention, "away")
+        }
+
+        if (allowUnlabeledPairInference) {
+            val inferred = inferUnlabeledPickup(mentions)
+            if (inferred != null) {
+                return resultFromMention(inferred, "pair_order")
             }
-            return PickupDistanceResult(
-                distanceKm = null,
-                status = status,
-                source = "none",
-            )
         }
-        val parsed = toPositiveKm(match.groupValues[1])
-        return if (parsed != null) {
-            PickupDistanceResult(
-                distanceKm = parsed,
-                status = PickupDistanceStatus.KNOWN_DISTANCE,
-                source = "text",
-            )
-        } else {
-            PickupDistanceResult(
-                distanceKm = null,
-                status = PickupDistanceStatus.INVALID_DISTANCE,
-                source = "text",
-            )
+
+        val hasPickupLabel = pickupLabelRegex.containsMatchIn(text)
+        val visibleDistances = mentions.filter { !it.isRate }
+        val nonDropDistances = visibleDistances.filter { !it.hasDropLabel }
+        val status = when {
+            hasPickupLabel -> PickupDistanceStatus.EXTRACTION_FAILED
+            nonDropDistances.isEmpty() -> PickupDistanceStatus.DISTANCE_NOT_VISIBLE
+            !allowUnlabeledPairInference -> PickupDistanceStatus.DISTANCE_NOT_VISIBLE
+            else -> PickupDistanceStatus.EXTRACTION_FAILED
         }
+        val parseError = when {
+            hasPickupLabel -> "pickup_label_without_distance"
+            nonDropDistances.isEmpty() -> "no_pickup_signal"
+            !allowUnlabeledPairInference -> "no_pickup_signal"
+            else -> "ambiguous_pickup_distance"
+        }
+        return PickupDistanceResult(
+            distanceKm = null,
+            status = status,
+            source = "none",
+            rawText = visibleDistances.firstOrNull()?.snippet,
+            parseError = parseError,
+        )
     }
 
     fun exceedsLimit(distanceKm: Double?, maxKm: Double?): Boolean {
@@ -150,8 +231,136 @@ object PickupDistancePolicy {
         return null
     }
 
+    private fun resultFromMatch(match: MatchResult, source: String): PickupDistanceResult {
+        val raw = match.value.trim().take(MAX_RAW_TEXT)
+        val parsed = toPositiveKm(match.groupValues[1])
+        return if (parsed != null) {
+            PickupDistanceResult(
+                distanceKm = parsed,
+                status = PickupDistanceStatus.KNOWN_DISTANCE,
+                source = source,
+                rawText = raw,
+            )
+        } else {
+            PickupDistanceResult(
+                distanceKm = null,
+                status = PickupDistanceStatus.INVALID_DISTANCE,
+                source = source,
+                rawText = raw,
+                parseError = "non_positive_distance",
+            )
+        }
+    }
+
+    private fun resultFromMention(
+        mention: DistanceMention,
+        source: String,
+    ): PickupDistanceResult {
+        val parsed = mention.value
+        return if (parsed != null && parsed > 0.0) {
+            PickupDistanceResult(
+                distanceKm = parsed,
+                status = PickupDistanceStatus.KNOWN_DISTANCE,
+                source = source,
+                rawText = mention.snippet,
+            )
+        } else {
+            PickupDistanceResult(
+                distanceKm = null,
+                status = PickupDistanceStatus.INVALID_DISTANCE,
+                source = source,
+                rawText = mention.snippet,
+                parseError = "non_positive_distance",
+            )
+        }
+    }
+
+    private fun collectDistances(text: String): List<DistanceMention> {
+        val mentions = mutableListOf<DistanceMention>()
+        for (match in valueRegex.findAll(text)) {
+            val start = match.range.first
+            val end = match.range.last + 1
+            val after = text.substring(end, (end + RATE_LOOKAHEAD).coerceAtMost(text.length))
+            val raw = match.value
+            val isRate = rateSuffixRegex.containsMatchIn(after)
+            val lineStart = text.lastIndexOf('\n', start - 1).let {
+                if (it < 0) 0 else it + 1
+            }
+            val lineEnd = text.indexOf('\n', end).let {
+                if (it < 0) text.length else it
+            }
+            val sameLineBefore = text.substring(lineStart, start)
+            val sameLineAfter = text.substring(end, lineEnd)
+            val previousText = previousLabelLine(text, lineStart)
+            val kind = when {
+                labelKind(sameLineBefore) != LabelKind.NONE -> labelKind(sameLineBefore)
+                labelKind(sameLineAfter) != LabelKind.NONE -> labelKind(sameLineAfter)
+                else -> labelKind(previousText)
+            }
+            val hasAwayCue = awayRegex.containsMatchIn(sameLineAfter)
+            val snippet = text.substring(
+                (start - SNIPPET_BEFORE).coerceAtLeast(0),
+                (end + SNIPPET_AFTER).coerceAtMost(text.length),
+            ).replace(whitespaceRegex, " ").trim().take(MAX_RAW_TEXT)
+            mentions.add(
+                DistanceMention(
+                    value = toPositiveKm(match.groupValues[1]),
+                    raw = raw,
+                    start = start,
+                    end = end,
+                    snippet = snippet,
+                    isRate = isRate,
+                    hasPickupLabel = kind == LabelKind.PICKUP,
+                    hasDropLabel = kind == LabelKind.DROP,
+                    hasAwayCue = hasAwayCue,
+                ),
+            )
+        }
+        return mentions
+    }
+
+    /**
+     * Returns the immediately preceding non-empty line only when it is a
+     * label-only line. A previous route row is deliberately ignored so its
+     * "Drop"/"Pickup" label cannot be attached to the next row.
+     */
+    private fun previousLabelLine(text: String, lineStart: Int): String {
+        var end = lineStart - 1
+        while (end >= 0 && text[end] == '\n') end--
+        if (end < 0) return ""
+        val start = text.lastIndexOf('\n', end - 1).let {
+            if (it < 0) 0 else it + 1
+        }
+        val line = text.substring(start, end + 1).trim()
+        if (line.isEmpty()) return ""
+        if (distanceTokenRegex.containsMatchIn(line)) return ""
+        return line
+    }
+
+    private fun labelKind(context: String): LabelKind {
+        if (context.isBlank()) return LabelKind.NONE
+        val lastPickup = pickupLabelRegex.findAll(context).lastOrNull()?.range?.first
+        val lastDrop = dropLabelRegex.findAll(context).lastOrNull()?.range?.first
+        return when {
+            lastPickup == null && lastDrop == null -> LabelKind.NONE
+            lastDrop == null -> LabelKind.PICKUP
+            lastPickup == null -> LabelKind.DROP
+            lastPickup > lastDrop -> LabelKind.PICKUP
+            else -> LabelKind.DROP
+        }
+    }
+
+    /**
+     * Picks the first plausible pickup row when both route distances are
+     * unlabelled. Explicit drop/trip rows and per-km rates are excluded.
+     */
+    private fun inferUnlabeledPickup(mentions: List<DistanceMention>): DistanceMention? {
+        val candidates = mentions.filter { !it.isRate && !it.hasDropLabel }
+        return candidates.firstOrNull()
+    }
+
     private fun isPerKmRate(text: String, fromIndex: Int): Boolean {
-        val end = (fromIndex + 8).coerceAtMost(text.length)
+        val end = (fromIndex + RATE_LOOKAHEAD).coerceAtMost(text.length)
         return rateSuffixRegex.containsMatchIn(text.substring(fromIndex, end))
     }
 
@@ -161,4 +370,9 @@ object PickupDistancePolicy {
         if (!parsed.isFinite() || parsed <= 0.0) return null
         return parsed
     }
+
+    private const val RATE_LOOKAHEAD = 12
+    private const val SNIPPET_BEFORE = 30
+    private const val SNIPPET_AFTER = 16
+    private const val MAX_RAW_TEXT = 120
 }
