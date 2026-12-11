@@ -1,0 +1,4 @@
+12-11 09:36:00.292 I/input_interaction( 3055): Interaction with: [cdc2dee com.google.android.dialer/com.android.dialer.incall.activity.ui.InCallActivity,PointerEventDispatcher0,[Gesture Monitor] swipe-up,[Gesture Monitor] sysui_input_dispatcher,[Gesture Monito
+12-11 09:36:00.538 I/input_interaction( 3055): Interaction with: [PointerEventDispatcher0,[Gesture Monitor] swipe-up,[Gesture Monitor] sysui_input_dispatcher,[Gesture Monitor] edge_pill,[Gesture Monitor] sysui_input_dispatcher,[Gesture Monitor] onehanded-touch
+12-11 09:36:00.545 I/input_interaction( 3055): Interaction with: [cdc2dee com.google.android.dialer/com.android.dialer.incall.activity.ui.InCallActivity,PointerEventDispatcher0,[Gesture Monitor] swipe-up,[Gesture Monitor] sysui_input_dispatcher,[Gesture Monito
+12-11 09:36:00.920 I/input_cancel( 3055): [cdc2dee com.google.android.dialer/com.android.dialer.incall.activity.ui.InCallActivity,reason=device was reset]

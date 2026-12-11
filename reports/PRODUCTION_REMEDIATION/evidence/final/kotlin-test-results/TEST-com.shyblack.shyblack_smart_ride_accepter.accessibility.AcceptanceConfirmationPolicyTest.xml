@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.shyblack.shyblack_smart_ride_accepter.accessibility.AcceptanceConfirmationPolicyTest" tests="4" skipped="0" failures="0" errors="0" timestamp="2026-12-10T15:46:19.081Z" hostname="RX-100" time="0.071">
+  <properties/>
+  <testcase name="action is still visible only in an offer context" classname="com.shyblack.shyblack_smart_ride_accepter.accessibility.AcceptanceConfirmationPolicyTest" time="0.068"/>
+  <testcase name="navigate and rider controls confirm a post acceptance screen" classname="com.shyblack.shyblack_smart_ride_accepter.accessibility.AcceptanceConfirmationPolicyTest" time="0.001"/>
+  <testcase name="plain offer text does not confirm" classname="com.shyblack.shyblack_smart_ride_accepter.accessibility.AcceptanceConfirmationPolicyTest" time="0.001"/>
+  <testcase name="explicit post acceptance text confirms" classname="com.shyblack.shyblack_smart_ride_accepter.accessibility.AcceptanceConfirmationPolicyTest" time="0.0"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

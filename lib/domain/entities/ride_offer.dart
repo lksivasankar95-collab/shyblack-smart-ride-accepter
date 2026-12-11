@@ -30,6 +30,10 @@ enum AcceptanceState {
   driverActionRequired,
   expired,
   duplicate,
+  acceptanceAuthorized,
+  actionBlocked,
+  actionSimulated,
+  actionExecuted,
 }
 
 extension AcceptanceStateX on AcceptanceState {
@@ -51,7 +55,48 @@ extension AcceptanceStateX on AcceptanceState {
     AcceptanceState.driverActionRequired => 'Driver action required',
     AcceptanceState.expired => 'Expired',
     AcceptanceState.duplicate => 'Duplicate',
+    AcceptanceState.acceptanceAuthorized => 'Automatic decision',
+    AcceptanceState.actionBlocked => 'Action blocked',
+    AcceptanceState.actionSimulated => 'Simulated (not tapped)',
+    AcceptanceState.actionExecuted => 'Tap delivered (unverified)',
   };
+
+  /// Forward-only ordering mirrored from the native AcceptanceLifecycle (H4).
+  /// Null means the state is not part of the native action lifecycle.
+  int? get lifecycleRank => switch (this) {
+    AcceptanceState.driverActionRequired => 10,
+    AcceptanceState.acceptanceAuthorized => 20,
+    AcceptanceState.acceptancePending => 30,
+    AcceptanceState.actionAttempted => 40,
+    AcceptanceState.actionBlocked => 50,
+    AcceptanceState.actionSimulated => 50,
+    AcceptanceState.actionExecuted => 50,
+    AcceptanceState.acceptanceUnverified => 60,
+    AcceptanceState.acceptanceFailed => 70,
+    AcceptanceState.acceptedConfirmed => 80,
+    _ => null,
+  };
+
+  bool get isTerminalLifecycle =>
+      this == AcceptanceState.actionBlocked ||
+      this == AcceptanceState.actionSimulated ||
+      this == AcceptanceState.acceptanceFailed ||
+      this == AcceptanceState.acceptedConfirmed ||
+      this == AcceptanceState.dismissed;
+
+  /// Whether a native state event may move a record from [this] to [next].
+  bool canAdvanceTo(AcceptanceState next) {
+    if (this == next || isTerminalLifecycle) return false;
+    if (next == AcceptanceState.acceptedConfirmed &&
+        this != AcceptanceState.actionExecuted &&
+        this != AcceptanceState.acceptanceUnverified) {
+      return false;
+    }
+    final to = next.lifecycleRank;
+    if (to == null) return false;
+    final from = lifecycleRank ?? 0;
+    return to > from;
+  }
 
   String get storageValue => name;
 

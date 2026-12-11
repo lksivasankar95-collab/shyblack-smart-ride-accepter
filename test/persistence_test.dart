@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shyblack_smart_ride_accepter/core/compliance.dart';
 import 'package:shyblack_smart_ride_accepter/core/database/app_database.dart';
 import 'package:shyblack_smart_ride_accepter/data/repositories/sqlite_ride_offer_repository.dart';
 import 'package:shyblack_smart_ride_accepter/data/repositories/sqlite_settings_repository.dart';
@@ -79,7 +80,10 @@ void main() {
       expect(settings.automaticAcceptanceEnabled, isFalse);
     });
 
-    test('saves and reloads production auto accept opt-in', () async {
+    // Behaviour change 2026-12-11: with the compliance gate enabled the
+    // confirmed opt-in persists; native still forces it OFF after
+    // reboot/update and the monitoring controller mirrors that (M6).
+    test('persists production auto accept opt-in and opt-out', () async {
       await settingsRepository.save(
         const AppSettings(automaticAcceptanceEnabled: true),
       );
@@ -93,6 +97,17 @@ void main() {
       expect(
         (await settingsRepository.load()).automaticAcceptanceEnabled,
         isFalse,
+      );
+    });
+
+    test('a stored opt-in follows the build compliance switch', () async {
+      await database.insert('settings', {
+        'key': 'automatic_acceptance_enabled',
+        'value': 'true',
+      }, conflictAlgorithm: ConflictAlgorithm.replace);
+      expect(
+        (await settingsRepository.load()).automaticAcceptanceEnabled,
+        kPlatformAcceptanceAuthorized,
       );
     });
 

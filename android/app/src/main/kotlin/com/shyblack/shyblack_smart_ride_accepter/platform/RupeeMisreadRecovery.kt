@@ -9,8 +9,10 @@ import kotlin.math.roundToLong
  * as the digit "7".
  *
  * Two corruption shapes are handled conservatively:
- *  - spaced: "₹58" -> "7 58" (the space between the 7 and the digits is a
- *    strong signal and is accepted as a fare candidate).
+ *  - spaced: "₹58" -> "7 58". Accepted only with supporting context (M2):
+ *    the amount is alone on its line, a fare label is on the same or previous
+ *    line, or a per-km estimate corroborates it. Street numbers, durations
+ *    and distances ("7 100 Feet Road", "7 12 min") are never recovered.
  *  - glued: "₹61.91" -> "761.91" / "₹50" -> "750". These are only accepted
  *    when an independent signal (a per-km estimate or an equal marked amount)
  *    corroborates the stripped amount. Without corroboration the corrupt
@@ -36,6 +38,10 @@ object RupeeMisreadRecovery {
 
         val excludedRanges: List<IntRange>
             get() = recovered.map { it.range } + uncorroboratedRanges
+
+        companion object {
+            val EMPTY = Result(emptyList(), emptyList())
+        }
     }
 
     private val spaced = Regex(
@@ -68,6 +74,22 @@ object RupeeMisreadRecovery {
             if (excluded(match.range)) continue
             val paise = parsePaise(match.groupValues[1]) ?: continue
             if (paise < MIN_FARE_PAISE) continue
+            // M2: a spaced "7 NNN" is only a misread fare with supporting
+            // context. Street numbers ("7 100 Feet Road"), durations and
+            // distances never qualify.
+            if (looksLikeAddressOrMeasure(text, match.range)) {
+                uncorroborated.add(match.range)
+                consumed.add(match.range)
+                continue
+            }
+            val supported = isAmountOnlyLine(text, match.range) ||
+                hasFareLabelNearby(text, match.range) ||
+                corroborates(paise, estimate)
+            if (!supported) {
+                uncorroborated.add(match.range)
+                consumed.add(match.range)
+                continue
+            }
             recovered.add(Recovered(paise, match.range, spaced = true))
             consumed.add(match.range)
         }
@@ -109,6 +131,47 @@ object RupeeMisreadRecovery {
             .maxOrNull() ?: return null
         val estimate = (perKm * maxKm * 100).roundToLong()
         return estimate.takeIf { it > 0 }
+    }
+
+    private val addressOrMeasureAfter = Regex(
+        """^\s*(?:feet|ft|road|rd|street|st|main|cross|nagar|layout|block|sector|phase|stage|floor|lane|avenue|colony|apartments?|km|kms|kilomet\w*|m|min|mins|minutes?|sec|hrs?|hours?|%)\b""",
+        RegexOption.IGNORE_CASE,
+    )
+    private val addressBefore = Regex(
+        """(?:\bno\.?|#|\bdoor|\bplot|\bflat|\bhouse|\bshop|\bgate)\s*$""",
+        RegexOption.IGNORE_CASE,
+    )
+    private val fareLabel = Regex(
+        """\b(?:fare|total|earn|earnings|payout|amount|you get|price)\b|கட்டணம்|வருமானம்""",
+        RegexOption.IGNORE_CASE,
+    )
+
+    private fun lineBounds(text: String, range: IntRange): IntRange {
+        val start = text.lastIndexOf('\n', (range.first - 1).coerceAtLeast(0))
+            .let { if (it < 0 || range.first == 0) 0 else it + 1 }
+        val end = text.indexOf('\n', range.last + 1).let { if (it < 0) text.length else it }
+        return start until end
+    }
+
+    private fun looksLikeAddressOrMeasure(text: String, range: IntRange): Boolean {
+        val line = lineBounds(text, range)
+        val after = text.substring(range.last + 1, line.last + 1)
+        val before = text.substring(line.first, range.first)
+        return addressOrMeasureAfter.containsMatchIn(after) || addressBefore.containsMatchIn(before)
+    }
+
+    private fun isAmountOnlyLine(text: String, range: IntRange): Boolean {
+        val line = lineBounds(text, range)
+        return text.substring(line.first, line.last + 1).trim() == text.substring(range).trim()
+    }
+
+    private fun hasFareLabelNearby(text: String, range: IntRange): Boolean {
+        val line = lineBounds(text, range)
+        val sameLine = text.substring(line.first, line.last + 1)
+        if (fareLabel.containsMatchIn(sameLine)) return true
+        if (line.first <= 1) return false
+        val previous = lineBounds(text, (line.first - 2).coerceAtLeast(0)..(line.first - 2).coerceAtLeast(0))
+        return fareLabel.containsMatchIn(text.substring(previous.first, previous.last + 1))
     }
 
     private fun corroborates(paise: Long, estimate: Long?): Boolean {

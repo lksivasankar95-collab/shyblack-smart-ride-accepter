@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.shyblack.shyblack_smart_ride_accepter.accessibility.DispatchAuthorizationPolicyTest" tests="10" skipped="0" failures="0" errors="0" timestamp="2026-12-10T15:46:19.352Z" hostname="RX-100" time="0.01">
+  <properties/>
+  <testcase name="topmost unrelated window covering the tap point blocks dispatch" classname="com.shyblack.shyblack_smart_ride_accepter.accessibility.DispatchAuthorizationPolicyTest" time="0.002"/>
+  <testcase name="another ride platform in the foreground is a conflict" classname="com.shyblack.shyblack_smart_ride_accepter.accessibility.DispatchAuthorizationPolicyTest" time="0.0"/>
+  <testcase name="secure app or upi protection always blocks dispatch" classname="com.shyblack.shyblack_smart_ride_accepter.accessibility.DispatchAuthorizationPolicyTest" time="0.0"/>
+  <testcase name="shipped build blocks every dispatch through the compliance gate" classname="com.shyblack.shyblack_smart_ride_accepter.accessibility.DispatchAuthorizationPolicyTest" time="0.0"/>
+  <testcase name="gesture target is rejected when only another platform is visible" classname="com.shyblack.shyblack_smart_ride_accepter.accessibility.DispatchAuthorizationPolicyTest" time="0.003"/>
+  <testcase name="production dispatch requires monitoring and the production flag" classname="com.shyblack.shyblack_smart_ride_accepter.accessibility.DispatchAuthorizationPolicyTest" time="0.001"/>
+  <testcase name="action node package must map to the detected platform" classname="com.shyblack.shyblack_smart_ride_accepter.accessibility.DispatchAuthorizationPolicyTest" time="0.001"/>
+  <testcase name="replaced window id still passes when the same platform covers the point" classname="com.shyblack.shyblack_smart_ride_accepter.accessibility.DispatchAuthorizationPolicyTest" time="0.0"/>
+  <testcase name="gesture target must still be inside a visible platform window" classname="com.shyblack.shyblack_smart_ride_accepter.accessibility.DispatchAuthorizationPolicyTest" time="0.0"/>
+  <testcase name="test mode never inherits production authorization" classname="com.shyblack.shyblack_smart_ride_accepter.accessibility.DispatchAuthorizationPolicyTest" time="0.001"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

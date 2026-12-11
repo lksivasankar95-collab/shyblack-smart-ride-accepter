@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.shyblack.shyblack_smart_ride_accepter.accessibility.OcrOfferPolicyTest" tests="9" skipped="0" failures="0" errors="0" timestamp="2026-12-10T16:07:49.119Z" hostname="RX-100" time="0.017">
+  <properties/>
+  <testcase name="cardWithoutActionIsRejected" classname="com.shyblack.shyblack_smart_ride_accepter.accessibility.OcrOfferPolicyTest" time="0.004"/>
+  <testcase name="removesShyBlackPanelLines" classname="com.shyblack.shyblack_smart_ride_accepter.accessibility.OcrOfferPolicyTest" time="0.002"/>
+  <testcase name="confirmAndMatchBothCount" classname="com.shyblack.shyblack_smart_ride_accepter.accessibility.OcrOfferPolicyTest" time="0.0"/>
+  <testcase name="removesSplitMinimumPanelLines" classname="com.shyblack.shyblack_smart_ride_accepter.accessibility.OcrOfferPolicyTest" time="0.0"/>
+  <testcase name="bareAcceptCountsAsAction" classname="com.shyblack.shyblack_smart_ride_accepter.accessibility.OcrOfferPolicyTest" time="0.0"/>
+  <testcase name="keepsPerKmAndExtraAmountsOutOfFare" classname="com.shyblack.shyblack_smart_ride_accepter.accessibility.OcrOfferPolicyTest" time="0.002"/>
+  <testcase name="minimumPanelAloneIsNotAGenuineOffer" classname="com.shyblack.shyblack_smart_ride_accepter.accessibility.OcrOfferPolicyTest" time="0.001"/>
+  <testcase name="genuineUberCardIsAcceptedAfterSanitize" classname="com.shyblack.shyblack_smart_ride_accepter.accessibility.OcrOfferPolicyTest" time="0.004"/>
+  <testcase name="minimumAmountDoesNotWinOverRealFare" classname="com.shyblack.shyblack_smart_ride_accepter.accessibility.OcrOfferPolicyTest" time="0.001"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

@@ -8,6 +8,7 @@ import '../../core/theme/app_colors.dart';
 import '../../core/widgets/shy_widgets.dart';
 import '../../domain/entities/permissions_state.dart';
 import '../monitoring/monitoring_page.dart';
+import '../../core/compliance.dart';
 
 class PermissionsPage extends ConsumerStatefulWidget {
   const PermissionsPage({super.key});
@@ -152,8 +153,7 @@ class _PermissionsPageState extends ConsumerState<PermissionsPage>
         _PermissionCard(
           icon: Icons.notifications_active_outlined,
           title: 'Notifications',
-          description:
-              'Alerts you when an eligible offer is detected. No auto-accept is performed.',
+          description: Disclosures.notifications,
           granted: permissions.notificationsEnabled,
           actionLabel: permissions.notificationsEnabled ? 'Manage' : 'Allow',
           onAction: () async {
@@ -191,7 +191,7 @@ class _PermissionsPageState extends ConsumerState<PermissionsPage>
               ),
               SizedBox(height: 8),
               Text(
-                'The accessibility service filters events to the ride packages you enable. It reads visible labels to find fare text, then discards the screen text after local evaluation. Screenshots are never captured or stored. No screen content is sent to a server.',
+                Disclosures.accessibilityDetail,
                 style: TextStyle(
                   fontSize: 11.5,
                   height: 1.5,

@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.shyblack.shyblack_smart_ride_accepter.service.MonitoringStatusPolicyTest" tests="5" skipped="0" failures="0" errors="0" timestamp="2026-12-10T16:07:53.028Z" hostname="RX-100" time="0.004">
+  <properties/>
+  <testcase name="running without heartbeat reports stopped and running with heartbeat stays" classname="com.shyblack.shyblack_smart_ride_accepter.service.MonitoringStatusPolicyTest" time="0.001"/>
+  <testcase name="a live service confirms starting as running" classname="com.shyblack.shyblack_smart_ride_accepter.service.MonitoringStatusPolicyTest" time="0.0"/>
+  <testcase name="starting without a service becomes error after the timeout" classname="com.shyblack.shyblack_smart_ride_accepter.service.MonitoringStatusPolicyTest" time="0.001"/>
+  <testcase name="payment protection follows monitoring intent not heartbeat" classname="com.shyblack.shyblack_smart_ride_accepter.service.MonitoringStatusPolicyTest" time="0.0"/>
+  <testcase name="stale starting or running status restarts the service" classname="com.shyblack.shyblack_smart_ride_accepter.service.MonitoringStatusPolicyTest" time="0.002"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

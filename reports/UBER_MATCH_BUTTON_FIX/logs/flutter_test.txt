@@ -1,0 +1,165 @@
+Resolving dependencies...
+Downloading packages...
+  clock 1.1.2 (1.1.3 available)
+  code_assets 1.2.1 (2.2.0 available)
+  cupertino_icons 1.0.9 (2.0.0 available)
+  cupertino_ui 1.0.2 (1.1.8 available)
+  hooks 2.0.2 (2.2.0 available)
+  intl 0.20.2 (0.20.3 available)
+  matcher 0.12.19 (0.12.20 available)
+  material_color_utilities 0.13.0 (0.13.1 available)
+  material_ui 1.2.0 (1.13.0 available)
+  meta 1.18.0 (1.19.0 available)
+  native_toolchain_c 0.19.2 (0.19.6 available)
+  objective_c 9.5.0 (9.6.4 available)
+  record_use 0.6.0 (1.1.1 available)
+  sqlite3 3.5.2 (3.9.3 available)
+  stack_trace 1.12.1 (1.12.2 available)
+  synchronized 3.6.1+1 (3.6.1+2 available)
+  test_api 0.7.11 (0.7.16 available)
+  uuid 4.6.0 (4.7.0 available)
+  vector_math 2.2.0 (2.4.4 available)
+  web 1.1.1 (1.1.2 available)
+Got dependencies!
+20 packages have newer versions incompatible with dependency constraints.
+Try `flutter pub outdated` for more information.
+00:00 +0: loading E:/Shy Black/shyblack_smart_ride_accepter/test/acceptance_lifecycle_test.dart
+00:00 +0: E:/Shy Black/shyblack_smart_ride_accepter/test/acceptance_lifecycle_test.dart: (setUpAll)
+00:00 +0: E:/Shy Black/shyblack_smart_ride_accepter/test/acceptance_state_test.dart: Acceptance state machine eligible offer waits for driver action
+00:00 +1: E:/Shy Black/shyblack_smart_ride_accepter/test/acceptance_state_test.dart: Acceptance state machine eligible offer waits for driver action
+00:00 +2: E:/Shy Black/shyblack_smart_ride_accepter/test/acceptance_state_test.dart: Acceptance state machine eligible offer waits for driver action
+00:00 +3: E:/Shy Black/shyblack_smart_ride_accepter/test/acceptance_state_test.dart: Acceptance state machine eligible offer waits for driver action
+00:00 +4: E:/Shy Black/shyblack_smart_ride_accepter/test/acceptance_lifecycle_test.dart: lifecycle transitions mirror native AcceptanceLifecycle new native states round trip through storage
+00:00 +5: E:/Shy Black/shyblack_smart_ride_accepter/test/acceptance_lifecycle_test.dart: lifecycle transitions mirror native AcceptanceLifecycle new native states round trip through storage
+00:00 +6: E:/Shy Black/shyblack_smart_ride_accepter/test/acceptance_lifecycle_test.dart: lifecycle transitions mirror native AcceptanceLifecycle new native states round trip through storage
+00:00 +7: E:/Shy Black/shyblack_smart_ride_accepter/test/decision_rule_examples_test.dart: Decision rule examples decimal minimum keeps exact paise boundaries
+00:00 +8: E:/Shy Black/shyblack_smart_ride_accepter/test/acceptance_state_test.dart: Acceptance state machine eligible offer expires after the driver action window
+00:00 +9: E:/Shy Black/shyblack_smart_ride_accepter/test/acceptance_lifecycle_test.dart: durable native state events event for an unknown record is reported missing
+00:01 +10: E:/Shy Black/shyblack_smart_ride_accepter/test/acceptance_state_test.dart: Acceptance state machine ignored or rejected offers never wait for driver action
+00:01 +11: E:/Shy Black/shyblack_smart_ride_accepter/test/acceptance_state_test.dart: Acceptance state machine driver confirmation is unverified, never accepted
+00:01 +12: E:/Shy Black/shyblack_smart_ride_accepter/test/acceptance_state_test.dart: Acceptance state machine driver dismissal transitions to dismissed
+00:01 +13: E:/Shy Black/shyblack_smart_ride_accepter/test/acceptance_lifecycle_test.dart: durable native state events state is applied once and replays are ignored
+00:01 +14: E:/Shy Black/shyblack_smart_ride_accepter/test/acceptance_lifecycle_test.dart: durable native state events state is applied once and replays are ignored
+00:01 +15: E:/Shy Black/shyblack_smart_ride_accepter/test/acceptance_lifecycle_test.dart: durable native state events a driver dismissal is never overwritten by a late event
+00:01 +16: E:/Shy Black/shyblack_smart_ride_accepter/test/acceptance_lifecycle_test.dart: legitimate repeated offers (M7) redelivery inside 30 s is suppressed
+00:01 +17: E:/Shy Black/shyblack_smart_ride_accepter/test/acceptance_lifecycle_test.dart: legitimate repeated offers (M7) same identity shown again after 45 s is a new offer
+00:01 +18: E:/Shy Black/shyblack_smart_ride_accepter/test/acceptance_lifecycle_test.dart: legitimate repeated offers (M7) the same native id is idempotent
+00:01 +19: E:/Shy Black/shyblack_smart_ride_accepter/test/acceptance_lifecycle_test.dart: privacy retention old offers are deleted and addresses are redacted
+00:01 +20: E:/Shy Black/shyblack_smart_ride_accepter/test/acceptance_lifecycle_test.dart: (tearDownAll)
+00:01 +20: E:/Shy Black/shyblack_smart_ride_accepter/test/fare_decision_engine_test.dart: FareDecisionEngine fare below minimum is ignored
+00:02 +21: E:/Shy Black/shyblack_smart_ride_accepter/test/fare_decision_engine_test.dart: FareDecisionEngine fare exactly equal to minimum is eligible
+00:02 +22: E:/Shy Black/shyblack_smart_ride_accepter/test/fare_decision_engine_test.dart: FareDecisionEngine fare above minimum is eligible
+00:02 +23: E:/Shy Black/shyblack_smart_ride_accepter/test/fare_decision_engine_test.dart: FareDecisionEngine missing fare is rejected
+00:02 +24: E:/Shy Black/shyblack_smart_ride_accepter/test/fare_decision_engine_test.dart: FareDecisionEngine invalid fare values are rejected
+00:02 +25: E:/Shy Black/shyblack_smart_ride_accepter/test/fare_decision_engine_test.dart: FareDecisionEngine decimal fare equal to minimum is eligible
+00:02 +26: E:/Shy Black/shyblack_smart_ride_accepter/test/fare_decision_engine_test.dart: FareDecisionEngine ₹80 paise boundaries are exact
+00:02 +27: E:/Shy Black/shyblack_smart_ride_accepter/test/fare_decision_engine_test.dart: FareDecisionEngine mandatory paise matrix for configured minimums
+00:02 +28: E:/Shy Black/shyblack_smart_ride_accepter/test/fare_decision_engine_test.dart: FareDecisionEngine low confidence is rejected
+00:02 +29: E:/Shy Black/shyblack_smart_ride_accepter/test/fare_decision_engine_test.dart: FareDecisionEngine ambiguous fare is rejected even when value is present
+00:02 +30: E:/Shy Black/shyblack_smart_ride_accepter/test/fare_decision_engine_test.dart: FareDecisionEngine invalid minimum fare configuration is rejected
+00:02 +31: E:/Shy Black/shyblack_smart_ride_accepter/test/fare_decision_engine_test.dart: FareDecisionEngine non-offer screen requires manual review
+00:02 +32: E:/Shy Black/shyblack_smart_ride_accepter/test/fare_decision_engine_test.dart: FareDecisionEngine offer text is parsed through the platform adapter
+00:02 +33: E:/Shy Black/shyblack_smart_ride_accepter/test/fare_decision_engine_test.dart: FareDecisionEngine unreadable offer text is rejected
+00:02 +34: E:/Shy Black/shyblack_smart_ride_accepter/test/fare_decision_engine_test.dart: FareDecisionEngine expired offer text is rejected before fare evaluation
+00:02 +35: E:/Shy Black/shyblack_smart_ride_accepter/test/fare_decision_engine_test.dart: FareDecisionEngine total fare is preferred over driver earnings
+00:02 +36: E:/Shy Black/shyblack_smart_ride_accepter/test/fare_decision_engine_test.dart: FareDecisionEngine per-kilometre rate is rejected as a total fare
+00:02 +37: E:/Shy Black/shyblack_smart_ride_accepter/test/fare_decision_engine_test.dart: FareDecisionEngine Tamil offer text is evaluated by the same decision engine
+00:03 +38: E:/Shy Black/shyblack_smart_ride_accepter/test/fare_parser_test.dart: FareParser parses a plain rupee fare
+00:03 +39: E:/Shy Black/shyblack_smart_ride_accepter/test/fare_parser_test.dart: FareParser parses decimal fare
+00:03 +40: E:/Shy Black/shyblack_smart_ride_accepter/test/monitoring_session_test.dart: MonitoringSession starts only when permissions are ready
+00:03 +41: E:/Shy Black/shyblack_smart_ride_accepter/test/fare_parser_test.dart: FareParser parses grouped thousands
+00:03 +42: E:/Shy Black/shyblack_smart_ride_accepter/test/fare_parser_test.dart: FareParser parses grouped thousands
+00:03 +43: E:/Shy Black/shyblack_smart_ride_accepter/test/fare_parser_test.dart: FareParser parses grouped thousands
+00:03 +44: E:/Shy Black/shyblack_smart_ride_accepter/test/fare_parser_test.dart: FareParser parses grouped thousands
+00:03 +45: E:/Shy Black/shyblack_smart_ride_accepter/test/fare_parser_test.dart: FareParser parses grouped thousands
+00:03 +46: E:/Shy Black/shyblack_smart_ride_accepter/test/fare_parser_test.dart: FareParser parses grouped thousands
+00:04 +47: E:/Shy Black/shyblack_smart_ride_accepter/test/fare_parser_test.dart: FareParser supports Rs and INR prefixes
+00:04 +48: E:/Shy Black/shyblack_smart_ride_accepter/test/fare_parser_test.dart: FareParser supports Tamil currency and fare labels
+00:04 +49: E:/Shy Black/shyblack_smart_ride_accepter/test/fare_parser_test.dart: FareParser supports Tamil currency and fare labels
+00:04 +50: E:/Shy Black/shyblack_smart_ride_accepter/test/offer_deduplicator_test.dart: OfferDeduplicator same platform and fare alone is not a duplicate
+00:04 +51: E:/Shy Black/shyblack_smart_ride_accepter/test/fare_parser_test.dart: FareParser supports Tamil currency after the amount
+00:04 +52: E:/Shy Black/shyblack_smart_ride_accepter/test/fare_parser_test.dart: FareParser supports Tamil currency after the amount
+00:04 +53: E:/Shy Black/shyblack_smart_ride_accepter/test/fare_parser_test.dart: FareParser supports Tamil currency after the amount
+00:04 +54: E:/Shy Black/shyblack_smart_ride_accepter/test/fare_parser_test.dart: FareParser supports Tamil currency after the amount
+00:04 +55: E:/Shy Black/shyblack_smart_ride_accepter/test/fare_parser_test.dart: FareParser supports Tamil currency after the amount
+00:04 +56: E:/Shy Black/shyblack_smart_ride_accepter/test/fare_parser_test.dart: FareParser supports Tamil currency after the amount
+00:04 +57: E:/Shy Black/shyblack_smart_ride_accepter/test/fare_parser_test.dart: FareParser supports Tamil currency after the amount
+00:04 +58: E:/Shy Black/shyblack_smart_ride_accepter/test/fare_parser_test.dart: FareParser supports Tamil currency after the amount
+00:04 +59: E:/Shy Black/shyblack_smart_ride_accepter/test/fare_parser_test.dart: FareParser returns null when no fare exists
+00:04 +60: E:/Shy Black/shyblack_smart_ride_accepter/test/fare_parser_test.dart: FareParser does not select a promotional amount
+00:04 +61: E:/Shy Black/shyblack_smart_ride_accepter/test/fare_parser_test.dart: FareParser negative keywords disqualify cashback and wallet amounts
+00:04 +62: E:/Shy Black/shyblack_smart_ride_accepter/test/fare_parser_test.dart: FareParser prefers total fare over driver earnings
+00:04 +63: E:/Shy Black/shyblack_smart_ride_accepter/test/fare_parser_test.dart: FareParser fails closed on conflicting primary fares
+00:04 +64: E:/Shy Black/shyblack_smart_ride_accepter/test/fare_parser_test.dart: FareParser rejects per-kilometre rates as total fare
+00:04 +65: E:/Shy Black/shyblack_smart_ride_accepter/test/fare_parser_test.dart: FareParser does not use a pickup charge as the total fare
+00:05 +66: E:/Shy Black/shyblack_smart_ride_accepter/test/offer_identity_test.dart: same business fields produce the same identity
+00:05 +67: E:/Shy Black/shyblack_smart_ride_accepter/test/offer_identity_test.dart: same business fields produce the same identity
+00:05 +68: E:/Shy Black/shyblack_smart_ride_accepter/test/fare_parser_test.dart: FareParser recognises a currency and accept fallback screen
+00:05 +69: E:/Shy Black/shyblack_smart_ride_accepter/test/fare_parser_test.dart: FareParser recognises a currency and accept fallback screen
+00:05 +70: E:/Shy Black/shyblack_smart_ride_accepter/test/fare_parser_test.dart: FareParser recognises a currency and accept fallback screen
+00:05 +71: E:/Shy Black/shyblack_smart_ride_accepter/test/fare_parser_test.dart: FareParser keeps decimal fares exact in paise
+00:05 +72: E:/Shy Black/shyblack_smart_ride_accepter/test/fare_parser_test.dart: FareParser rejects expired offer screens
+00:05 +73: E:/Shy Black/shyblack_smart_ride_accepter/test/persistence_test.dart: (setUpAll)
+00:05 +73: E:/Shy Black/shyblack_smart_ride_accepter/test/persistence_test.dart: Configuration persistence defaults to ₹50 with all platforms enabled
+00:06 +74: E:/Shy Black/shyblack_smart_ride_accepter/test/persistence_test.dart: Configuration persistence defaults pickup distance to 2 km on first installation
+00:06 +75: E:/Shy Black/shyblack_smart_ride_accepter/test/persistence_test.dart: Configuration persistence defaults production auto accept off
+00:06 +76: E:/Shy Black/shyblack_smart_ride_accepter/test/persistence_test.dart: Configuration persistence persists production auto accept opt-in and opt-out
+00:06 +77: E:/Shy Black/shyblack_smart_ride_accepter/test/pickup_distance_test.dart: PickupDistance parser parses decimal and whole kilometre values
+00:06 +78: E:/Shy Black/shyblack_smart_ride_accepter/test/pickup_distance_test.dart: PickupDistance parser parses decimal and whole kilometre values
+00:06 +79: E:/Shy Black/shyblack_smart_ride_accepter/test/pickup_distance_test.dart: PickupDistance parser parses decimal and whole kilometre values
+00:06 +80: E:/Shy Black/shyblack_smart_ride_accepter/test/persistence_test.dart: Configuration persistence retains pickup distance across database reopen
+00:06 +81: E:/Shy Black/shyblack_smart_ride_accepter/test/persistence_test.dart: Configuration persistence retains pickup distance across database reopen
+00:06 +82: E:/Shy Black/shyblack_smart_ride_accepter/test/persistence_test.dart: Configuration persistence retains pickup distance across database reopen
+00:06 +83: E:/Shy Black/shyblack_smart_ride_accepter/test/persistence_test.dart: Configuration persistence retains pickup distance across database reopen
+00:06 +84: E:/Shy Black/shyblack_smart_ride_accepter/test/persistence_test.dart: Configuration persistence retains pickup distance across database reopen
+00:06 +85: E:/Shy Black/shyblack_smart_ride_accepter/test/persistence_test.dart: Configuration persistence retains pickup distance across database reopen
+00:06 +86: E:/Shy Black/shyblack_smart_ride_accepter/test/persistence_test.dart: Configuration persistence retains pickup distance across database reopen
+00:07 +87: E:/Shy Black/shyblack_smart_ride_accepter/test/persistence_test.dart: Configuration persistence retains pickup distance across database reopen
+00:07 +88: E:/Shy Black/shyblack_smart_ride_accepter/test/persistence_test.dart: Configuration persistence retains pickup distance across database reopen
+00:07 +89: E:/Shy Black/shyblack_smart_ride_accepter/test/persistence_test.dart: Configuration persistence retains pickup distance across database reopen
+00:07 +90: E:/Shy Black/shyblack_smart_ride_accepter/test/platform_adapters_test.dart: Platform adapters Rapido adapter extracts total fare
+00:07 +91: E:/Shy Black/shyblack_smart_ride_accepter/test/pickup_distance_test.dart: FareDecisionEngine pickup gate 1.5 km is eligible when configured distance is 2 km
+00:07 +92: E:/Shy Black/shyblack_smart_ride_accepter/test/persistence_test.dart: Configuration persistence falls back to 2 km for an invalid stored value
+00:07 +93: E:/Shy Black/shyblack_smart_ride_accepter/test/persistence_test.dart: Configuration persistence falls back to 2 km for an invalid stored value
+00:07 +94: E:/Shy Black/shyblack_smart_ride_accepter/test/persistence_test.dart: Configuration persistence falls back to 2 km for an invalid stored value
+00:07 +95: E:/Shy Black/shyblack_smart_ride_accepter/test/platform_adapters_test.dart: Platform adapters Uber adapter extracts decimal earnings
+00:07 +96: E:/Shy Black/shyblack_smart_ride_accepter/test/platform_adapters_test.dart: Platform adapters Uber adapter extracts decimal earnings
+00:07 +97: E:/Shy Black/shyblack_smart_ride_accepter/test/platform_adapters_test.dart: Platform adapters Uber adapter extracts decimal earnings
+00:07 +98: E:/Shy Black/shyblack_smart_ride_accepter/test/pickup_distance_test.dart: PickupDistance status known text distance
+00:07 +99: E:/Shy Black/shyblack_smart_ride_accepter/test/pickup_distance_test.dart: PickupDistance status distance not visible when only a per-km rate is present
+00:07 +100: E:/Shy Black/shyblack_smart_ride_accepter/test/persistence_test.dart: Configuration persistence saves and reloads fare and platform selection
+00:07 +101: E:/Shy Black/shyblack_smart_ride_accepter/test/persistence_test.dart: Configuration persistence saves and reloads fare and platform selection
+00:07 +102: E:/Shy Black/shyblack_smart_ride_accepter/test/persistence_test.dart: Configuration persistence saves and reloads fare and platform selection
+00:07 +103: E:/Shy Black/shyblack_smart_ride_accepter/test/persistence_test.dart: Configuration persistence saves and reloads fare and platform selection
+00:07 +104: E:/Shy Black/shyblack_smart_ride_accepter/test/pickup_distance_test.dart: PickupDistance status ignores the drop distance
+00:07 +105: E:/Shy Black/shyblack_smart_ride_accepter/test/platform_adapters_test.dart: Platform adapters adapters reject non-offer screens
+00:07 +106: E:/Shy Black/shyblack_smart_ride_accepter/test/pickup_distance_test.dart: PickupDistance status parses the Tamil kilometre unit
+00:07 +107: E:/Shy Black/shyblack_smart_ride_accepter/test/persistence_test.dart: Configuration persistence saves and reloads exact decimal paise
+00:07 +108: E:/Shy Black/shyblack_smart_ride_accepter/test/persistence_test.dart: Configuration persistence saves and reloads exact decimal paise
+00:07 +109: E:/Shy Black/shyblack_smart_ride_accepter/test/persistence_test.dart: Configuration persistence saves and reloads exact decimal paise
+00:07 +110: E:/Shy Black/shyblack_smart_ride_accepter/test/persistence_test.dart: Configuration persistence saves and reloads exact decimal paise
+00:07 +111: E:/Shy Black/shyblack_smart_ride_accepter/test/persistence_test.dart: Configuration persistence saves and reloads exact decimal paise
+00:07 +112: E:/Shy Black/shyblack_smart_ride_accepter/test/persistence_test.dart: Configuration persistence saves and reloads exact decimal paise
+00:07 +113: E:/Shy Black/shyblack_smart_ride_accepter/test/persistence_test.dart: Configuration persistence saves and reloads UPI protection packages
+00:07 +114: E:/Shy Black/shyblack_smart_ride_accepter/test/persistence_test.dart: Configuration persistence retains an empty platform selection
+00:07 +115: E:/Shy Black/shyblack_smart_ride_accepter/test/persistence_test.dart: migrates a version 1 database to acceptance states
+00:07 +116: E:/Shy Black/shyblack_smart_ride_accepter/test/persistence_test.dart: migrates a version 1 database to acceptance states
+00:07 +117: E:/Shy Black/shyblack_smart_ride_accepter/test/persistence_test.dart: migrates a version 1 database to acceptance states
+00:07 +118: E:/Shy Black/shyblack_smart_ride_accepter/test/persistence_test.dart: migrates a version 1 database to acceptance states
+00:07 +119: E:/Shy Black/shyblack_smart_ride_accepter/test/persistence_test.dart: migrates a version 1 database to acceptance states
+00:07 +120: E:/Shy Black/shyblack_smart_ride_accepter/test/persistence_test.dart: Ride history persistence stores and queries offers
+00:07 +121: E:/Shy Black/shyblack_smart_ride_accepter/test/persistence_test.dart: Ride history persistence detects a recent duplicate
+00:07 +122: E:/Shy Black/shyblack_smart_ride_accepter/test/persistence_test.dart: Ride history persistence updates driver confirmation and acceptance result
+00:07 +123: E:/Shy Black/shyblack_smart_ride_accepter/test/persistence_test.dart: Ride history persistence driver report cannot elevate an offer to verified acceptance
+00:07 +124: E:/Shy Black/shyblack_smart_ride_accepter/test/persistence_test.dart: Ride history persistence keeps same-fare offers with different fingerprints
+00:07 +125: E:/Shy Black/shyblack_smart_ride_accepter/test/persistence_test.dart: Ride history persistence suppresses the same stable identity inside the window
+00:07 +126: E:/Shy Black/shyblack_smart_ride_accepter/test/persistence_test.dart: Ride history persistence keeps same fare with a different route
+00:07 +127: E:/Shy Black/shyblack_smart_ride_accepter/test/persistence_test.dart: Ride history persistence allows the same identity after the window
+00:07 +128: E:/Shy Black/shyblack_smart_ride_accepter/test/persistence_test.dart: Ride history persistence clears history
+00:07 +129: E:/Shy Black/shyblack_smart_ride_accepter/test/persistence_test.dart: Ride history persistence clears legacy migration backup data
+00:07 +130: E:/Shy Black/shyblack_smart_ride_accepter/test/persistence_test.dart: Fare fidelity and acceptance verification preserves the exact ₹82.66 fare and detail fields
+00:07 +131: E:/Shy Black/shyblack_smart_ride_accepter/test/persistence_test.dart: Fare fidelity and acceptance verification driver-reported confirmation stays unverified
+00:07 +132: E:/Shy Black/shyblack_smart_ride_accepter/test/persistence_test.dart: Fare fidelity and acceptance verification same fingerprint is deduplicated across a 120s window
+00:07 +133: E:/Shy Black/shyblack_smart_ride_accepter/test/persistence_test.dart: Fare fidelity and acceptance verification dashboard counts only verified accepts
+00:07 +134: E:/Shy Black/shyblack_smart_ride_accepter/test/persistence_test.dart: (tearDownAll)
+00:07 +134: All tests passed!

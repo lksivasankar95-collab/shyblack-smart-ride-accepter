@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">ShyBlack Smart Ride Accepter</string>
-    <string name="accessibility_service_description">ShyBlack reads visible fare text from the ride apps you enable (Rapido, Uber, Ola) to filter offers against your minimum fare. It does not take screenshots, upload screen content, or accept rides automatically.</string>
+    <string name="accessibility_service_description">ShyBlack reads visible text from the Rapido, Uber and Ola driver apps you enable to compare ride offers with your minimum fare and pickup distance, and notifies you about matching offers. If you turn on Automatic acceptance in Settings, ShyBlack also taps the Accept, Match or Confirm control of an eligible offer for you. When a ride app does not expose its text, ShyBlack takes a temporary screenshot of the offer area and reads it with on-device text recognition; the screenshot is discarded immediately and is never saved or uploaded. Offer details are stored only on this phone. Payment apps you protect are never read. ShyBlack never declines offers, and it taps nothing while Automatic acceptance is off.</string>
 </resources>

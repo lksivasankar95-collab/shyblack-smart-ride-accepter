@@ -1,0 +1,11 @@
+APK: build/app/outputs/flutter-apk/app-release.apk  resource @0x7f100000 -> res/-N.xml
+N: android=http://schemas.android.com/apk/res/android (line=10)
+  E: accessibility-service (line=10)
+    A: http://schemas.android.com/apk/res/android:description(0x01010020)=@0x7f0d001b
+    A: http://schemas.android.com/apk/res/android:settingsActivity(0x01010225)="com.shyblack.shyblack_smart_ride_accepter.MainActivity" (Raw: "com.shyblack.shyblack_smart_ride_accepter.MainActivity")
+    A: http://schemas.android.com/apk/res/android:accessibilityEventTypes(0x01010380)=0x00401821
+    A: http://schemas.android.com/apk/res/android:accessibilityFeedbackType(0x01010382)=0x00000010
+    A: http://schemas.android.com/apk/res/android:notificationTimeout(0x01010383)=50
+    A: http://schemas.android.com/apk/res/android:accessibilityFlags(0x01010384)=0x00000052
+    A: http://schemas.android.com/apk/res/android:canRetrieveWindowContent(0x01010385)=true
+    A: http://schemas.android.com/apk/res/android:canTakeScreenshot(0x0101060f)=true

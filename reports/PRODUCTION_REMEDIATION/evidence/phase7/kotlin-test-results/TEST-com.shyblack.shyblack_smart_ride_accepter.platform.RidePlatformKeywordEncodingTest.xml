@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.shyblack.shyblack_smart_ride_accepter.platform.RidePlatformKeywordEncodingTest" tests="4" skipped="0" failures="0" errors="0" timestamp="2026-12-10T16:07:52.968Z" hostname="RX-100" time="0.037">
+  <properties/>
+  <testcase name="rapido keeps the verified tamil offer keywords" classname="com.shyblack.shyblack_smart_ride_accepter.platform.RidePlatformKeywordEncodingTest" time="0.001"/>
+  <testcase name="rapido keeps the verified tamil control and fare keywords" classname="com.shyblack.shyblack_smart_ride_accepter.platform.RidePlatformKeywordEncodingTest" time="0.0"/>
+  <testcase name="no platform keyword contains replacement or mojibake characters" classname="com.shyblack.shyblack_smart_ride_accepter.platform.RidePlatformKeywordEncodingTest" time="0.035"/>
+  <testcase name="accept keyword is shared with the action label policy" classname="com.shyblack.shyblack_smart_ride_accepter.platform.RidePlatformKeywordEncodingTest" time="0.0"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

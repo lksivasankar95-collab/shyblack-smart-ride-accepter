@@ -16,7 +16,9 @@ import com.shyblack.shyblack_smart_ride_accepter.database.DetectionStore
 class MonitoringRestartReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent?) {
         val action = intent?.action ?: "unknown"
-        val store = DetectionStore(context)
+        val store = DetectionStore.get(context)
+        // M6: a reboot or update never turns production auto-accept on.
+        store.forceAutomaticAcceptanceOff()
         val status = store.status()
         val settings = store.loadSettings()
         Log.i(

@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.shyblack.shyblack_smart_ride_accepter.database.OfferDedupePolicyTest" tests="6" skipped="0" failures="0" errors="0" timestamp="2026-12-10T16:07:49.289Z" hostname="RX-100" time="0.003">
+  <properties/>
+  <testcase name="sameDedupeKeyOnAnotherPlatformIsNotDuplicate" classname="com.shyblack.shyblack_smart_ride_accepter.database.OfferDedupePolicyTest" time="0.0"/>
+  <testcase name="blankIdentityFallsBackToFingerprint" classname="com.shyblack.shyblack_smart_ride_accepter.database.OfferDedupePolicyTest" time="0.0"/>
+  <testcase name="sameDedupeKeyWithinTtlIsDuplicate" classname="com.shyblack.shyblack_smart_ride_accepter.database.OfferDedupePolicyTest" time="0.001"/>
+  <testcase name="blankFingerprintAndIdentityIsNeverDuplicate" classname="com.shyblack.shyblack_smart_ride_accepter.database.OfferDedupePolicyTest" time="0.001"/>
+  <testcase name="sameDedupeKeyAfterTtlIsNew" classname="com.shyblack.shyblack_smart_ride_accepter.database.OfferDedupePolicyTest" time="0.0"/>
+  <testcase name="differentDedupeKeyIsNeverSuppressed" classname="com.shyblack.shyblack_smart_ride_accepter.database.OfferDedupePolicyTest" time="0.0"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

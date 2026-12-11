@@ -1,0 +1,18 @@
+2026-12-11 06:44:37 +0530
+List of devices attached
+ZN5224DQ2V             device product:mumba_gp model:moto_g57_power device:mumba transport_id:1
+
+before:  versionCode=3 minSdk=28 targetSdk=36  versionName=1.0.1 
+Performing Streamed Install
+Success
+install exit=0
+    versionCode=4 minSdk=28 targetSdk=36
+    versionName=1.0.2
+    lastUpdateTime=2026-12-11 06:44:42
+67558ab9c70aa55b5b3f567466fe0ff40a6874bfb90c7227704742c7e2283204  /data/app/~~h9x7l3b0FqhfHpTDU_5baA==/com.shyblack.shyblack_smart_ride_accepter-g_LNtsSH5hmBqFBRLMF46Q==/base.apk
+a11y_list=com.shyblack.shyblack_smart_ride_accepter/com.shyblack.shyblack_smart_ride_accepter.accessibility.ShyBlackAccessibilityService
+Bound services:{Service[label=ShyBlack Smart Ride Accepter, feedbackType[FEEDBACK_GENERIC], capabilities=161
+--------- beginning of main
+12-11 06:44:43.404 12871 12871 I ShyBlackRestart: restart-broadcast action=android.intent.action.MY_PACKAGE_REPLACED status=running platforms=3
+12-11 06:44:43.431 12871 12871 I ShyBlackService: service-created status=running restart=true
+12-11 06:44:43.448 12871 12871 I ShyBlackService: restore-request status=running

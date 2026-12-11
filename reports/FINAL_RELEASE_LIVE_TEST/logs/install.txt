@@ -1,0 +1,28 @@
+2026-12-11 05:55:32 +0530
+Performing Streamed Install
+Success
+install exit=0
+    versionCode=3 minSdk=28 targetSdk=36
+    versionName=1.0.1
+    lastUpdateTime=2026-12-11 05:55:35
+      firstInstallTime=2026-12-11 05:55:35
+installed path=/data/app/~~52ey1klApZ-Misr7SAhZ6Q==/com.shyblack.shyblack_smart_ride_accepter-qYEs-yGIcBjBrVOoevYmcw==/base.apk
+d8ca591f2887d06048c0c42b9d7fd1ebdf1a535a4a8464cdfe4a2e979117527f  /data/app/~~52ey1klApZ-Misr7SAhZ6Q==/com.shyblack.shyblack_smart_ride_accepter-qYEs-yGIcBjBrVOoevYmcw==/base.apk
+  bash arg: -p
+  bash arg: com.shyblack.shyblack_smart_ride_accepter
+  bash arg: -c
+  bash arg: android.intent.category.LAUNCHER
+  bash arg: 1
+args: [-p, com.shyblack.shyblack_smart_ride_accepter, -c, android.intent.category.LAUNCHER, 1]
+ arg: "-p"
+ arg: "com.shyblack.shyblack_smart_ride_accepter"
+ arg: "-c"
+ arg: "android.intent.category.LAUNCHER"
+ arg: "1"
+data="com.shyblack.shyblack_smart_ride_accepter"
+data="android.intent.category.LAUNCHER"
+Events injected: 1
+## Network stats: elapsed time=30ms (0ms mobile, 0ms wifi, 30ms not connected)
+25255
+    topResumedActivity=ActivityRecord{200626017 u0 com.shyblack.shyblack_smart_ride_accepter/.MainActivity t1298}
+  ResumedActivity: ActivityRecord{200626017 u0 com.shyblack.shyblack_smart_ride_accepter/.MainActivity t1298}

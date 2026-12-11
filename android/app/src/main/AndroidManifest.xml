@@ -12,6 +12,7 @@
         android:icon="@mipmap/ic_launcher"
         android:roundIcon="@mipmap/ic_launcher"
         android:allowBackup="false"
+        android:dataExtractionRules="@xml/data_extraction_rules"
         android:hardwareAccelerated="true">
         <activity
             android:name=".MainActivity"
@@ -37,7 +38,7 @@
             android:foregroundServiceType="specialUse">
             <property
                 android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
-                android:value="Continuous on-device filtering of ride-offer fare text while the driver is using a ride app" />
+                android:value="Keeps on-device ride-offer filtering running while the driver uses a ride app: reads offer text (and, when needed, a transient on-device screenshot with OCR) and notifies the driver about offers that meet their minimum fare. When the driver enables automatic acceptance, it taps the accept control of eligible offers." />
         </service>
 
         <!-- Restores an enabled monitoring session after a reboot or app update

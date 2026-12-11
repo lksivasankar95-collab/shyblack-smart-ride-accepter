@@ -1,0 +1,23 @@
+2026-12-11 05:55:22 +0530
+-rw-r--r-- 1 acer 197121 86517085 2026-12-11 05:55:12.131290600 +0530 build/app/outputs/flutter-apk/app-release.apk
+size_bytes=86517085
+d8ca591f2887d06048c0c42b9d7fd1ebdf1a535a4a8464cdfe4a2e979117527f *build/app/outputs/flutter-apk/app-release.apk
+package: name='com.shyblack.shyblack_smart_ride_accepter' versionCode='3' versionName='1.0.1' platformBuildVersionName='16' platformBuildVersionCode='36' compileSdkVersion='36' compileSdkVersionCodename='16'
+Verifies
+Verified using v1 scheme (JAR signing): false
+Verified using v2 scheme (APK Signature Scheme v2): true
+Verified using v3 scheme (APK Signature Scheme v3): false
+Verified using v3.1 scheme (APK Signature Scheme v3.1): false
+Verified using v3.2 scheme (APK Signature Scheme v3.2): false
+Verified using v4 scheme (APK Signature Scheme v4): false
+Verified for SourceStamp: false
+Number of signers: 1
+V2 Signer: certificate DN: CN=ShyBlack E2E, OU=QA, O=ShyBlack, L=Chennai, ST=Tamil Nadu, C=IN
+V2 Signer: certificate SHA-256 digest: cbec742107f930552f4725dfb2876d82e8c37d92b5af7df2825a0b5c643463a6
+V2 Signer: certificate SHA-1 digest: 5974419ecf0f0989353f142d3687a80d3697253b
+V2 Signer: certificate MD5 digest: 0cfa1566c5ac308dad7e61b7daa94f34
+V2 Signer: key algorithm: RSA
+V2 Signer: key size (bits): 2048
+V2 Signer: public key SHA-256 digest: bdb456b2626f3af1232b084d8d862b6e206f63a698b255547dfc0df699679397
+V2 Signer: public key SHA-1 digest: 8700bc8d3becb92e0d0ad6bc300f2e287d185555
+V2 Signer: public key MD5 digest: 3c8e6ac8983b018afb9b90c522e5d8ed

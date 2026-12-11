@@ -1,0 +1,7 @@
+pub_get exit=0
+analyze exit=0
+flutter_test exit=0
+kotlin_test exit=0
+release_build exit=1
+release_build(2) exit=0
+kotlin_test_after_fix exit=0

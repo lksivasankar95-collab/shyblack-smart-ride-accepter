@@ -1,0 +1,16 @@
+/c/Users/acer/AppData/Local/Microsoft/WinGet/Packages/Google.PlatformTools_Microsoft.Winget.Source_8wekyb3d8bbwe/platform-tools/adb
+Android Debug Bridge version 1.0.41
+Version 37.0.0-14910828
+---
+adb.exe                       9256 Console                    1      4,904 K
+--- stability
+ZN5224DQ2V	device
+error: closed
+
+adb.exe: device 'ZN5224DQ2V' not found
+
+adb.exe: device 'ZN5224DQ2V' not found
+
+adb.exe: device 'ZN5224DQ2V' not found
+
+adb.exe: device 'ZN5224DQ2V' not found

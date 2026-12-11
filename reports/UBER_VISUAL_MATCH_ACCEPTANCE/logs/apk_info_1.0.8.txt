@@ -1,0 +1,5 @@
+2026-12-11 08:52:30 +0530
+943e9355d49dfa94826e239d81b76160a8cc529069464617079d151694d0d0f6 *build/app/outputs/flutter-apk/app-release.apk
+package: name='com.shyblack.shyblack_smart_ride_accepter' versionCode='10' versionName='1.0.8' platformBuildVe
+V2 Signer: certificate SHA-256 digest: cbec742107f930552f4725dfb2876d82e8c37d92b5af7df2825a0b5c643463a6
+apksigner: Verifies

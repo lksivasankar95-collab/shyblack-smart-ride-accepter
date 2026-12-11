@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.shyblack.shyblack_smart_ride_accepter.accessibility.AcceptancePipelineTest" tests="9" skipped="0" failures="0" errors="0" timestamp="2026-12-10T16:07:48.846Z" hostname="RX-100" time="0.014">
+  <properties/>
+  <testcase name="authorized decision is simulated never executed in this build" classname="com.shyblack.shyblack_smart_ride_accepter.accessibility.AcceptancePipelineTest" time="0.008"/>
+  <testcase name="eligible offer without automatic decision requires the driver" classname="com.shyblack.shyblack_smart_ride_accepter.accessibility.AcceptancePipelineTest" time="0.0"/>
+  <testcase name="compliance gate is disabled in this build" classname="com.shyblack.shyblack_smart_ride_accepter.accessibility.AcceptancePipelineTest" time="0.0"/>
+  <testcase name="verification outcomes never claim acceptance without confirmation" classname="com.shyblack.shyblack_smart_ride_accepter.accessibility.AcceptancePipelineTest" time="0.001"/>
+  <testcase name="ineligible and rejected offers keep their states" classname="com.shyblack.shyblack_smart_ride_accepter.accessibility.AcceptancePipelineTest" time="0.0"/>
+  <testcase name="with hypothetical authorization the safety gate still blocks" classname="com.shyblack.shyblack_smart_ride_accepter.accessibility.AcceptancePipelineTest" time="0.001"/>
+  <testcase name="missing target is blocked not simulated" classname="com.shyblack.shyblack_smart_ride_accepter.accessibility.AcceptancePipelineTest" time="0.0"/>
+  <testcase name="wire names round trip" classname="com.shyblack.shyblack_smart_ride_accepter.accessibility.AcceptancePipelineTest" time="0.001"/>
+  <testcase name="lifecycle only moves forward and terminal states are final" classname="com.shyblack.shyblack_smart_ride_accepter.accessibility.AcceptancePipelineTest" time="0.0"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

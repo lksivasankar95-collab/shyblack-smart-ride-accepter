@@ -5,6 +5,7 @@ import '../../core/providers.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/widgets/shy_widgets.dart';
 import '../../domain/entities/ride_platform.dart';
+import '../../core/compliance.dart';
 
 class PlatformSelectionPage extends ConsumerWidget {
   const PlatformSelectionPage({super.key});
@@ -55,8 +56,7 @@ class PlatformSelectionPage extends ConsumerWidget {
               const InfoBanner(
                 icon: Icons.policy_outlined,
                 color: AppColors.info,
-                message:
-                    'ShyBlack reads visible offer text exposed through Android Accessibility. Automatic Confirm/Match is opt-in, disabled by default, and limited to successfully validated accessible action nodes.',
+                message: Disclosures.platformPolicy,
               ),
               const SizedBox(height: 18),
               const ShyCard(
@@ -75,10 +75,7 @@ class PlatformSelectionPage extends ConsumerWidget {
                       text:
                           'Unselected apps are ignored by the accessibility filter.',
                     ),
-                    _Bullet(
-                      text:
-                          'No screenshots are taken; only visible text is inspected.',
-                    ),
+                    _Bullet(text: Disclosures.ocrBullet),
                     _Bullet(
                       text:
                           'Unknown packages and unreadable offers fail closed.',

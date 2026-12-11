@@ -1,11 +1,17 @@
 package com.shyblack.shyblack_smart_ride_accepter.database
 
+import com.shyblack.shyblack_smart_ride_accepter.accessibility.AutoAcceptEnablePolicy
+import com.shyblack.shyblack_smart_ride_accepter.accessibility.OfferReevaluationPolicy
 import android.accessibilityservice.AccessibilityServiceInfo
 import android.content.Context
+import android.os.SystemClock
 import android.provider.Settings
 import android.view.accessibility.AccessibilityManager
+import com.shyblack.shyblack_smart_ride_accepter.accessibility.AcceptanceLifecycle
+import com.shyblack.shyblack_smart_ride_accepter.platform.ComplianceGate
 import com.shyblack.shyblack_smart_ride_accepter.platform.RidePlatform
 import com.shyblack.shyblack_smart_ride_accepter.platform.SecureAppPolicy
+import com.shyblack.shyblack_smart_ride_accepter.service.MonitoringStatusPolicy
 import org.json.JSONArray
 import org.json.JSONObject
 import java.util.UUID
@@ -313,13 +319,35 @@ data class DetectionRecord(
     }
 }
 
-class DetectionStore(context: Context) {
+/**
+ * Native persistent state. H5: exactly one instance exists per process
+ * ([get]), so `@Synchronized` methods form a single process-wide lock for the
+ * accessibility service, foreground service, MainActivity and receivers.
+ */
+class DetectionStore private constructor(context: Context) {
     private val appContext = context.applicationContext
     private val prefs =
         appContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
 
+    // H6: settings are read on every accessibility event; cache them and
+    // invalidate on every write path in this (single) instance.
+    @Volatile
+    private var cachedSettings: MonitoringSettings? = null
+    private val diagnosticsBatcher = DiagnosticsBatcher()
+    private val healthThrottle = WriteThrottle(HEALTH_WRITE_INTERVAL_MS)
+    private var windowInspectionCount = 0L
+
     @Synchronized
     fun loadSettings(): MonitoringSettings {
+        cachedSettings?.let { return it }
+        return readSettings().also { cachedSettings = it }
+    }
+
+    private fun invalidateSettings() {
+        cachedSettings = null
+    }
+
+    private fun readSettings(): MonitoringSettings {
         val minimumFarePaise = if (prefs.contains(KEY_MINIMUM_FARE_PAISE)) {
             prefs.getLong(KEY_MINIMUM_FARE_PAISE, DEFAULT_MINIMUM_FARE_PAISE)
                 .takeIf { it > 0 } ?: DEFAULT_MINIMUM_FARE_PAISE
@@ -364,14 +392,16 @@ class DetectionStore(context: Context) {
             overlayEnabled = prefs.getBoolean(KEY_OVERLAY, true),
             protectedPackages = protectedPackages,
             protectedModeEnabled = prefs.getBoolean(KEY_PROTECTED_MODE, true),
-            automaticAcceptanceEnabled =
+            // Compliance gate: never true while platform authorization is absent,
+            // whatever an older build or a restored preference file contains.
+            automaticAcceptanceEnabled = ComplianceGate.PLATFORM_ACCEPTANCE_AUTHORIZED &&
                 prefs.getBoolean(KEY_AUTOMATIC_ACCEPTANCE, false),
             autoAcceptTestMode = prefs.getBoolean(KEY_TEST_MODE, false),
             autoAcceptDecisionEnabled = prefs.getBoolean(KEY_TEST_DECISION, false),
             // Never allow real taps unless the isolated test configuration has
             // explicitly opted in. Defaults to false and is forced false by
             // enableAutoAcceptTestMode().
-            realPlatformActionsAllowed =
+            realPlatformActionsAllowed = ComplianceGate.PLATFORM_ACCEPTANCE_AUTHORIZED &&
                 prefs.getBoolean(KEY_REAL_PLATFORM_ACTIONS_ALLOWED, false),
             autoAcceptTestScenario = prefs.getString(KEY_TEST_SCENARIO, "unset") ?: "unset",
         )
@@ -427,15 +457,56 @@ class DetectionStore(context: Context) {
             .putBoolean(KEY_OVERLAY, overlayEnabled)
             .putString(KEY_PROTECTED_PACKAGES, safePackages.sorted().joinToString(","))
             .putBoolean(KEY_PROTECTED_MODE, protectedModeEnabled)
-            .putBoolean(KEY_AUTOMATIC_ACCEPTANCE, automaticAcceptanceEnabled)
-            .apply()
+            .putBoolean(
+                KEY_AUTOMATIC_ACCEPTANCE,
+                ComplianceGate.PLATFORM_ACCEPTANCE_AUTHORIZED && automaticAcceptanceEnabled,
+            )
+            .commit()
+        invalidateSettings()
+    }
+
+    /** Forces production auto-accept off (boot/update restore, compliance). */
+    @Synchronized
+    fun forceAutomaticAcceptanceOff() {
+        prefs.edit()
+            .putBoolean(KEY_AUTOMATIC_ACCEPTANCE, false)
+            .putBoolean(KEY_REAL_PLATFORM_ACTIONS_ALLOWED, false)
+            .remove(KEY_AUTO_ACCEPT_ENABLE_ARMED_AT)
+            .commit()
+        invalidateSettings()
+    }
+
+    /**
+     * Called only by the Settings confirmation dialog (ENABLE). A settings
+     * sync may turn production auto accept from OFF to ON only within
+     * [AUTO_ACCEPT_ARM_WINDOW_MS] of this call, so a stale Flutter value can
+     * never re-enable it after a reboot or update (M6).
+     */
+    @Synchronized
+    fun armAutomaticAcceptanceEnable(nowMs: Long = android.os.SystemClock.elapsedRealtime()) {
+        prefs.edit().putLong(KEY_AUTO_ACCEPT_ENABLE_ARMED_AT, nowMs).commit()
+    }
+
+    /** Resolves the auto-accept value a settings sync may store. */
+    @Synchronized
+    fun resolveAutomaticAcceptanceRequest(
+        requested: Boolean,
+        nowMs: Long = android.os.SystemClock.elapsedRealtime(),
+    ): Boolean {
+        val current = prefs.getBoolean(KEY_AUTOMATIC_ACCEPTANCE, false)
+        val armedAt = prefs.getLong(KEY_AUTO_ACCEPT_ENABLE_ARMED_AT, -1L)
+        val decision = AutoAcceptEnablePolicy.resolve(requested, current, armedAt, nowMs)
+        if (requested && !current && armedAt >= 0L) {
+            prefs.edit().remove(KEY_AUTO_ACCEPT_ENABLE_ARMED_AT).commit()
+        }
+        return decision
     }
 
     @Synchronized
     fun autoAcceptTestConfig(): AutoAcceptTestConfig = AutoAcceptTestConfig(
         testMode = prefs.getBoolean(KEY_TEST_MODE, false),
         decisionEnabled = prefs.getBoolean(KEY_TEST_DECISION, false),
-        realPlatformActionsAllowed =
+        realPlatformActionsAllowed = ComplianceGate.PLATFORM_ACCEPTANCE_AUTHORIZED &&
             prefs.getBoolean(KEY_REAL_PLATFORM_ACTIONS_ALLOWED, false),
         scenario = prefs.getString(KEY_TEST_SCENARIO, "unset") ?: "unset",
     )
@@ -454,6 +525,7 @@ class DetectionStore(context: Context) {
             .putBoolean(KEY_REAL_PLATFORM_ACTIONS_ALLOWED, false)
             .putString(KEY_TEST_SCENARIO, scenario?.takeIf { it.isNotBlank() } ?: "unset")
             .apply()
+        invalidateSettings()
     }
 
     @Synchronized
@@ -461,6 +533,7 @@ class DetectionStore(context: Context) {
         prefs.edit()
             .putString(KEY_TEST_SCENARIO, scenario?.takeIf { it.isNotBlank() } ?: "unset")
             .apply()
+        invalidateSettings()
     }
 
     @Synchronized
@@ -470,6 +543,7 @@ class DetectionStore(context: Context) {
             .putBoolean(KEY_TEST_DECISION, false)
             .putBoolean(KEY_REAL_PLATFORM_ACTIONS_ALLOWED, false)
             .apply()
+        invalidateSettings()
     }
 
     @Synchronized
@@ -509,26 +583,74 @@ class DetectionStore(context: Context) {
         detectedAt: Long,
     ): Boolean {
         val existing = readRecentOffersJson()
-        val entries = sequence {
-            for (index in 0 until existing.length()) {
-                val item = existing.optJSONObject(index) ?: continue
-                yield(
-                    OfferDedupePolicy.Entry(
-                        platform = item.optString("platform"),
-                        fingerprint = item.optString("fingerprint"),
-                        dedupeKey = item.optString("dedupeKey"),
-                        detectedAt = item.optLong("detectedAt", 0L),
-                    ),
-                )
-            }
+        // M7: an offer is a duplicate only while it keeps being seen. Each
+        // duplicate sighting refreshes lastSeenAt; an identical card that was
+        // gone for longer than the reappearance gap is a new dispatch.
+        for (index in 0 until existing.length()) {
+            val item = existing.optJSONObject(index) ?: continue
+            val match = OfferDedupePolicy.findMatch(
+                platform = platform,
+                fingerprint = fingerprint,
+                dedupeKey = dedupeKey,
+                detectedAt = detectedAt,
+                existing = sequenceOf(entryOf(item)),
+                ttlMs = OfferDedupePolicy.REAPPEAR_GAP_MS,
+            ) ?: continue
+            item.put("lastSeenAt", maxOf(detectedAt, match.lastSeenAt))
+            prefs.edit().putString(KEY_RECENT_OFFERS, existing.toString()).apply()
+            return true
         }
-        return OfferDedupePolicy.isDuplicate(
-            platform = platform,
-            fingerprint = fingerprint,
-            dedupeKey = dedupeKey,
-            detectedAt = detectedAt,
-            existing = entries,
-            ttlMs = PROCESSED_OFFER_TTL_MS,
+        return false
+    }
+
+    /**
+     * One-shot claim of a re-evaluable offer (see [OfferReevaluationPolicy]).
+     * Returns the original record id when this call claimed it, otherwise null.
+     * Synchronized with the duplicate check so two frames cannot both claim.
+     */
+    @Synchronized
+    fun claimReevaluation(
+        platform: String,
+        fingerprint: String,
+        dedupeKey: String,
+        now: Long,
+    ): String? {
+        val existing = readRecentOffersJson()
+        for (index in 0 until existing.length()) {
+            val item = existing.optJSONObject(index) ?: continue
+            OfferDedupePolicy.findMatch(
+                platform = platform,
+                fingerprint = fingerprint,
+                dedupeKey = dedupeKey,
+                detectedAt = now,
+                existing = sequenceOf(entryOf(item)),
+                ttlMs = OfferDedupePolicy.REAPPEAR_GAP_MS,
+            ) ?: continue
+            val recordId = item.optString("recordId").takeIf { it.isNotBlank() } ?: return null
+            if (!OfferReevaluationPolicy.canClaim(
+                    reevaluable = item.optBoolean("reevaluable", false),
+                    claimed = item.optBoolean("reevaluationClaimed", false),
+                    firstDetectedAt = item.optLong("detectedAt", 0L),
+                    now = now,
+                )
+            ) {
+                return null
+            }
+            item.put("reevaluationClaimed", true)
+            prefs.edit().putString(KEY_RECENT_OFFERS, existing.toString()).commit()
+            return recordId
+        }
+        return null
+    }
+
+    private fun entryOf(item: JSONObject): OfferDedupePolicy.Entry {
+        val detected = item.optLong("detectedAt", 0L)
+        return OfferDedupePolicy.Entry(
+            platform = item.optString("platform"),
+            fingerprint = item.optString("fingerprint"),
+            dedupeKey = item.optString("dedupeKey"),
+            detectedAt = detected,
+            lastSeenAt = item.optLong("lastSeenAt", detected),
         )
     }
 
@@ -538,16 +660,20 @@ class DetectionStore(context: Context) {
         fingerprint: String,
         dedupeKey: String,
         detectedAt: Long,
+        recordId: String? = null,
+        reevaluable: Boolean = false,
     ) {
         if (fingerprint.isBlank() && dedupeKey.isBlank()) return
         val existing = readRecentOffersJson()
-        existing.put(
-            JSONObject()
-                .put("platform", platform)
-                .put("fingerprint", fingerprint)
-                .put("dedupeKey", dedupeKey)
-                .put("detectedAt", detectedAt),
-        )
+        val entry = JSONObject()
+            .put("platform", platform)
+            .put("fingerprint", fingerprint)
+            .put("dedupeKey", dedupeKey)
+            .put("detectedAt", detectedAt)
+        if (reevaluable && recordId != null) {
+            entry.put("recordId", recordId).put("reevaluable", true)
+        }
+        existing.put(entry)
         while (existing.length() > MAX_RECENT_OFFERS) {
             existing.remove(0)
         }
@@ -609,8 +735,15 @@ class DetectionStore(context: Context) {
 
     @Synchronized
     fun setStatus(status: String) {
-        prefs.edit().putString(KEY_STATUS, status).apply()
+        prefs.edit()
+            .putString(KEY_STATUS, status)
+            .putLong(KEY_STATUS_CHANGED_AT, System.currentTimeMillis())
+            .commit()
     }
+
+    @Synchronized
+    fun statusAgeMs(now: Long = System.currentTimeMillis()): Long =
+        now - prefs.getLong(KEY_STATUS_CHANGED_AT, 0L)
 
     @Synchronized
     fun touchHeartbeat(now: Long = System.currentTimeMillis()) {
@@ -641,22 +774,20 @@ class DetectionStore(context: Context) {
         status() == STATUS_RUNNING && !isUpiProtectionActive()
 
     @Synchronized
-    fun effectiveStatus(): String {
-        val current = status()
-        return if (
-            current != STATUS_STOPPED &&
-            current != STATUS_ERROR &&
-            !isServiceAlive()
-        ) {
-            STATUS_STOPPED
-        } else {
-            current
-        }
-    }
+    fun effectiveStatus(): String = MonitoringStatusPolicy.effective(
+        status = status(),
+        serviceAlive = isServiceAlive(),
+        statusAgeMs = statusAgeMs(),
+    )
+
+    /** M1: payment-app protection follows the monitoring intent, not the heartbeat. */
+    @Synchronized
+    fun isProtectionRequired(): Boolean = MonitoringStatusPolicy.protectionRequired(status())
 
     @Synchronized
     fun setOverlayEnabled(enabled: Boolean) {
         prefs.edit().putBoolean(KEY_OVERLAY, enabled).apply()
+        invalidateSettings()
     }
 
     @Synchronized
@@ -696,20 +827,43 @@ class DetectionStore(context: Context) {
 
     @Synchronized
     fun recordAccessibilityEvent(packageName: String?, eventType: Int, at: Long) {
+        // H6: events are counted in memory and persisted in batches. Only
+        // ride-platform/protected-app events become the "last event" so other
+        // apps' package names are not written to disk.
         val isRideEvent = RidePlatform.fromPackage(packageName) != null
-        prefs.edit()
-            .putLong(KEY_DIAG_LAST_EVENT_AT, at)
-            .putString(KEY_DIAG_LAST_EVENT_PACKAGE, packageName)
-            .putInt(KEY_DIAG_LAST_EVENT_TYPE, eventType)
-            .putLong(
-                KEY_DIAG_EVENT_COUNT,
-                prefs.getLong(KEY_DIAG_EVENT_COUNT, 0L) + 1L,
+        val relevant = isRideEvent ||
+            (packageName != null && SecureAppPolicy.isProtected(packageName, loadSettings().protectedPackages))
+        diagnosticsBatcher.onEvent(packageName, eventType, at, relevant, isRideEvent)
+        flushDiagnostics(force = false)
+    }
+
+    /** Persists batched event diagnostics; forced before diagnostics are read. */
+    @Synchronized
+    fun flushDiagnostics(force: Boolean = true) {
+        val batch = diagnosticsBatcher.drainIfDue(SystemClock.elapsedRealtime(), force)
+        if (batch == null && windowInspectionCount == 0L) return
+        if (batch == null && !force) return
+        val editor = prefs.edit()
+        if (batch != null) {
+            editor.putLong(KEY_DIAG_EVENT_COUNT, prefs.getLong(KEY_DIAG_EVENT_COUNT, 0L) + batch.eventCount)
+                .putLong(
+                    KEY_DIAG_RIDE_EVENT_COUNT,
+                    prefs.getLong(KEY_DIAG_RIDE_EVENT_COUNT, 0L) + batch.rideEventCount,
+                )
+            if (batch.lastRelevantPackage != null) {
+                editor.putLong(KEY_DIAG_LAST_EVENT_AT, batch.lastRelevantAt)
+                    .putString(KEY_DIAG_LAST_EVENT_PACKAGE, batch.lastRelevantPackage)
+                    .putInt(KEY_DIAG_LAST_EVENT_TYPE, batch.lastRelevantType)
+            }
+        }
+        if (windowInspectionCount > 0L) {
+            editor.putLong(
+                KEY_DIAG_WINDOW_INSPECTION_COUNT,
+                prefs.getLong(KEY_DIAG_WINDOW_INSPECTION_COUNT, 0L) + windowInspectionCount,
             )
-            .putLong(
-                KEY_DIAG_RIDE_EVENT_COUNT,
-                prefs.getLong(KEY_DIAG_RIDE_EVENT_COUNT, 0L) + if (isRideEvent) 1L else 0L,
-            )
-            .apply()
+            windowInspectionCount = 0L
+        }
+        editor.apply()
     }
 
     /**
@@ -763,6 +917,7 @@ class DetectionStore(context: Context) {
             normalized == "com.ubercab.driver" ||
             normalized.startsWith("com.ubercab.")
         if (!isUber) return
+        if (!healthThrottle.shouldWrite("uberEvent", windowId, SystemClock.elapsedRealtime())) return
         prefs.edit()
             .putLong(KEY_HEALTH_LAST_UBER_EVENT_AT, System.currentTimeMillis())
             .putInt(KEY_HEALTH_LAST_UBER_WINDOW_ID, windowId)
@@ -773,6 +928,16 @@ class DetectionStore(context: Context) {
 
     @Synchronized
     fun recordWindowInspection(healthy: Boolean, durationMs: Long, reason: String?) {
+        windowInspectionCount++
+        // H6: health is rewritten only when it changes or every few seconds.
+        if (!healthThrottle.shouldWrite(
+                "windowInspection",
+                "$healthy|$reason",
+                SystemClock.elapsedRealtime(),
+            )
+        ) {
+            return
+        }
         prefs.edit()
             .putString(
                 KEY_HEALTH_WINDOW_INSPECTION,
@@ -780,10 +945,6 @@ class DetectionStore(context: Context) {
             )
             .putLong(KEY_HEALTH_WINDOW_INSPECTION_DURATION_MS, durationMs)
             .putString(KEY_HEALTH_WINDOW_FAILURE, reason)
-            .putLong(
-                KEY_DIAG_WINDOW_INSPECTION_COUNT,
-                prefs.getLong(KEY_DIAG_WINDOW_INSPECTION_COUNT, 0L) + 1L,
-            )
             .apply()
     }
 
@@ -791,6 +952,7 @@ class DetectionStore(context: Context) {
     fun recordRideContext(packageName: String?, at: Long = System.currentTimeMillis()) {
         val normalized = packageName?.trim()?.lowercase().orEmpty()
         if (normalized.isBlank() || RidePlatform.fromPackage(normalized) == null) return
+        if (!healthThrottle.shouldWrite("rideContext", normalized, SystemClock.elapsedRealtime())) return
         prefs.edit()
             .putString(KEY_RIDE_CONTEXT_PACKAGE, normalized)
             .putLong(KEY_RIDE_CONTEXT_AT, at)
@@ -1061,6 +1223,7 @@ class DetectionStore(context: Context) {
 
     @Synchronized
     fun diagnostics(): Map<String, Any?> {
+        flushDiagnostics(force = true)
         val hasFare = prefs.getBoolean(KEY_DIAG_HAS_FARE, false)
         val farePaise = prefs.getLong(KEY_DIAG_LAST_FARE_PAISE, 0L)
         return mapOf(
@@ -1151,16 +1314,16 @@ class DetectionStore(context: Context) {
                 KEY_HEALTH_ACCEPTANCE_VERIFICATION,
                 "not_attempted",
             ),
-            "productionAutoAcceptEnabled" to prefs.getBoolean(
-                KEY_AUTOMATIC_ACCEPTANCE,
-                false,
-            ),
+            "productionAutoAcceptEnabled" to loadSettings().automaticAcceptanceEnabled,
+            "complianceAuthorized" to ComplianceGate.PLATFORM_ACCEPTANCE_AUTHORIZED,
+            "complianceStatus" to ComplianceGate.STATUS_LABEL,
+            "pendingStateEventCount" to readStateEventsJson().length(),
             "autoAcceptTestMode" to prefs.getBoolean(KEY_TEST_MODE, false),
             "autoAcceptTestDecisionEnabled" to prefs.getBoolean(KEY_TEST_DECISION, false),
             "realPlatformActionsAllowed" to if (prefs.getBoolean(KEY_TEST_MODE, false)) {
-                prefs.getBoolean(KEY_REAL_PLATFORM_ACTIONS_ALLOWED, false)
+                loadSettings().realPlatformActionsAllowed
             } else {
-                prefs.getBoolean(KEY_AUTOMATIC_ACCEPTANCE, false)
+                loadSettings().automaticAcceptanceEnabled
             },
             "autoAcceptTestScenario" to prefs.getString(KEY_TEST_SCENARIO, "unset"),
             "autoAcceptTestResultCount" to readTestResultsJson().length(),
@@ -1204,31 +1367,46 @@ class DetectionStore(context: Context) {
         editor.apply()
     }
 
+    /**
+     * Read-only version of the [addPending] dedupe, used before an early
+     * (pre-persistence) accept dispatch so the tap is never sent for an offer
+     * that [addPending] would reject as a duplicate.
+     */
     @Synchronized
-    fun addPending(record: DetectionRecord): Boolean {
-        val existing = readPendingJson()
-        val now = record.detectedAt
+    fun isPendingDuplicate(record: DetectionRecord): Boolean =
+        pendingConflict(readPendingJson(), record)
+
+    private fun pendingConflict(existing: JSONArray, record: DetectionRecord): Boolean {
+        for (index in 0 until existing.length()) {
+            val item = existing.optJSONObject(index) ?: continue
+            // H4: idempotent by id.
+            if (item.optString("id") == record.id) return true
+        }
         val entries = sequence {
             for (index in 0 until existing.length()) {
                 val item = existing.optJSONObject(index) ?: continue
-                yield(
-                    OfferDedupePolicy.Entry(
-                        platform = item.optString("platform"),
-                        fingerprint = item.optString("fingerprint"),
-                        dedupeKey = item.optString("dedupeKey"),
-                        detectedAt = item.optLong("detectedAt", 0L),
-                    ),
-                )
+                yield(entryOf(item))
             }
         }
-        if (OfferDedupePolicy.isDuplicate(
-                platform = record.platform.wireName,
-                fingerprint = record.fingerprint,
-                dedupeKey = record.dedupeKey,
-                detectedAt = now,
-                existing = entries,
-            )
-        ) {
+        return OfferDedupePolicy.isDuplicate(
+            platform = record.platform.wireName,
+            fingerprint = record.fingerprint,
+            dedupeKey = record.dedupeKey,
+            detectedAt = record.detectedAt,
+            existing = entries,
+            ttlMs = OfferDedupePolicy.REAPPEAR_GAP_MS,
+        )
+    }
+
+    @Synchronized
+    fun addPending(record: DetectionRecord): Boolean {
+        val existing = readPendingJson()
+        for (index in 0 until existing.length()) {
+            val item = existing.optJSONObject(index) ?: continue
+            // H4: idempotent by id.
+            if (item.optString("id") == record.id) return false
+        }
+        if (pendingConflict(existing, record)) {
             recordDuplicatePrevented()
             return false
         }
@@ -1237,8 +1415,9 @@ class DetectionStore(context: Context) {
         while (existing.length() > MAX_PENDING) {
             existing.remove(0)
         }
-        prefs.edit().putString(KEY_PENDING, existing.toString()).apply()
-        return true
+        // H4: the offer must be durable before any action processing or
+        // notification, so this write is synchronous.
+        return prefs.edit().putString(KEY_PENDING, existing.toString()).commit()
     }
 
     @Synchronized
@@ -1254,17 +1433,22 @@ class DetectionStore(context: Context) {
     }
 
     @Synchronized
-    fun removePending(ids: Collection<String>) {
-        if (ids.isEmpty()) return
+    fun removePending(ids: Collection<String>): Int {
+        if (ids.isEmpty()) return 0
         val idSet = ids.toSet()
         val existing = readPendingJson()
         val remaining = JSONArray()
+        var removed = 0
         for (index in 0 until existing.length()) {
             val item = existing.optJSONObject(index) ?: continue
-            if (item.optString("id") in idSet) continue
+            if (item.optString("id") in idSet) {
+                removed++
+                continue
+            }
             remaining.put(item)
         }
-        prefs.edit().putString(KEY_PENDING, remaining.toString()).apply()
+        prefs.edit().putString(KEY_PENDING, remaining.toString()).commit()
+        return removed
     }
 
     @Synchronized
@@ -1274,13 +1458,76 @@ class DetectionStore(context: Context) {
         for (index in 0 until existing.length()) {
             val item = existing.optJSONObject(index) ?: continue
             if (item.optString("id") != id) continue
+            val current = AcceptanceLifecycle.fromWire(item.optString("acceptanceState"))
+            val next = AcceptanceLifecycle.fromWire(state)
+            if (next != null && !AcceptanceLifecycle.canTransition(current, next)) continue
             item.put("acceptanceState", state)
             changed = true
         }
-        if (changed) {
-            prefs.edit().putString(KEY_PENDING, existing.toString()).apply()
-        }
+        val editor = prefs.edit()
+        if (changed) editor.putString(KEY_PENDING, existing.toString())
+        // H4: a state change must reach Flutter even when the detection was
+        // already acknowledged and removed from the pending queue. Each change
+        // is a durable event with a unique id, removed only after Flutter
+        // acknowledges that it committed it.
+        val events = readStateEventsJson()
+        events.put(
+            JSONObject()
+                .put("eventId", UUID.randomUUID().toString())
+                .put("recordId", id)
+                .put("state", state)
+                .put("at", System.currentTimeMillis()),
+        )
+        while (events.length() > MAX_STATE_EVENTS) events.remove(0)
+        editor.putString(KEY_PENDING_STATE_EVENTS, events.toString())
+        editor.commit()
         return changed
+    }
+
+    @Synchronized
+    fun peekStateEvents(limit: Int = MAX_STATE_EVENTS): List<Map<String, Any?>> {
+        val events = readStateEventsJson()
+        val result = mutableListOf<Map<String, Any?>>()
+        for (index in 0 until minOf(events.length(), limit)) {
+            val item = events.optJSONObject(index) ?: continue
+            result.add(
+                mapOf(
+                    "eventId" to item.optString("eventId"),
+                    "recordId" to item.optString("recordId"),
+                    "state" to item.optString("state"),
+                    "at" to item.optLong("at"),
+                ),
+            )
+        }
+        return result
+    }
+
+    @Synchronized
+    fun acknowledgeStateEvents(eventIds: Collection<String>): Int {
+        if (eventIds.isEmpty()) return 0
+        val ids = eventIds.toSet()
+        val events = readStateEventsJson()
+        val remaining = JSONArray()
+        var removed = 0
+        for (index in 0 until events.length()) {
+            val item = events.optJSONObject(index) ?: continue
+            if (item.optString("eventId") in ids) {
+                removed++
+                continue
+            }
+            remaining.put(item)
+        }
+        prefs.edit().putString(KEY_PENDING_STATE_EVENTS, remaining.toString()).commit()
+        return removed
+    }
+
+    private fun readStateEventsJson(): JSONArray {
+        val raw = prefs.getString(KEY_PENDING_STATE_EVENTS, "[]") ?: "[]"
+        return try {
+            JSONArray(raw)
+        } catch (_: Exception) {
+            JSONArray()
+        }
     }
 
     @Synchronized
@@ -1301,6 +1548,14 @@ class DetectionStore(context: Context) {
     }
 
     companion object {
+        @Volatile
+        private var shared: DetectionStore? = null
+
+        fun get(context: Context): DetectionStore =
+            shared ?: synchronized(this) {
+                shared ?: DetectionStore(context.applicationContext).also { shared = it }
+            }
+
         const val STATUS_STOPPED = "stopped"
         const val STATUS_STARTING = "starting"
         const val STATUS_RUNNING = "running"
@@ -1314,7 +1569,8 @@ class DetectionStore(context: Context) {
         private const val MAX_PENDING = 200
         private const val MAX_TEST_RESULTS = 300
         private const val MAX_RECENT_OFFERS = 100
-        private const val PROCESSED_OFFER_TTL_MS = 10 * 60 * 1000L
+        private const val MAX_STATE_EVENTS = 200
+        private const val HEALTH_WRITE_INTERVAL_MS = 5_000L
         // Generous window so delayed main-looper ticks during CPU sleep do not
         // mark a live foreground service as dead.
         private const val HEARTBEAT_TIMEOUT_MS = 90_000L
@@ -1330,6 +1586,7 @@ class DetectionStore(context: Context) {
         private const val KEY_PROTECTED_PACKAGES = "protected_packages"
         private const val KEY_PROTECTED_MODE = "protected_mode_enabled"
         private const val KEY_AUTOMATIC_ACCEPTANCE = "automatic_acceptance_enabled"
+        private const val KEY_AUTO_ACCEPT_ENABLE_ARMED_AT = "auto_accept_enable_armed_at"
         private const val KEY_TEST_MODE = "auto_accept_test_mode"
         private const val KEY_TEST_DECISION = "auto_accept_decision_enabled"
         private const val KEY_REAL_PLATFORM_ACTIONS_ALLOWED =
@@ -1342,6 +1599,8 @@ class DetectionStore(context: Context) {
         private const val KEY_STATUS = "monitoring_status"
         private const val KEY_SERVICE_HEARTBEAT = "service_heartbeat"
         private const val KEY_PENDING = "pending_detections"
+        private const val KEY_PENDING_STATE_EVENTS = "pending_state_events"
+        private const val KEY_STATUS_CHANGED_AT = "monitoring_status_changed_at"
         private const val KEY_RECENT_OFFERS = "recent_processed_offers"
 
         private const val KEY_DIAG_LAST_EVENT_AT = "diag_last_event_at"

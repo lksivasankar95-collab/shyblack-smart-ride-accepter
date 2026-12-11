@@ -57,6 +57,18 @@ object OfferIdentity {
         ).joinToString(SEPARATOR)
     }
 
+    /**
+     * One-way digest of an identity key (privacy): the raw key contains
+     * pickup/drop addresses and must not be persisted or logged. Equal keys
+     * produce equal digests, so dedupe behaviour is unchanged.
+     */
+    fun digest(key: String): String {
+        if (key.isBlank()) return ""
+        val bytes = java.security.MessageDigest.getInstance("SHA-256")
+            .digest(key.toByteArray(Charsets.UTF_8))
+        return "k1:" + bytes.joinToString("") { "%02x".format(it) }
+    }
+
     private fun normalize(value: String?): String {
         if (value.isNullOrBlank()) return NONE
         val normalized = TextNormalizer.signature(value)

@@ -9,6 +9,7 @@ import '../../core/widgets/shy_widgets.dart';
 import '../../domain/entities/fare_decision.dart';
 import '../../domain/entities/ride_offer.dart';
 import '../../domain/entities/ride_platform.dart';
+import '../../core/compliance.dart';
 
 enum HistoryRange { today, week, all }
 
@@ -430,8 +431,7 @@ class _OfferDetailsSheet extends StatelessWidget {
             const InfoBanner(
               icon: Icons.pan_tool_alt_outlined,
               color: AppColors.info,
-              message:
-                  'Automatic acceptance is native and opt-in. Confirmation below is a local driver status.',
+              message: Disclosures.historyConfirmation,
             ),
             if (canConfirm) ...[
               const SizedBox(height: 16),

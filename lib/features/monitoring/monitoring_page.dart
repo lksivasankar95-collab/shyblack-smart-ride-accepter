@@ -12,6 +12,7 @@ import '../../domain/entities/ride_platform.dart';
 import '../permissions/permissions_page.dart';
 import '../ride_history/ride_history_page.dart';
 import 'monitoring_controls.dart';
+import '../../core/compliance.dart';
 
 class MonitoringPage extends ConsumerWidget {
   const MonitoringPage({super.key});
@@ -161,8 +162,7 @@ class MonitoringPage extends ConsumerWidget {
               const InfoBanner(
                 icon: Icons.pan_tool_alt_outlined,
                 color: AppColors.info,
-                message:
-                    'Eligible offers generate a local alert. Automatic decision checks are opt-in; real Confirm/Match actions remain separately safety-gated.',
+                message: Disclosures.manualAcceptance,
               ),
               const SizedBox(height: 22),
               SectionHeader(
@@ -209,8 +209,7 @@ class MonitoringPage extends ConsumerWidget {
                     _Step(
                       number: '02',
                       title: 'Visible text captured',
-                      body:
-                          'The accessibility service reads on-screen labels, never screenshots.',
+                      body: Disclosures.capturePipeline,
                     ),
                     _StepDivider(),
                     _Step(

@@ -39,6 +39,9 @@ class MonitoringState {
     this.overlayVisible = false,
     this.upiProtectionActive = false,
     this.secureAppActive = false,
+    this.nativeAutoAcceptEnabled = false,
+    this.complianceAuthorized = false,
+    this.bridgeError,
   });
 
   final MonitoringStatus status;
@@ -49,6 +52,15 @@ class MonitoringState {
   final bool overlayVisible;
   final bool upiProtectionActive;
   final bool secureAppActive;
+
+  /// Production auto-accept as enforced by Android (authoritative, M6).
+  final bool nativeAutoAcceptEnabled;
+
+  /// Whether this build has documented ride-platform authorization.
+  final bool complianceAuthorized;
+
+  /// Last safety-relevant bridge failure, surfaced to the driver (M6).
+  final String? bridgeError;
 
   bool get isRunning => status == MonitoringStatus.running;
   bool get isPaused => status == MonitoringStatus.paused;
@@ -62,6 +74,10 @@ class MonitoringState {
     bool? overlayVisible,
     bool? upiProtectionActive,
     bool? secureAppActive,
+    bool? nativeAutoAcceptEnabled,
+    bool? complianceAuthorized,
+    String? bridgeError,
+    bool clearBridgeError = false,
   }) {
     return MonitoringState(
       status: status ?? this.status,
@@ -72,6 +88,10 @@ class MonitoringState {
       overlayVisible: overlayVisible ?? this.overlayVisible,
       upiProtectionActive: upiProtectionActive ?? this.upiProtectionActive,
       secureAppActive: secureAppActive ?? this.secureAppActive,
+      nativeAutoAcceptEnabled:
+          nativeAutoAcceptEnabled ?? this.nativeAutoAcceptEnabled,
+      complianceAuthorized: complianceAuthorized ?? this.complianceAuthorized,
+      bridgeError: clearBridgeError ? null : (bridgeError ?? this.bridgeError),
     );
   }
 }

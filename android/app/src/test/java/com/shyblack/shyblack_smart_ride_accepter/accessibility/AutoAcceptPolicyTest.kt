@@ -2,6 +2,7 @@ package com.shyblack.shyblack_smart_ride_accepter.accessibility
 
 import com.shyblack.shyblack_smart_ride_accepter.database.OfferDedupePolicy
 import com.shyblack.shyblack_smart_ride_accepter.ocr.TextNormalizer
+import com.shyblack.shyblack_smart_ride_accepter.platform.ComplianceGate
 import com.shyblack.shyblack_smart_ride_accepter.platform.Eligibility
 import com.shyblack.shyblack_smart_ride_accepter.platform.RidePlatform
 import org.junit.Assert.assertEquals
@@ -77,6 +78,7 @@ class AutoAcceptPolicyTest {
                 testMode = false,
                 testRealActionsAllowed = false,
                 productionEnabled = true,
+                complianceAuthorized = true,
             ),
         )
         assertFalse(
@@ -84,6 +86,7 @@ class AutoAcceptPolicyTest {
                 testMode = false,
                 testRealActionsAllowed = true,
                 productionEnabled = false,
+                complianceAuthorized = true,
             ),
         )
     }
@@ -95,6 +98,7 @@ class AutoAcceptPolicyTest {
                 testMode = true,
                 testRealActionsAllowed = false,
                 productionEnabled = true,
+                complianceAuthorized = true,
             ),
         )
         assertTrue(
@@ -102,6 +106,76 @@ class AutoAcceptPolicyTest {
                 testMode = true,
                 testRealActionsAllowed = true,
                 productionEnabled = false,
+                complianceAuthorized = true,
+            ),
+        )
+    }
+
+    @Test
+    fun `shipped build authorizes real actions only through the selected mode flag`() {
+        assertTrue(ComplianceGate.PLATFORM_ACCEPTANCE_AUTHORIZED)
+        for (testMode in listOf(true, false)) {
+            for (testReal in listOf(true, false)) {
+                for (production in listOf(true, false)) {
+                    val expected = if (testMode) testReal else production
+                    assertEquals(
+                        expected,
+                        AutoAcceptPolicy.realActionsAuthorized(
+                            testMode = testMode,
+                            testRealActionsAllowed = testReal,
+                            productionEnabled = production,
+                        ),
+                    )
+                    // The gate still overrides every mode when switched off.
+                    assertFalse(
+                        AutoAcceptPolicy.realActionsAuthorized(
+                            testMode = testMode,
+                            testRealActionsAllowed = testReal,
+                            productionEnabled = production,
+                            complianceAuthorized = false,
+                        ),
+                    )
+                }
+            }
+        }
+    }
+
+    @Test
+    fun `eligible notification is independent of the action outcome`() {
+        assertTrue(
+            AutoAcceptPolicy.shouldNotifyEligible(
+                eligibility = Eligibility.ELIGIBLE,
+                farePaise = 6_000L,
+                notificationsEnabled = true,
+                testMode = false,
+                monitoringActive = true,
+            ),
+        )
+        assertFalse(
+            AutoAcceptPolicy.shouldNotifyEligible(
+                eligibility = Eligibility.IGNORED,
+                farePaise = 6_000L,
+                notificationsEnabled = true,
+                testMode = false,
+                monitoringActive = true,
+            ),
+        )
+        assertFalse(
+            AutoAcceptPolicy.shouldNotifyEligible(
+                eligibility = Eligibility.ELIGIBLE,
+                farePaise = 6_000L,
+                notificationsEnabled = false,
+                testMode = false,
+                monitoringActive = true,
+            ),
+        )
+        assertFalse(
+            AutoAcceptPolicy.shouldNotifyEligible(
+                eligibility = Eligibility.ELIGIBLE,
+                farePaise = 6_000L,
+                notificationsEnabled = true,
+                testMode = true,
+                monitoringActive = true,
             ),
         )
     }

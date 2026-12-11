@@ -1,0 +1,6 @@
+[05:57:32] after com.ubercab.driver: pid=25255 fg=1 a11y_bound=1 top=u0 com.ubercab.driver
+[05:57:41] after com.rapido.rider: pid=25255 fg=1 a11y_bound=1 top=u0 com.rapido.rider
+[05:57:49] after com.olacabs.oladriver: pid=25255 fg=1 a11y_bound=1 top=u0 com.olacabs.oladriver
+[05:57:58] after com.whatsapp: pid=25255 fg=1 a11y_bound=1 top=u0 com.whatsapp
+[05:58:07] after com.android.chrome: pid=25255 fg=1 a11y_bound=1 top=u0 com.android.chrome
+[05:58:13] after HOME: pid=25255 fg=1 a11y_bound=1 top=u0 com.motorola.launcher3

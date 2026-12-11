@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.shyblack.shyblack_smart_ride_accepter.database.OfferIdentityTest" tests="4" skipped="0" failures="0" errors="0" timestamp="2026-12-10T13:59:56.713Z" hostname="RX-100" time="0.005">
+  <properties/>
+  <testcase name="sameBusinessFieldsProduceSameIdentity" classname="com.shyblack.shyblack_smart_ride_accepter.database.OfferIdentityTest" time="0.002"/>
+  <testcase name="fareAloneDoesNotFormIdentity" classname="com.shyblack.shyblack_smart_ride_accepter.database.OfferIdentityTest" time="0.0"/>
+  <testcase name="differentRouteProducesDifferentIdentity" classname="com.shyblack.shyblack_smart_ride_accepter.database.OfferIdentityTest" time="0.001"/>
+  <testcase name="sameFareCategoryAndPaymentCollapseWithoutRoute" classname="com.shyblack.shyblack_smart_ride_accepter.database.OfferIdentityTest" time="0.001"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

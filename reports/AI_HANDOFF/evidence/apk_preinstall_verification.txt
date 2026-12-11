@@ -1,0 +1,7 @@
+2026-12-10T21:52:08+05:30
+-rw-r--r-- 1 acer 197121 86517085 Dec 10 21:44 build/app/outputs/flutter-apk/app-release.apk
+sha256=d8ca591f2887d06048c0c42b9d7fd1ebdf1a535a4a8464cdfe4a2e979117527f
+HASH MATCH
+package: name='com.shyblack.shyblack_smart_ride_accepter' versionCode='3' versionName='1.0.1' platformBuildVersionName='16' platformBuildVersionCode='36' compileSdkVersion='36' compileSdkVersionCodename='16'
+V2 Signer: certificate DN: CN=ShyBlack E2E, OU=QA, O=ShyBlack, L=Chennai, ST=Tamil Nadu, C=IN
+V2 Signer: certificate SHA-256 digest: cbec742107f930552f4725dfb2876d82e8c37d92b5af7df2825a0b5c643463a6

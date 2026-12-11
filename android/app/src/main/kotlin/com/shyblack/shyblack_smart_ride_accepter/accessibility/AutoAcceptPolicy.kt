@@ -1,14 +1,21 @@
 package com.shyblack.shyblack_smart_ride_accepter.accessibility
 
+import com.shyblack.shyblack_smart_ride_accepter.platform.ComplianceGate
 import com.shyblack.shyblack_smart_ride_accepter.platform.Eligibility
 import com.shyblack.shyblack_smart_ride_accepter.platform.RidePlatform
 
 /**
  * Pure decision/safety-gate policy for the Auto Accept pipeline.
  *
- * Production actions are authorised only by the persisted production setting.
- * The isolated test configuration can enable the decision without enabling
- * production auto-accept; its separate real-action flag is always forced false.
+ * The *decision* (would this offer be accepted?) is separated from the
+ * *action* (may a real tap be dispatched?). Real actions additionally require
+ * [ComplianceGate], which is hard-disabled in this build, so every positive
+ * decision ends as a blocked or simulated action, never a real tap.
+ *
+ * Note: [AutoAcceptDecision.realPlatformActionPerformed] is NOT a statement
+ * that an action happened. It only says the pre-dispatch gates would allow an
+ * attempt. Whether an action was attempted/executed/blocked is recorded
+ * separately through [AcceptanceLifecycle] after dispatch.
  */
 data class AutoAcceptDecision(
     val decisionEnabled: Boolean,
@@ -22,7 +29,11 @@ data class AutoAcceptDecision(
     val safetyGateAllowsRealAction: Boolean,
     val realPlatformActionBlocked: Boolean,
     val realPlatformActionPerformed: Boolean,
-)
+) {
+    /** Pre-dispatch permission for a real attempt; never evidence of an action. */
+    val realActionAttemptPermitted: Boolean
+        get() = realPlatformActionPerformed
+}
 
 object AutoAcceptPolicy {
     fun decisionEnabled(
@@ -31,11 +42,20 @@ object AutoAcceptPolicy {
         productionEnabled: Boolean,
     ): Boolean = if (testMode) testDecisionEnabled else productionEnabled
 
+    /**
+     * Whether real platform actions are authorized. Always false unless the
+     * compliance gate is authorized; [complianceAuthorized] exists only so
+     * unit tests can verify the mode logic independently of the gate.
+     */
     fun realActionsAuthorized(
         testMode: Boolean,
         testRealActionsAllowed: Boolean,
         productionEnabled: Boolean,
-    ): Boolean = if (testMode) testRealActionsAllowed else productionEnabled
+        complianceAuthorized: Boolean = ComplianceGate.PLATFORM_ACCEPTANCE_AUTHORIZED,
+    ): Boolean {
+        val requested = if (testMode) testRealActionsAllowed else productionEnabled
+        return ComplianceGate.permits(requested, complianceAuthorized)
+    }
 
     fun evaluate(
         eligibility: Eligibility,
@@ -54,7 +74,7 @@ object AutoAcceptPolicy {
         val platformSupported = platform in RidePlatform.entries
         val pickupDistanceAvailable = pickupDistanceKm != null &&
             pickupDistanceKm.isFinite() &&
-            pickupDistanceKm > 0.0
+            pickupDistanceKm >= 0.0 // 0.0 only via PickupDistancePolicy short-ETA rule
         val pickupWithinLimit = pickupDistanceAvailable &&
             !PickupDistancePolicy.exceedsLimit(pickupDistanceKm, maxPickupDistanceKm)
         val decision = eligible &&
@@ -95,4 +115,22 @@ object AutoAcceptPolicy {
         !hasActionTarget -> "no_action_target"
         else -> "real_action_dispatched"
     }
+
+    /**
+     * The eligible-offer notification depends only on eligibility and user
+     * notification settings. Action outcome (blocked, failed, simulated,
+     * executed) must never suppress it (H3).
+     */
+    fun shouldNotifyEligible(
+        eligibility: Eligibility,
+        farePaise: Long?,
+        notificationsEnabled: Boolean,
+        testMode: Boolean,
+        monitoringActive: Boolean,
+    ): Boolean = !testMode &&
+        eligibility == Eligibility.ELIGIBLE &&
+        farePaise != null &&
+        farePaise > 0L &&
+        notificationsEnabled &&
+        monitoringActive
 }

@@ -1,0 +1,36 @@
+captured 2026-12-11 09:39:08 +0530
+ro.build.version.release=17
+ro.build.version.sdk=37
+ro.product.manufacturer=motorola
+ro.product.model=moto g57 power
+ro.build.fingerprint=motorola/mumba_gp/mumba:17/A171WAAH.31-9-17/933d2-e0dc5d:user/release-keys
+ro.build.version.security_patch=2026-10-01
+Physical size: 1080x2400
+Physical density: 390
+Override density: 330
+rotation: mRotation=ROTATION_0
+user_rotation: 0 accel_rotation: 1
+mOverrideDisplayInfo=DisplayInfo{"Built-in Screen", displayId 0, displayGroupId 0, FLAG_SECURE, FLAG_SUPPORTS_PROTECTED_BUFFERS, FLAG_TRUSTED, FLAG_ALLOWS_CONTENT_MODE_SWITCH, real 1080 x 2400, largest app 2400 x 2400, smallest app 1080 x 1080, appVsyncOff 100
+--- ShyBlack
+    versionCode=11 minSdk=28 targetSdk=36
+    versionName=1.0.9
+    lastUpdateTime=2026-12-11 09:08:45
+      firstInstallTime=2026-12-11 05:55:35
+--- Uber
+    versionCode=327177 minSdk=29 targetSdk=36
+    versionName=4.608.10001
+    lastUpdateTime=2026-12-03 16:07:20
+--- accessibility
+com.shyblack.shyblack_smart_ride_accepter/com.shyblack.shyblack_smart_ride_accepter.accessibility.ShyBlackAccessibilityService
+1
+Bound services:{Service[label=ShyBlack Smart Ride Accepter, feedbackType[FEEDBACK_GENERIC], capabilities=161
+--- overlay appops
+SYSTEM_ALERT_WINDOW: allow; time=+28m36s817ms ago (running)
+No operations.
+Default mode: ignore
+--- foreground
+  mCurrentFocus=Window{9c168ba u0 com.android.chrome/org.chromium.chrome.browser.customtabs.CustomTabActivity}
+  mFocusedApp=ActivityRecord{24937065 u0 com.android.chrome/org.chromium.chrome.browser.customtabs.CustomTabActivity t1325}
+call state: mCallState=2
+--- processes
+shyblack pid=31720 uber pid=17665

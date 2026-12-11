@@ -1,0 +1,13 @@
+2026-12-11 07:03:28 +0530
+before:  versionCode=4 minSdk=28 targetSdk=36  versionName=1.0.2 
+Performing Streamed Install
+Success
+install exit=0
+    versionCode=5 minSdk=28 targetSdk=36
+    versionName=1.0.3
+    lastUpdateTime=2026-12-11 07:03:31
+c5a913f585874899ce4a0ee74a6374822e3aa9a70a801c1610361c3e4220a9d9  /data/app/~~u6LP7_BtlKbLJA9_nyPUAw==/com.shyblack.shyblack_smart_ride_accepter-E4S4eF6j9u_4MNNniN7bsA==/base.apk
+a11y_list=com.shyblack.shyblack_smart_ride_accepter/com.shyblack.shyblack_smart_ride_accepter.accessibility.ShyBlackAccessibilityService
+Bound services:{Service[label=ShyBlack Smart Ride Accepter, feedbackType[FEEDBACK_GENERIC], capabilities=161
+ServiceRecord{ecc70fe u0 com.shyblack.shyblack_smart_ride_accepter/.accessibility.ShyBlackAccessibilityService c:android}
+ServiceRecord{f62eaec u0 com.shyblack.shyblack_smart_ride_accepter/.service.MonitoringForegroundService c:com.shyblack.shyblack_smart_ride_accepter}

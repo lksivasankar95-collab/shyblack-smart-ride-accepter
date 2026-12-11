@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.shyblack.shyblack_smart_ride_accepter.accessibility.WindowInspectionPolicyTest" tests="21" skipped="0" failures="0" errors="0" timestamp="2026-12-10T16:07:49.245Z" hostname="RX-100" time="0.027">
+  <properties/>
+  <testcase name="uberRiderPackageIsRejected" classname="com.shyblack.shyblack_smart_ride_accepter.accessibility.WindowInspectionPolicyTest" time="0.002"/>
+  <testcase name="nullBoundsNonActiveWindowIsRejected" classname="com.shyblack.shyblack_smart_ride_accepter.accessibility.WindowInspectionPolicyTest" time="0.001"/>
+  <testcase name="selectorPicksBackgroundUberOverlay" classname="com.shyblack.shyblack_smart_ride_accepter.accessibility.WindowInspectionPolicyTest" time="0.013"/>
+  <testcase name="ocrCandidatesRejectDisabledPlatform" classname="com.shyblack.shyblack_smart_ride_accepter.accessibility.WindowInspectionPolicyTest" time="0.001"/>
+  <testcase name="offScreenWindowIsRejected" classname="com.shyblack.shyblack_smart_ride_accepter.accessibility.WindowInspectionPolicyTest" time="0.0"/>
+  <testcase name="uberDriverPackageRemainsAttributedToUber" classname="com.shyblack.shyblack_smart_ride_accepter.accessibility.WindowInspectionPolicyTest" time="0.0"/>
+  <testcase name="disabledPlatformIsRejected" classname="com.shyblack.shyblack_smart_ride_accepter.accessibility.WindowInspectionPolicyTest" time="0.0"/>
+  <testcase name="ocrCandidatesIncludeNullRootOverlay" classname="com.shyblack.shyblack_smart_ride_accepter.accessibility.WindowInspectionPolicyTest" time="0.001"/>
+  <testcase name="uberOfferThroughNonActiveWindowIsEligible" classname="com.shyblack.shyblack_smart_ride_accepter.accessibility.WindowInspectionPolicyTest" time="0.0"/>
+  <testcase name="rapidAppSwitchingKeepsUberEligible" classname="com.shyblack.shyblack_smart_ride_accepter.accessibility.WindowInspectionPolicyTest" time="0.001"/>
+  <testcase name="launcherForegroundWithVisibleUberWindowIsEligible" classname="com.shyblack.shyblack_smart_ride_accepter.accessibility.WindowInspectionPolicyTest" time="0.001"/>
+  <testcase name="ocrCandidatesKeepOnlyEnabledRideWindows" classname="com.shyblack.shyblack_smart_ride_accepter.accessibility.WindowInspectionPolicyTest" time="0.003"/>
+  <testcase name="launcherForegroundWithNullActiveRootIsStillEligible" classname="com.shyblack.shyblack_smart_ride_accepter.accessibility.WindowInspectionPolicyTest" time="0.0"/>
+  <testcase name="eventWithoutPackageOrUsableRootIsRejected" classname="com.shyblack.shyblack_smart_ride_accepter.accessibility.WindowInspectionPolicyTest" time="0.0"/>
+  <testcase name="systemUiPackageIsNeverTreatedAsUber" classname="com.shyblack.shyblack_smart_ride_accepter.accessibility.WindowInspectionPolicyTest" time="0.0"/>
+  <testcase name="ocrCandidatesRejectRiderPackageEvenIfMislabeled" classname="com.shyblack.shyblack_smart_ride_accepter.accessibility.WindowInspectionPolicyTest" time="0.001"/>
+  <testcase name="launcherPackageIsNeverTreatedAsUber" classname="com.shyblack.shyblack_smart_ride_accepter.accessibility.WindowInspectionPolicyTest" time="0.0"/>
+  <testcase name="temporaryWindowDisappearanceIsRejected" classname="com.shyblack.shyblack_smart_ride_accepter.accessibility.WindowInspectionPolicyTest" time="0.0"/>
+  <testcase name="uberForegroundRootIsEligible" classname="com.shyblack.shyblack_smart_ride_accepter.accessibility.WindowInspectionPolicyTest" time="0.0"/>
+  <testcase name="unknownPackageIsRejected" classname="com.shyblack.shyblack_smart_ride_accepter.accessibility.WindowInspectionPolicyTest" time="0.001"/>
+  <testcase name="tinyBubbleWindowIsRejected" classname="com.shyblack.shyblack_smart_ride_accepter.accessibility.WindowInspectionPolicyTest" time="0.0"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

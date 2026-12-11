@@ -1,0 +1,2 @@
+--------- beginning of main
+12-11 05:56:50.303 25255 25255 I ShyBlackService: service-created status=starting restart=false

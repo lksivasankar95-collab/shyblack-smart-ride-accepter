@@ -1,12 +1,22 @@
 import '../entities/ride_offer.dart';
 import '../entities/ride_platform.dart';
 
+/// Result of applying a native acceptance-state event (H4).
+enum NativeStateApplyResult { applied, ignored, missing }
+
 abstract class RideOfferRepository {
   Future<void> insert(RideOffer offer);
 
   Future<bool> insertIfNew(
     RideOffer offer, {
-    Duration window = const Duration(seconds: 120),
+    Duration window = const Duration(seconds: 30),
+  });
+
+  /// Applies a native lifecycle state in one transaction. Forward-only:
+  /// replayed or older states are [NativeStateApplyResult.ignored].
+  Future<NativeStateApplyResult> applyNativeState({
+    required String id,
+    required AcceptanceState state,
   });
 
   Future<List<RideOffer>> query({
@@ -34,4 +44,12 @@ abstract class RideOfferRepository {
   Future<void> clear();
 
   Future<void> deleteOlderThan(DateTime cutoff);
+
+  /// Privacy retention: deletes offers older than [deleteBefore] and removes
+  /// pickup/drop addresses and identity keys from offers older than
+  /// [redactBefore]. Returns the number of deleted rows.
+  Future<int> applyRetention({
+    required DateTime deleteBefore,
+    required DateTime redactBefore,
+  });
 }

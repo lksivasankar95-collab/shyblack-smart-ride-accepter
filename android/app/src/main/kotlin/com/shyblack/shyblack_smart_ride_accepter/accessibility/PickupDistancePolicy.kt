@@ -62,11 +62,17 @@ object PickupDistancePolicy {
         RegexOption.IGNORE_CASE,
     )
     private val pickupLabelRegex = Regex(
-        """(?:pickup|pick\s*up|pick-up)""",
+        """\b(?:pickup|pick\s*up|pick-up)\b""",
         RegexOption.IGNORE_CASE,
     )
+    // Word-bounded (M5): "trip" inside "Trip request" / "New trip" headers or
+    // "Trip fare" is not a route label and is stripped before matching.
     private val dropLabelRegex = Regex(
-        """(?:drop|drop\s*off|dropoff|trip)""",
+        """\b(?:drop\s*off|dropoff|drop|trip)\b""",
+        RegexOption.IGNORE_CASE,
+    )
+    private val nonRouteTripPhrases = Regex(
+        """\b(?:trip\s+request|new\s+trip|trip\s+offer|trip\s+fare|trip\s+earnings?|trip\s+radar)\b""",
         RegexOption.IGNORE_CASE,
     )
     private val awayRegex = Regex("""\baway\b""", RegexOption.IGNORE_CASE)
@@ -76,6 +82,19 @@ object PickupDistancePolicy {
     )
     private val rateSuffixRegex = Regex("""^\s*(?:/|per\b)""", RegexOption.IGNORE_CASE)
     private val whitespaceRegex = Regex("""\s+""")
+    // "2 min (" immediately before a distance on the same row.
+    private val etaBeforeRegex = Regex(
+        """(?<![0-9])([0-9]{1,2})\s*(?:min(?:ute)?s?|mins)\s*\(?\s*$""",
+        RegexOption.IGNORE_CASE,
+    )
+
+    /**
+     * Longest pickup ETA (minutes) for which a displayed "0 km" is trusted as a
+     * real zero-distance pickup. Uber rounds pickups under 50 m to "0 km"
+     * ("2 min (0 km)"). A bare or OCR-misread zero ("8 km" read as "0 km")
+     * without a short ETA on the same row stays invalid (fail closed).
+     */
+    const val ZERO_KM_MAX_ETA_MIN = 3
 
     private data class DistanceMention(
         val value: Double?,
@@ -147,13 +166,23 @@ object PickupDistancePolicy {
                     source = "extracted",
                     rawText = extracted.take(MAX_RAW_TEXT),
                 )
-                distanceTokenRegex.containsMatchIn(extracted) -> PickupDistanceResult(
-                    distanceKm = null,
-                    status = PickupDistanceStatus.INVALID_DISTANCE,
-                    source = "extracted",
-                    rawText = extracted.take(MAX_RAW_TEXT),
-                    parseError = "non_positive_distance",
-                )
+                distanceTokenRegex.containsMatchIn(extracted) -> {
+                    val invalid = PickupDistanceResult(
+                        distanceKm = null,
+                        status = PickupDistanceStatus.INVALID_DISTANCE,
+                        source = "extracted",
+                        rawText = extracted.take(MAX_RAW_TEXT),
+                        parseError = "non_positive_distance",
+                    )
+                    // An extracted "0 km" carries no ETA; only the full text
+                    // can prove it is a real zero-distance pickup.
+                    val fromText = resolveResult(
+                        text,
+                        extractedPickupDistance = null,
+                        allowUnlabeledPairInference = allowUnlabeledPairInference,
+                    )
+                    if (fromText.status == PickupDistanceStatus.KNOWN_DISTANCE) fromText else invalid
+                }
                 else -> PickupDistanceResult(
                     distanceKm = null,
                     status = PickupDistanceStatus.EXTRACTION_FAILED,
@@ -167,7 +196,7 @@ object PickupDistancePolicy {
         // Fast path: a distance on the same line as an explicit pickup label.
         val labeled = findLabeledPickup(text)
         if (labeled != null) {
-            return resultFromMatch(labeled, "text")
+            return resultFromMatch(labeled, "text", text)
         }
 
         val mentions = collectDistances(text)
@@ -231,9 +260,11 @@ object PickupDistancePolicy {
         return null
     }
 
-    private fun resultFromMatch(match: MatchResult, source: String): PickupDistanceResult {
+    private fun resultFromMatch(match: MatchResult, source: String, text: String): PickupDistanceResult {
         val raw = match.value.trim().take(MAX_RAW_TEXT)
+        val amount = match.groups[1]
         val parsed = toPositiveKm(match.groupValues[1])
+            ?: amount?.let { zeroKmWithShortEta(it.value, text, it.range.first) }
         return if (parsed != null) {
             PickupDistanceResult(
                 distanceKm = parsed,
@@ -257,7 +288,7 @@ object PickupDistancePolicy {
         source: String,
     ): PickupDistanceResult {
         val parsed = mention.value
-        return if (parsed != null && parsed > 0.0) {
+        return if (parsed != null && parsed >= 0.0) {
             PickupDistanceResult(
                 distanceKm = parsed,
                 status = PickupDistanceStatus.KNOWN_DISTANCE,
@@ -304,7 +335,8 @@ object PickupDistancePolicy {
             ).replace(whitespaceRegex, " ").trim().take(MAX_RAW_TEXT)
             mentions.add(
                 DistanceMention(
-                    value = toPositiveKm(match.groupValues[1]),
+                    value = toPositiveKm(match.groupValues[1])
+                        ?: zeroKmWithShortEta(match.groupValues[1], text, start),
                     raw = raw,
                     start = start,
                     end = end,
@@ -337,7 +369,8 @@ object PickupDistancePolicy {
         return line
     }
 
-    private fun labelKind(context: String): LabelKind {
+    private fun labelKind(rawContext: String): LabelKind {
+        val context = nonRouteTripPhrases.replace(rawContext, " ")
         if (context.isBlank()) return LabelKind.NONE
         val lastPickup = pickupLabelRegex.findAll(context).lastOrNull()?.range?.first
         val lastDrop = dropLabelRegex.findAll(context).lastOrNull()?.range?.first
@@ -355,13 +388,35 @@ object PickupDistancePolicy {
      * unlabelled. Explicit drop/trip rows and per-km rates are excluded.
      */
     private fun inferUnlabeledPickup(mentions: List<DistanceMention>): DistanceMention? {
-        val candidates = mentions.filter { !it.isRate && !it.hasDropLabel }
-        return candidates.firstOrNull()
+        // M5: order-based inference needs explicit pair evidence. A single
+        // visible route distance may be the trip distance, so it is unknown.
+        val routeRows = mentions.filter { !it.isRate }
+        if (routeRows.size < 2) return null
+        val candidate = routeRows.firstOrNull { !it.hasDropLabel } ?: return null
+        // The pickup row precedes the drop row; an unlabelled row that only
+        // appears after a drop/trip row is ambiguous.
+        val firstDrop = routeRows.firstOrNull { it.hasDropLabel }
+        if (firstDrop != null && firstDrop.start < candidate.start) return null
+        return candidate
     }
 
     private fun isPerKmRate(text: String, fromIndex: Int): Boolean {
         val end = (fromIndex + RATE_LOOKAHEAD).coerceAtMost(text.length)
         return rateSuffixRegex.containsMatchIn(text.substring(fromIndex, end))
+    }
+
+    /**
+     * Returns 0.0 only for an exact zero distance whose own row shows a pickup
+     * ETA of at most [ZERO_KM_MAX_ETA_MIN] minutes directly before it, e.g.
+     * "2 min (0 km)". Anything else returns null (still invalid).
+     */
+    private fun zeroKmWithShortEta(raw: String, text: String, amountStart: Int): Double? {
+        val value = raw.replace(',', '.').toDoubleOrNull() ?: return null
+        if (value != 0.0 || amountStart <= 0 || amountStart > text.length) return null
+        val lineStart = text.lastIndexOf('\n', amountStart - 1).let { if (it < 0) 0 else it + 1 }
+        val before = text.substring(lineStart, amountStart)
+        val eta = etaBeforeRegex.find(before)?.groupValues?.get(1)?.toIntOrNull() ?: return null
+        return if (eta in 0..ZERO_KM_MAX_ETA_MIN) 0.0 else null
     }
 
     private fun toPositiveKm(raw: String?): Double? {

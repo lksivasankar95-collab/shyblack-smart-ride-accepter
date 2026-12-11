@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.shyblack.shyblack_smart_ride_accepter.accessibility.DetectionCadenceTest" tests="9" skipped="0" failures="0" errors="0" timestamp="2026-12-10T13:59:56.501Z" hostname="RX-100" time="0.003">
+  <properties/>
+  <testcase name="blankSignatureIsNeverDeduplicated" classname="com.shyblack.shyblack_smart_ride_accepter.accessibility.DetectionCadenceTest" time="0.001"/>
+  <testcase name="doesNotTickBeforeStart" classname="com.shyblack.shyblack_smart_ride_accepter.accessibility.DetectionCadenceTest" time="0.001"/>
+  <testcase name="ticksImmediatelyThenRespectsInterval" classname="com.shyblack.shyblack_smart_ride_accepter.accessibility.DetectionCadenceTest" time="0.0"/>
+  <testcase name="resetOcrAllowsImmediateOcrAgain" classname="com.shyblack.shyblack_smart_ride_accepter.accessibility.DetectionCadenceTest" time="0.0"/>
+  <testcase name="ocrIsThrottled" classname="com.shyblack.shyblack_smart_ride_accepter.accessibility.DetectionCadenceTest" time="0.0"/>
+  <testcase name="resetClearsSignature" classname="com.shyblack.shyblack_smart_ride_accepter.accessibility.DetectionCadenceTest" time="0.001"/>
+  <testcase name="stopStopsTicksAndOcr" classname="com.shyblack.shyblack_smart_ride_accepter.accessibility.DetectionCadenceTest" time="0.0"/>
+  <testcase name="restartResetsTickBaseline" classname="com.shyblack.shyblack_smart_ride_accepter.accessibility.DetectionCadenceTest" time="0.0"/>
+  <testcase name="duplicateSignatureIsSuppressedWithinWindow" classname="com.shyblack.shyblack_smart_ride_accepter.accessibility.DetectionCadenceTest" time="0.0"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

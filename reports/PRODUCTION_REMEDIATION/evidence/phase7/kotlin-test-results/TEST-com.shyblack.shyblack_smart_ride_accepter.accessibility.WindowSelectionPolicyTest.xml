@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.shyblack.shyblack_smart_ride_accepter.accessibility.WindowSelectionPolicyTest" tests="8" skipped="0" failures="0" errors="0" timestamp="2026-12-10T16:07:49.278Z" hostname="RX-100" time="0.003">
+  <properties/>
+  <testcase name="clipsSelfMaskToCrop" classname="com.shyblack.shyblack_smart_ride_accepter.accessibility.WindowSelectionPolicyTest" time="0.001"/>
+  <testcase name="excludesSelfAndReturnsItAsMask" classname="com.shyblack.shyblack_smart_ride_accepter.accessibility.WindowSelectionPolicyTest" time="0.0"/>
+  <testcase name="trimsFullScreenWindowToBottomBand" classname="com.shyblack.shyblack_smart_ride_accepter.accessibility.WindowSelectionPolicyTest" time="0.001"/>
+  <testcase name="bottomBandClampsFraction" classname="com.shyblack.shyblack_smart_ride_accepter.accessibility.WindowSelectionPolicyTest" time="0.0"/>
+  <testcase name="returnsNullWhenNothingUsableAndNoDisplay" classname="com.shyblack.shyblack_smart_ride_accepter.accessibility.WindowSelectionPolicyTest" time="0.0"/>
+  <testcase name="failsClosedWhenOnlyThe131BubbleExists" classname="com.shyblack.shyblack_smart_ride_accepter.accessibility.WindowSelectionPolicyTest" time="0.0"/>
+  <testcase name="selectsLargeNullRootOverlay" classname="com.shyblack.shyblack_smart_ride_accepter.accessibility.WindowSelectionPolicyTest" time="0.001"/>
+  <testcase name="picksLargestUsableWindow" classname="com.shyblack.shyblack_smart_ride_accepter.accessibility.WindowSelectionPolicyTest" time="0.0"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

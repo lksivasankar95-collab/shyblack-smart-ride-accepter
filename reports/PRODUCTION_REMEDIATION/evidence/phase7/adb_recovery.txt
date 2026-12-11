@@ -1,0 +1,18 @@
+recovery 2026-12-10T21:31:52+05:30
+* daemon not running; starting now at tcp:5037
+* daemon started successfully
+List of devices attached
+
+--- stability
+adb.exe: device 'ZN5224DQ2V' not found
+adb.exe: device 'ZN5224DQ2V' not found
+adb.exe: device 'ZN5224DQ2V' not found
+adb.exe: device 'ZN5224DQ2V' not found
+adb.exe: device 'ZN5224DQ2V' not found
+adb.exe: device 'ZN5224DQ2V' not found
+adb.exe: device 'ZN5224DQ2V' not found
+adb.exe: device 'ZN5224DQ2V' not found
+adb.exe: device 'ZN5224DQ2V' not found
+adb.exe: device 'ZN5224DQ2V' not found
+List of devices attached
+

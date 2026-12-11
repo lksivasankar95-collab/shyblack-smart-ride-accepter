@@ -1,0 +1,3 @@
+948cc0e0a31c29e348f7c0524673062e8fc8caf5866a9c392039e25c1393086f *build/app/outputs/flutter-apk/app-release.apk
+V2 Signer: certificate SHA-256 digest: cbec742107f930552f4725dfb2876d82e8c37d92b5af7df2825a0b5c643463a6
+apksigner: Verifies

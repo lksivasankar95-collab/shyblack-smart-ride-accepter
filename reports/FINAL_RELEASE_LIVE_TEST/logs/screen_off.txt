@@ -1,0 +1,6 @@
+[05:58:30] screen off
+[06:00:01] during off: interactive=mWakefulness=Awake pid=25255 fg=1 a11y=1
+[06:00:06] after wake: mWakefulness=Awake pid=25255 fg=1 a11y=1
+    NotificationRecord(0x0bfa73c4: pkg=com.shyblack.shyblack_smart_ride_accepter user=UserHandle{0} id=1001 tag=null importance=2 key=0|com.shyblack.shyblack_smart_ride_accepter|1001|null|10499: Notification(channel=shyblack_monitoring shortcut=null contentView=null vibrate=null sound=null defaults=0 flags=ONGOING_EVENT|ONLY_ALERT_ONCE|NO_CLEAR|FOREGROUND_SERVICE color=0xff3bff8f category=service actions=2 vis=PRIVATE))
+      uid=10499 userId=0
+      icon=Icon(typ=RESOURCE pkg=com.shyblack.shyblack_smart_ride_accepter id=0x7f070072)

@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.shyblack.shyblack_smart_ride_accepter.accessibility.AutoAcceptPolicyTest" tests="22" skipped="0" failures="0" errors="0" timestamp="2026-12-10T15:46:19.211Z" hostname="RX-100" time="0.061">
+  <properties/>
+  <testcase name="gate allowed performs real action only when an action target exists" classname="com.shyblack.shyblack_smart_ride_accepter.accessibility.AutoAcceptPolicyTest" time="0.001"/>
+  <testcase name="rejected offer never decides" classname="com.shyblack.shyblack_smart_ride_accepter.accessibility.AutoAcceptPolicyTest" time="0.001"/>
+  <testcase name="production mode uses production flag and ignores test flag" classname="com.shyblack.shyblack_smart_ride_accepter.accessibility.AutoAcceptPolicyTest" time="0.001"/>
+  <testcase name="below minimum ignored offer never decides or dispatches" classname="com.shyblack.shyblack_smart_ride_accepter.accessibility.AutoAcceptPolicyTest" time="0.0"/>
+  <testcase name="rider side uber package is rejected as a driver platform" classname="com.shyblack.shyblack_smart_ride_accepter.accessibility.AutoAcceptPolicyTest" time="0.002"/>
+  <testcase name="shipped build never authorizes real actions in any mode" classname="com.shyblack.shyblack_smart_ride_accepter.accessibility.AutoAcceptPolicyTest" time="0.0"/>
+  <testcase name="eligible uber fare reaches decision and dispatch but gate blocks real tap" classname="com.shyblack.shyblack_smart_ride_accepter.accessibility.AutoAcceptPolicyTest" time="0.0"/>
+  <testcase name="production authorization comes from production setting" classname="com.shyblack.shyblack_smart_ride_accepter.accessibility.AutoAcceptPolicyTest" time="0.001"/>
+  <testcase name="null or zero fare never decides" classname="com.shyblack.shyblack_smart_ride_accepter.accessibility.AutoAcceptPolicyTest" time="0.0"/>
+  <testcase name="duplicate offer never decides or dispatches" classname="com.shyblack.shyblack_smart_ride_accepter.accessibility.AutoAcceptPolicyTest" time="0.001"/>
+  <testcase name="rapido and ola are supported platforms" classname="com.shyblack.shyblack_smart_ride_accepter.accessibility.AutoAcceptPolicyTest" time="0.0"/>
+  <testcase name="pickup distance beyond configured limit blocks automatic acceptance" classname="com.shyblack.shyblack_smart_ride_accepter.accessibility.AutoAcceptPolicyTest" time="0.0"/>
+  <testcase name="unknown platform package is not a ride platform" classname="com.shyblack.shyblack_smart_ride_accepter.accessibility.AutoAcceptPolicyTest" time="0.0"/>
+  <testcase name="manual review offer never decides" classname="com.shyblack.shyblack_smart_ride_accepter.accessibility.AutoAcceptPolicyTest" time="0.001"/>
+  <testcase name="same offer with ocr variations dedupes and never dispatches twice" classname="com.shyblack.shyblack_smart_ride_accepter.accessibility.AutoAcceptPolicyTest" time="0.048"/>
+  <testcase name="recent processed offer is deduped for the longer processed window" classname="com.shyblack.shyblack_smart_ride_accepter.accessibility.AutoAcceptPolicyTest" time="0.001"/>
+  <testcase name="test authorization never inherits production setting" classname="com.shyblack.shyblack_smart_ride_accepter.accessibility.AutoAcceptPolicyTest" time="0.001"/>
+  <testcase name="disabled decision never decides" classname="com.shyblack.shyblack_smart_ride_accepter.accessibility.AutoAcceptPolicyTest" time="0.0"/>
+  <testcase name="eligible notification is independent of the action outcome" classname="com.shyblack.shyblack_smart_ride_accepter.accessibility.AutoAcceptPolicyTest" time="0.0"/>
+  <testcase name="missing pickup distance blocks automatic acceptance" classname="com.shyblack.shyblack_smart_ride_accepter.accessibility.AutoAcceptPolicyTest" time="0.001"/>
+  <testcase name="test mode uses test decision flag and ignores production flag" classname="com.shyblack.shyblack_smart_ride_accepter.accessibility.AutoAcceptPolicyTest" time="0.0"/>
+  <testcase name="expired offer never decides" classname="com.shyblack.shyblack_smart_ride_accepter.accessibility.AutoAcceptPolicyTest" time="0.0"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

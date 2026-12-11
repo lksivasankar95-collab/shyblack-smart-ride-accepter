@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.shyblack.shyblack_smart_ride_accepter.accessibility.DetectionSchedulingTest" tests="15" skipped="0" failures="0" errors="0" timestamp="2026-12-10T16:07:48.931Z" hostname="RX-100" time="0.039">
+  <properties/>
+  <testcase name="forced flush ignores the interval and empty batches are skipped" classname="com.shyblack.shyblack_smart_ride_accepter.accessibility.DetectionSchedulingTest" time="0.001"/>
+  <testcase name="root-less ride window is attributed from its event package" classname="com.shyblack.shyblack_smart_ride_accepter.accessibility.DetectionSchedulingTest" time="0.002"/>
+  <testcase name="stuck ocr job times out instead of blocking forever" classname="com.shyblack.shyblack_smart_ride_accepter.accessibility.DetectionSchedulingTest" time="0.001"/>
+  <testcase name="cadence slows down with ride inactivity and stops" classname="com.shyblack.shyblack_smart_ride_accepter.accessibility.DetectionSchedulingTest" time="0.0"/>
+  <testcase name="non ride packages and stale entries are never attributed" classname="com.shyblack.shyblack_smart_ride_accepter.accessibility.DetectionSchedulingTest" time="0.0"/>
+  <testcase name="rootless windows are rechecked sooner" classname="com.shyblack.shyblack_smart_ride_accepter.accessibility.DetectionSchedulingTest" time="0.022"/>
+  <testcase name="unchanged rejected screen is not re-ocrd until the recheck interval" classname="com.shyblack.shyblack_smart_ride_accepter.accessibility.DetectionSchedulingTest" time="0.0"/>
+  <testcase name="windows that disappeared are forgotten" classname="com.shyblack.shyblack_smart_ride_accepter.accessibility.DetectionSchedulingTest" time="0.001"/>
+  <testcase name="an offer clears the idle gate" classname="com.shyblack.shyblack_smart_ride_accepter.accessibility.DetectionSchedulingTest" time="0.0"/>
+  <testcase name="diagnostics are flushed at most once per interval" classname="com.shyblack.shyblack_smart_ride_accepter.accessibility.DetectionSchedulingTest" time="0.0"/>
+  <testcase name="root package always wins over the registry" classname="com.shyblack.shyblack_smart_ride_accepter.accessibility.DetectionSchedulingTest" time="0.001"/>
+  <testcase name="cancel discards an in-flight ocr job" classname="com.shyblack.shyblack_smart_ride_accepter.accessibility.DetectionSchedulingTest" time="0.001"/>
+  <testcase name="write throttle allows changes immediately and repeats once per interval" classname="com.shyblack.shyblack_smart_ride_accepter.accessibility.DetectionSchedulingTest" time="0.001"/>
+  <testcase name="cadence ticks in a one hour idle period are bounded" classname="com.shyblack.shyblack_smart_ride_accepter.accessibility.DetectionSchedulingTest" time="0.004"/>
+  <testcase name="changed text or a new window is ocrd immediately" classname="com.shyblack.shyblack_smart_ride_accepter.accessibility.DetectionSchedulingTest" time="0.0"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

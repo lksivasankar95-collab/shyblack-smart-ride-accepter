@@ -80,7 +80,7 @@ object NotificationHelper {
                     "Overlay and offer capture resume automatically when you return."
             else ->
                 "Minimum fare $fare. Watching: $platforms. " +
-                    "Offers are filtered on-device. Automatic acceptance is not performed."
+                    "Offers are filtered on-device. Automatic acceptance follows your Settings."
         }
 
         val builder = NotificationCompat.Builder(context, CHANNEL_MONITORING)
@@ -138,20 +138,20 @@ object NotificationHelper {
         val returnLabel = if (sourcePackage == null) {
             "Open ShyBlack"
         } else {
-            "Match in ${platform.displayName}"
+            "Open ${platform.displayName}"
         }
         val notification = NotificationCompat.Builder(context, CHANNEL_ELIGIBLE)
             .setSmallIcon(R.drawable.ic_stat_shyblack)
             .setColor(ACCENT)
             .setContentTitle(title)
             .setContentText(
-                "Meets your minimum. Tap to return to ${platform.displayName} and accept manually.",
+                "Meets your minimum. Tap to return to ${platform.displayName}.",
             )
             .setStyle(
                 NotificationCompat.BigTextStyle().bigText(
                     "$fareLabel offer on ${platform.displayName} meets your configured minimum. " +
-                        "Tap to return to the ride app, inspect the offer and accept manually. " +
-                        "Automatic Confirm/Match runs only when you opt in.",
+                        "Tap to return to the ride app and inspect the offer. With automatic " +
+                        "acceptance on, ShyBlack taps Accept/Match/Confirm for you.",
                 ),
             )
             .setContentIntent(returnIntent)

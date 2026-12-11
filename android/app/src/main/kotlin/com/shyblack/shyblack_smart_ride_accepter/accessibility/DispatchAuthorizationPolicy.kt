@@ -1,5 +1,6 @@
 package com.shyblack.shyblack_smart_ride_accepter.accessibility
 
+import com.shyblack.shyblack_smart_ride_accepter.platform.ComplianceGate
 import com.shyblack.shyblack_smart_ride_accepter.platform.RidePlatform
 
 /**
@@ -40,13 +41,16 @@ object DispatchAuthorizationPolicy {
         testMode: Boolean,
         testRealActionsAllowed: Boolean,
         productionEnabled: Boolean,
+        complianceAuthorized: Boolean = ComplianceGate.PLATFORM_ACCEPTANCE_AUTHORIZED,
     ): Boolean {
+        if (!complianceAuthorized) return false
         if (!monitoringActive) return false
         if (secureAppActive || upiProtectionActive) return false
         return AutoAcceptPolicy.realActionsAuthorized(
             testMode = testMode,
             testRealActionsAllowed = testRealActionsAllowed,
             productionEnabled = productionEnabled,
+            complianceAuthorized = complianceAuthorized,
         )
     }
 

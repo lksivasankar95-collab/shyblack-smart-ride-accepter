@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.shyblack.shyblack_smart_ride_accepter.accessibility.UberOrderDetectionEngineTest" tests="15" skipped="0" failures="0" errors="0" timestamp="2026-12-10T15:46:19.576Z" hostname="RX-100" time="0.019">
+  <properties/>
+  <testcase name="dropsUncorroboratedGluedAmount" classname="com.shyblack.shyblack_smart_ride_accepter.accessibility.UberOrderDetectionEngineTest" time="0.003"/>
+  <testcase name="extractsReferenceUberBikeOrder" classname="com.shyblack.shyblack_smart_ride_accepter.accessibility.UberOrderDetectionEngineTest" time="0.002"/>
+  <testcase name="preservesDecimalFareThatDoesNotNeedRecovery" classname="com.shyblack.shyblack_smart_ride_accepter.accessibility.UberOrderDetectionEngineTest" time="0.0"/>
+  <testcase name="ignoresPerKmWhenNoTotalFareIsVisible" classname="com.shyblack.shyblack_smart_ride_accepter.accessibility.UberOrderDetectionEngineTest" time="0.001"/>
+  <testcase name="reportsAmbiguousWhenTwoTotalsConflict" classname="com.shyblack.shyblack_smart_ride_accepter.accessibility.UberOrderDetectionEngineTest" time="0.001"/>
+  <testcase name="recoversGluedRupeeGlyphUsingPerKmEstimate" classname="com.shyblack.shyblack_smart_ride_accepter.accessibility.UberOrderDetectionEngineTest" time="0.001"/>
+  <testcase name="extractsBikeMatchPattern" classname="com.shyblack.shyblack_smart_ride_accepter.accessibility.UberOrderDetectionEngineTest" time="0.001"/>
+  <testcase name="unknownFareIsNeverEligible" classname="com.shyblack.shyblack_smart_ride_accepter.accessibility.UberOrderDetectionEngineTest" time="0.001"/>
+  <testcase name="rejectsPartialOrderWithoutConfirm" classname="com.shyblack.shyblack_smart_ride_accepter.accessibility.UberOrderDetectionEngineTest" time="0.0"/>
+  <testcase name="recoversGluedIntegerRupeeGlyphUsingPerKmEstimate" classname="com.shyblack.shyblack_smart_ride_accepter.accessibility.UberOrderDetectionEngineTest" time="0.001"/>
+  <testcase name="picksTotalFareNotPerKmOrExtra" classname="com.shyblack.shyblack_smart_ride_accepter.accessibility.UberOrderDetectionEngineTest" time="0.002"/>
+  <testcase name="extractsParcelMatchPattern" classname="com.shyblack.shyblack_smart_ride_accepter.accessibility.UberOrderDetectionEngineTest" time="0.002"/>
+  <testcase name="keepsMarkedSevenSixtyOneNinetyOneFare" classname="com.shyblack.shyblack_smart_ride_accepter.accessibility.UberOrderDetectionEngineTest" time="0.001"/>
+  <testcase name="recoversFareWhenRupeeGlyphIsMisread" classname="com.shyblack.shyblack_smart_ride_accepter.accessibility.UberOrderDetectionEngineTest" time="0.001"/>
+  <testcase name="keepsMarkedSevenHundredFiftyFare" classname="com.shyblack.shyblack_smart_ride_accepter.accessibility.UberOrderDetectionEngineTest" time="0.002"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

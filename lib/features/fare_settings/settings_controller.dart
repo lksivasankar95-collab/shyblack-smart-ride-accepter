@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/dependencies.dart';
 import '../../domain/entities/app_settings.dart';
 import '../../domain/entities/ride_platform.dart';
+import '../../core/compliance.dart';
 
 class SettingsController extends AsyncNotifier<AppSettings> {
   @override
@@ -60,7 +61,13 @@ class SettingsController extends AsyncNotifier<AppSettings> {
   Future<void> setAutomaticAcceptanceEnabled(bool enabled) async {
     final current = state.value;
     if (current == null) return;
-    await _persist(current.copyWith(automaticAcceptanceEnabled: enabled));
+    // Compliance: enabling is impossible while no platform authorization
+    // exists; disabling always works immediately.
+    await _persist(
+      current.copyWith(
+        automaticAcceptanceEnabled: kPlatformAcceptanceAuthorized && enabled,
+      ),
+    );
   }
 
   Future<void> setSecurePackages(Iterable<String> packages) async {

@@ -1,0 +1,8 @@
+[06:00:23] stay_on before=2
+[06:02:23] during off: mWakefulness=Awake pid=25255 fg=1 a11y=1
+[06:02:28] after wake: mWakefulness=Awake pid=25255 fg=1 a11y=1 stay_on restored=2
+12-11 06:00:23.578 I/screen_toggled( 3055): 1
+12-11 06:02:11.118 I/screen_toggled( 3055): 0
+12-11 06:02:19.042 I/screen_toggled( 3055): 1
+    mShowingDream=false mDreamingLockscreen=false
+    isKeyguardShowing=false

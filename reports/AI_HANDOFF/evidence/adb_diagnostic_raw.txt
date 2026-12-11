@@ -1,0 +1,32 @@
+### date
+2026-12-10T21:57:41+05:30
+### whoami / USERPROFILE / HOME / shell
+acer
+USERPROFILE=C:\Users\acer
+HOME=/c/Users/acer
+SHELL=/bin/bash.exe
+MSYSTEM=MINGW64
+TERM_PROGRAM=vscode
+### where adb
+C:\Users\acer\AppData\Local\Microsoft\WinGet\Packages\Google.PlatformTools_Microsoft.Winget.Source_8wekyb3d8bbwe\platform-tools\adb.exe
+### which -a adb (bash PATH)
+/c/Users/acer/AppData/Local/Microsoft/WinGet/Packages/Google.PlatformTools_Microsoft.Winget.Source_8wekyb3d8bbwe/platform-tools/adb
+### adb version
+Android Debug Bridge version 1.0.41
+Version 37.0.1-15733141
+Installed as C:\Users\acer\AppData\Local\Microsoft\WinGet\Packages\Google.PlatformTools_Microsoft.Winget.Source_8wekyb3d8bbwe\platform-tools\adb.exe
+Running on Windows 10.0.26200
+### adb devices -l
+List of devices attached
+ZN5224DQ2V             device product:mumba_gp model:moto_g57_power device:mumba transport_id:29
+
+### ADB/ANDROID env vars
+### ~/.android contents (names, sizes only)
+total 70
+drwxr-xr-x 1 acer 197121    0 Jul  5 09:38 .
+drwxr-xr-x 1 acer 197121    0 Dec 10 21:54 ..
+-rw-r--r-- 1 acer 197121 1732 Jul  5 09:08 adbkey
+-rw-r--r-- 1 acer 197121  712 Jul  5 09:08 adbkey.pub
+### adbkey.pub fingerprint (public key only)
+pub key comment: acer@RX-100
+MD5 fingerprint (as shown on phone): 65:88:40:51:3d:f6:8f:ae:df:74:21:38:cc:be:d6:73

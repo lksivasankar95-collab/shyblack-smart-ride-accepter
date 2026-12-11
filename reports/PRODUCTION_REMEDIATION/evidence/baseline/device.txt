@@ -1,0 +1,17 @@
+date: 2026-12-10T20:44:48+05:30
+17
+37
+motorola
+    versionCode=2 minSdk=28 targetSdk=36
+    versionName=1.0.0
+    lastUpdateTime=2026-12-10 19:39:47
+      firstInstallTime=2026-12-10 19:39:47
+package:/data/app/~~fKHJboX5eHNlb2oN3I3z0A==/com.shyblack.shyblack_smart_ride_accepter-pv6XVzG6zVnhK4nabYkwpA==/base.apk
+
+package:com.olacabs.oladriver
+package:com.ubercab
+package:com.google.android.apps.nbu.paisa.user
+package:com.ubercab.driver
+package:net.one97.paytm
+package:com.whatsapp
+package:com.rapido.rider

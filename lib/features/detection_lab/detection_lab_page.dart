@@ -132,6 +132,7 @@ class _SampleCardState extends ConsumerState<_SampleCard> {
   String? _error;
   String? _recognizedText;
   FareDecision? _decision;
+  Map<String, Object?>? _production;
 
   Future<void> _runOcr() async {
     if (_running) return;
@@ -140,6 +141,7 @@ class _SampleCardState extends ConsumerState<_SampleCard> {
       _error = null;
       _decision = null;
       _recognizedText = null;
+      _production = null;
     });
     try {
       final settings = await ref.read(settingsProvider.future);
@@ -155,10 +157,15 @@ class _SampleCardState extends ConsumerState<_SampleCard> {
         minimumFare: settings.minimumFare,
         maxPickupDistanceKm: settings.maxPickupDistanceKm,
       );
+      // Phase 4 parity: the same text through the production Kotlin path.
+      final production = await ref
+          .read(nativeBridgeProvider)
+          .evaluateOfferText(text: ocr.text, platform: widget.sample.platform);
       if (!mounted) return;
       setState(() {
         _recognizedText = ocr.text;
         _decision = decision;
+        _production = production;
       });
     } catch (error) {
       if (!mounted) return;
@@ -308,6 +315,19 @@ class _SampleCardState extends ConsumerState<_SampleCard> {
                     icon: Icons.error_outline_rounded,
                     color: AppColors.danger,
                     message: _error!,
+                  ),
+                ],
+                if (_production != null) ...[
+                  const SizedBox(height: 12),
+                  InfoBanner(
+                    icon: Icons.science_outlined,
+                    color: AppColors.info,
+                    message:
+                        'Production engine (SIMULATED): '
+                        '${_production!['eligibility']} · fare '
+                        '${_production!['fare'] ?? 'unknown'} · pickup '
+                        '${_production!['pickupDistanceKm'] ?? 'unknown'} km · '
+                        'automatic acceptance disabled',
                   ),
                 ],
                 if (decision != null) ...[

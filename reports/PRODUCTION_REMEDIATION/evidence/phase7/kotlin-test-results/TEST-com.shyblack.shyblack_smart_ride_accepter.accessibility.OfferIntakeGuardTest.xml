@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.shyblack.shyblack_smart_ride_accepter.accessibility.OfferIntakeGuardTest" tests="3" skipped="0" failures="0" errors="0" timestamp="2026-12-10T16:07:49.157Z" hostname="RX-100" time="0.02">
+  <properties/>
+  <testcase name="concurrent duplicate events allow one processor" classname="com.shyblack.shyblack_smart_ride_accepter.accessibility.OfferIntakeGuardTest" time="0.019"/>
+  <testcase name="processing requires running monitoring and matching package" classname="com.shyblack.shyblack_smart_ride_accepter.accessibility.OfferIntakeGuardTest" time="0.0"/>
+  <testcase name="stale accessibility events are expired" classname="com.shyblack.shyblack_smart_ride_accepter.accessibility.OfferIntakeGuardTest" time="0.001"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

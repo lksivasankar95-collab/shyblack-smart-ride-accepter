@@ -1,0 +1,12 @@
+2026-12-10T21:34:04+05:30
+mdns daemon version [adb discovery 0.0.0]
+List of discovered mdns services
+adb-unidentified	_adb._tcp	192.168.1.14:5555
+
+List of devices attached
+
+
+2026-12-10T21:44:48+05:30
+List of devices attached
+ZN5224DQ2V             device product:mumba_gp model:moto_g57_power device:mumba transport_id:15
+

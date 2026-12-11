@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/dependencies.dart';
+import '../../core/services/native_bridge.dart';
 import '../../domain/entities/app_settings.dart';
 import '../../domain/entities/monitoring_state.dart';
 import '../../domain/entities/ride_platform.dart';
@@ -14,6 +15,11 @@ class MonitoringController extends Notifier<MonitoringState> {
   Timer? _timer;
   bool _syncing = false;
   int _generation = 0;
+  // M6 reconciliation: native is authoritative for production auto accept
+  // (it is forced OFF after reboot/update). These guard against reading a
+  // snapshot that predates a push from this controller.
+  int _pushSeq = 0;
+  int _pushesInFlight = 0;
 
   @override
   MonitoringState build() {
@@ -55,8 +61,9 @@ class MonitoringController extends Notifier<MonitoringState> {
     }
 
     final bridge = ref.read(nativeBridgeProvider);
-    await _pushSettings(settings);
+    final settingsApplied = await _pushSettings(settings);
     if (generation != _generation) return false;
+    if (!settingsApplied) return false;
     final started = await bridge.startMonitoring();
     if (generation != _generation) return false;
     if (!started) {
@@ -102,18 +109,38 @@ class MonitoringController extends Notifier<MonitoringState> {
   }
 
   Future<void> pause() async {
-    await ref.read(nativeBridgeProvider).pauseMonitoring();
+    await _guard(() => ref.read(nativeBridgeProvider).pauseMonitoring());
     await syncNow();
   }
 
   Future<void> resume() async {
-    await ref.read(nativeBridgeProvider).resumeMonitoring();
+    await _guard(() => ref.read(nativeBridgeProvider).resumeMonitoring());
     await syncNow();
   }
 
   Future<void> setUpiProtectionActive(bool active) async {
-    await ref.read(nativeBridgeProvider).setUpiProtectionActive(active);
+    await _guard(
+      () => ref.read(nativeBridgeProvider).setUpiProtectionActive(active),
+    );
     await syncNow();
+  }
+
+  /// M6: safety-relevant native calls surface failures in the UI instead of
+  /// being swallowed. Returns false when Android rejected the call.
+  Future<bool> _guard(Future<void> Function() call) async {
+    try {
+      await call();
+      if (state.bridgeError != null) {
+        state = state.copyWith(clearBridgeError: true);
+      }
+      return true;
+    } on NativeBridgeException catch (error) {
+      state = state.copyWith(
+        bridgeError: 'Android did not apply the change: $error',
+        message: 'Android did not apply the change: $error',
+      );
+      return false;
+    }
   }
 
   Future<void> resumeFromUpiProtection() async {
@@ -125,7 +152,13 @@ class MonitoringController extends Notifier<MonitoringState> {
     _generation++;
     _timer?.cancel();
     _timer = null;
-    await ref.read(nativeBridgeProvider).stopMonitoring();
+    final stopped = await _guard(
+      () => ref.read(nativeBridgeProvider).stopMonitoring(),
+    );
+    if (!stopped) {
+      await syncNow();
+      return;
+    }
     state = state.copyWith(
       status: MonitoringStatus.stopped,
       message: 'Monitoring stopped. No offers will be processed.',
@@ -141,15 +174,27 @@ class MonitoringController extends Notifier<MonitoringState> {
     final generation = _generation;
     final bridge = ref.read(nativeBridgeProvider);
     try {
+      final pushSeqBefore = _pushSeq;
       final snapshot = await bridge.getMonitoringSnapshot();
       if (generation != _generation) return;
+      await _reconcileAutoAccept(snapshot, pushSeqBefore);
       final pending = await bridge.getPendingDetections();
       if (generation != _generation) return;
+      final offers = ref.read(offersProvider.notifier);
       if (pending.isNotEmpty) {
-        await ref.read(offersProvider.notifier).addDetections(pending);
+        // H4: acknowledge only after the SQLite transactions committed. If
+        // insertion throws, nothing is acknowledged and Android redelivers.
+        await offers.addDetections(pending);
         await bridge.acknowledgeDetections(
           pending.map((detection) => detection.id).toList(growable: false),
         );
+      }
+      // H4: acceptance-state changes arrive as durable native events, even
+      // when the detection itself was acknowledged earlier.
+      final stateEvents = await bridge.getPendingStateEvents();
+      if (stateEvents.isNotEmpty) {
+        final applied = await offers.applyStateEvents(stateEvents);
+        await bridge.acknowledgeStateEvents(applied);
       }
       if (generation != _generation) return;
 
@@ -171,6 +216,9 @@ class MonitoringController extends Notifier<MonitoringState> {
         overlayVisible: snapshot.overlayVisible,
         upiProtectionActive: snapshot.upiProtectionActive,
         secureAppActive: snapshot.secureAppActive,
+        nativeAutoAcceptEnabled: snapshot.productionAutoAcceptEnabled,
+        complianceAuthorized: snapshot.complianceAuthorized,
+        bridgeError: state.bridgeError,
       );
 
       if (status == MonitoringStatus.running ||
@@ -191,19 +239,51 @@ class MonitoringController extends Notifier<MonitoringState> {
     }
   }
 
-  Future<void> _pushSettings(AppSettings settings) async {
+  /// Native turned production auto accept OFF (reboot/update restore, kill
+  /// switch): mirror it in the stored setting so a later push can never turn
+  /// it back ON silently. Never turns auto accept ON.
+  Future<void> _reconcileAutoAccept(
+    NativeMonitoringSnapshot snapshot,
+    int pushSeqBefore,
+  ) async {
+    if (snapshot.productionAutoAcceptEnabled) return;
+    if (_pushesInFlight > 0 || _pushSeq != pushSeqBefore) return;
+    final current = ref.read(settingsProvider).value;
+    if (current == null || !current.automaticAcceptanceEnabled) return;
+    await ref
+        .read(settingsProvider.notifier)
+        .setAutomaticAcceptanceEnabled(false);
+  }
+
+  Future<bool> _pushSettings(AppSettings settings) async {
     final bridge = ref.read(nativeBridgeProvider);
-    await bridge.syncSettings(
-      minimumFare: settings.minimumFare,
-      maxPickupDistanceKm: settings.maxPickupDistanceKm,
-      platforms: settings.enabledPlatforms,
-      notificationsEnabled: settings.notificationsEnabled,
-      overlayEnabled: settings.overlayEnabled,
-      securePackages: settings.securePackages,
-      upiProtectionEnabled: settings.upiProtectionEnabled,
-      automaticAcceptanceEnabled: settings.automaticAcceptanceEnabled,
+    _pushSeq++;
+    _pushesInFlight++;
+    try {
+      return await _pushSettingsNow(bridge, settings);
+    } finally {
+      _pushesInFlight--;
+    }
+  }
+
+  Future<bool> _pushSettingsNow(
+    NativeBridge bridge,
+    AppSettings settings,
+  ) async {
+    final applied = await _guard(
+      () => bridge.syncSettings(
+        minimumFare: settings.minimumFare,
+        maxPickupDistanceKm: settings.maxPickupDistanceKm,
+        platforms: settings.enabledPlatforms,
+        notificationsEnabled: settings.notificationsEnabled,
+        overlayEnabled: settings.overlayEnabled,
+        securePackages: settings.securePackages,
+        upiProtectionEnabled: settings.upiProtectionEnabled,
+        automaticAcceptanceEnabled: settings.automaticAcceptanceEnabled,
+      ),
     );
     await bridge.setOverlayEnabled(settings.overlayEnabled);
+    return applied;
   }
 
   void _ensureTimer() {

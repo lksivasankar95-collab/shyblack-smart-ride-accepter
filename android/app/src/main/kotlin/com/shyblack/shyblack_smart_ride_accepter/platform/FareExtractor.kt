@@ -28,6 +28,7 @@ object FareExtractor {
         """(?:₹|ரூபாய்|ரூ\.?|rs\.?|inr|rupees?)\s*([0-9][0-9,]*(?:\.[0-9]{1,2})?)""",
         RegexOption.IGNORE_CASE,
     )
+    private val addOnJoiner = Regex("""\s*\+\s*""")
     private val currencyAfter = Regex(
         """([0-9][0-9,]*(?:\.[0-9]{1,2})?)\s*(?:₹|ரூபாய்|ரூ\.?|rs\.?|inr|rupees?)""",
         RegexOption.IGNORE_CASE,
@@ -119,10 +120,23 @@ object FareExtractor {
 
     fun extract(text: String): FareReading = extract(text, fareKeywords = emptyList())
 
-    fun extract(text: String, platform: RidePlatform): FareReading =
-        extract(text, platform.fareKeywords)
+    /**
+     * [allowMisreadRecovery] (M2): the "7 NNN" rupee-glyph recovery is an OCR
+     * correction. Accessibility-tree text carries the real "₹" character, so
+     * the accessibility path disables recovery and a literal 7 is never
+     * reinterpreted as a currency glyph.
+     */
+    fun extract(
+        text: String,
+        platform: RidePlatform,
+        allowMisreadRecovery: Boolean = true,
+    ): FareReading = extract(text, platform.fareKeywords, allowMisreadRecovery)
 
-    fun extract(text: String, fareKeywords: List<String>): FareReading {
+    fun extract(
+        text: String,
+        fareKeywords: List<String>,
+        allowMisreadRecovery: Boolean = true,
+    ): FareReading {
         if (text.isBlank()) {
             return FareReading(null, 0.0, "Empty screen text")
         }
@@ -161,11 +175,11 @@ object FareExtractor {
         }
 
         val markedPaise = candidates.map { it.farePaise }.toSet()
-        val recovery = RupeeMisreadRecovery.analyze(
-            normalized,
-            markedPaise,
-            markedRanges,
-        )
+        val recovery = if (allowMisreadRecovery) {
+            RupeeMisreadRecovery.analyze(normalized, markedPaise, markedRanges)
+        } else {
+            RupeeMisreadRecovery.Result.EMPTY
+        }
         for (recovered in recovery.recovered) {
             if (occupied.add(recovered.range.first)) {
                 candidates.add(
@@ -241,7 +255,19 @@ object FareExtractor {
             candidate.score = score
         }
 
+        // "₹50 + ₹25": an amount joined to the previous one by "+" is an
+        // add-on (bonus/incentive), not a competing fare. Only the base is
+        // compared with the minimum, which can never raise a fare above it.
+        val ordered = candidates.sortedBy { it.start }
+        val addOnStarts = ordered.zipWithNext()
+            .filter { (base, addOn) ->
+                addOn.start >= base.end &&
+                    addOnJoiner.matches(normalized.substring(base.end, addOn.start))
+            }
+            .map { it.second.start }
+            .toSet()
         val usable = candidates
+            .filter { it.start !in addOnStarts }
             .filter { it.score > 0 }
             .sortedWith(compareByDescending<Candidate> { it.score }.thenBy { it.fare })
 

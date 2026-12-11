@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.shyblack.shyblack_smart_ride_accepter.platform.FareExtractorTest" tests="26" skipped="0" failures="0" errors="0" timestamp="2026-12-10T15:46:19.655Z" hostname="RX-100" time="0.036">
+  <properties/>
+  <testcase name="negative keywords disqualify cashback and wallet amounts" classname="com.shyblack.shyblack_smart_ride_accepter.platform.FareExtractorTest" time="0.011"/>
+  <testcase name="currency and accept fallback is an offer" classname="com.shyblack.shyblack_smart_ride_accepter.platform.FareExtractorTest" time="0.002"/>
+  <testcase name="expired offer screens are rejected" classname="com.shyblack.shyblack_smart_ride_accepter.platform.FareExtractorTest" time="0.0"/>
+  <testcase name="uncorroborated glued glyph fails closed" classname="com.shyblack.shyblack_smart_ride_accepter.platform.FareExtractorTest" time="0.001"/>
+  <testcase name="fare below minimum is ignored" classname="com.shyblack.shyblack_smart_ride_accepter.platform.FareExtractorTest" time="0.002"/>
+  <testcase name="decimal fares keep exact paise" classname="com.shyblack.shyblack_smart_ride_accepter.platform.FareExtractorTest" time="0.001"/>
+  <testcase name="conflicting primary fares fail closed" classname="com.shyblack.shyblack_smart_ride_accepter.platform.FareExtractorTest" time="0.001"/>
+  <testcase name="invalid fare value is rejected" classname="com.shyblack.shyblack_smart_ride_accepter.platform.FareExtractorTest" time="0.0"/>
+  <testcase name="pickup charge is not treated as total fare" classname="com.shyblack.shyblack_smart_ride_accepter.platform.FareExtractorTest" time="0.001"/>
+  <testcase name="Tamil offer and rupee text are parsed" classname="com.shyblack.shyblack_smart_ride_accepter.platform.FareExtractorTest" time="0.002"/>
+  <testcase name="per-kilometre rate is not treated as total fare" classname="com.shyblack.shyblack_smart_ride_accepter.platform.FareExtractorTest" time="0.002"/>
+  <testcase name="Tamil currency after amount is parsed" classname="com.shyblack.shyblack_smart_ride_accepter.platform.FareExtractorTest" time="0.001"/>
+  <testcase name="mandatory paise matrix for configured minimums" classname="com.shyblack.shyblack_smart_ride_accepter.platform.FareExtractorTest" time="0.0"/>
+  <testcase name="decimal fare is parsed" classname="com.shyblack.shyblack_smart_ride_accepter.platform.FareExtractorTest" time="0.001"/>
+  <testcase name="marked fare is never stripped" classname="com.shyblack.shyblack_smart_ride_accepter.platform.FareExtractorTest" time="0.0"/>
+  <testcase name="passenger apps are never driver platforms" classname="com.shyblack.shyblack_smart_ride_accepter.platform.FareExtractorTest" time="0.001"/>
+  <testcase name="missing fare is rejected" classname="com.shyblack.shyblack_smart_ride_accepter.platform.FareExtractorTest" time="0.001"/>
+  <testcase name="low confidence reading is rejected" classname="com.shyblack.shyblack_smart_ride_accepter.platform.FareExtractorTest" time="0.0"/>
+  <testcase name="fare exactly equal to minimum is eligible" classname="com.shyblack.shyblack_smart_ride_accepter.platform.FareExtractorTest" time="0.0"/>
+  <testcase name="promotional amount is not selected as fare" classname="com.shyblack.shyblack_smart_ride_accepter.platform.FareExtractorTest" time="0.001"/>
+  <testcase name="spaced rupee glyph is recovered in generic extraction" classname="com.shyblack.shyblack_smart_ride_accepter.platform.FareExtractorTest" time="0.001"/>
+  <testcase name="platform identification maps known packages" classname="com.shyblack.shyblack_smart_ride_accepter.platform.FareExtractorTest" time="0.0"/>
+  <testcase name="supports rs and inr prefixes and grouped amounts" classname="com.shyblack.shyblack_smart_ride_accepter.platform.FareExtractorTest" time="0.002"/>
+  <testcase name="fare above minimum is eligible" classname="com.shyblack.shyblack_smart_ride_accepter.platform.FareExtractorTest" time="0.0"/>
+  <testcase name="total fare is preferred over driver earnings" classname="com.shyblack.shyblack_smart_ride_accepter.platform.FareExtractorTest" time="0.001"/>
+  <testcase name="offer screen detection requires strong evidence" classname="com.shyblack.shyblack_smart_ride_accepter.platform.FareExtractorTest" time="0.002"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

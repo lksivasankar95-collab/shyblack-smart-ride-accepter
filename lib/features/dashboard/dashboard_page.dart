@@ -17,6 +17,7 @@ import '../permissions/permissions_page.dart';
 import '../platform_selection/platform_selection_page.dart';
 import '../settings/settings_page.dart';
 import '../upi_safety/upi_safety_page.dart';
+import '../../core/compliance.dart';
 
 class DashboardPage extends ConsumerWidget {
   const DashboardPage({super.key});
@@ -220,7 +221,7 @@ class DashboardPage extends ConsumerWidget {
                           ),
                           SizedBox(height: 4),
                           Text(
-                            'Screen text is parsed on your phone. No screenshots are stored or uploaded. Automatic decisions are opt-in and real actions remain separately safety-gated.',
+                            Disclosures.dataHandling,
                             style: TextStyle(
                               fontSize: 11.5,
                               height: 1.45,

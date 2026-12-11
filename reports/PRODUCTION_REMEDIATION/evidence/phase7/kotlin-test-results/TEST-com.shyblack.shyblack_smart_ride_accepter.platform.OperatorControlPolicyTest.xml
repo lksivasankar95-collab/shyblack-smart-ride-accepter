@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.shyblack.shyblack_smart_ride_accepter.platform.OperatorControlPolicyTest" tests="2" skipped="0" failures="0" errors="0" timestamp="2026-12-10T16:07:52.960Z" hostname="RX-100" time="0.002">
+  <properties/>
+  <testcase name="debug builds retain isolated operator test controls" classname="com.shyblack.shyblack_smart_ride_accepter.platform.OperatorControlPolicyTest" time="0.002"/>
+  <testcase name="release builds reject exported activity control extras" classname="com.shyblack.shyblack_smart_ride_accepter.platform.OperatorControlPolicyTest" time="0.0"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

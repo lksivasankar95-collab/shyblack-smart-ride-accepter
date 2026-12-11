@@ -1,13 +1,24 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/dependencies.dart';
+import '../../core/services/native_bridge.dart';
 import '../../domain/entities/detection_event.dart';
 import '../../domain/entities/ride_offer.dart';
+import '../../domain/repositories/ride_offer_repository.dart';
 
 class OffersController extends AsyncNotifier<List<RideOffer>> {
+  /// Offers are kept for 30 days; addresses are removed after 7 days.
+  static const Duration historyRetention = Duration(days: 30);
+  static const Duration addressRetention = Duration(days: 7);
+
   @override
   Future<List<RideOffer>> build() async {
     final repository = await ref.watch(offersRepositoryProvider.future);
+    final now = DateTime.now();
+    await repository.applyRetention(
+      deleteBefore: now.subtract(historyRetention),
+      redactBefore: now.subtract(addressRetention),
+    );
     return repository.query(limit: 300);
   }
 
@@ -29,6 +40,47 @@ class OffersController extends AsyncNotifier<List<RideOffer>> {
       await refresh();
     }
     return added;
+  }
+
+  /// Applies durable native state events; returns the event ids that may be
+  /// acknowledged (committed, or permanently not applicable).
+  Future<List<String>> applyStateEvents(
+    Iterable<NativeStateEvent> events, {
+    DateTime? now,
+  }) async {
+    final repository = await ref.read(offersRepositoryProvider.future);
+    final clock = now ?? DateTime.now();
+    final acknowledged = <String>[];
+    var changed = false;
+    for (final event in events) {
+      final state = AcceptanceState.values
+          .where((value) => value.name == event.state)
+          .firstOrNull;
+      if (state == null || event.recordId.isEmpty) {
+        acknowledged.add(event.eventId);
+        continue;
+      }
+      final result = await repository.applyNativeState(
+        id: event.recordId,
+        state: state,
+      );
+      switch (result) {
+        case NativeStateApplyResult.applied:
+          changed = true;
+          acknowledged.add(event.eventId);
+        case NativeStateApplyResult.ignored:
+          acknowledged.add(event.eventId);
+        case NativeStateApplyResult.missing:
+          // The detection may not be ingested yet; keep the event unless it
+          // is too old to ever match (test-mode or purged records).
+          final age = clock.difference(
+            DateTime.fromMillisecondsSinceEpoch(event.at),
+          );
+          if (age > const Duration(hours: 24)) acknowledged.add(event.eventId);
+      }
+    }
+    if (changed) await refresh();
+    return acknowledged;
   }
 
   Future<void> setDriverConfirmation(

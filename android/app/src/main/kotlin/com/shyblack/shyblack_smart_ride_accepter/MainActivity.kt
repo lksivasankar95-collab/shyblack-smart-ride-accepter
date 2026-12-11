@@ -18,19 +18,21 @@ import androidx.core.app.ActivityCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
 import com.shyblack.shyblack_smart_ride_accepter.accessibility.AutoAcceptPolicy
+import com.shyblack.shyblack_smart_ride_accepter.accessibility.OfferEvaluator
 import com.shyblack.shyblack_smart_ride_accepter.accessibility.ShyBlackAccessibilityService
 import com.shyblack.shyblack_smart_ride_accepter.database.DetectionStore
+import com.shyblack.shyblack_smart_ride_accepter.platform.ComplianceGate
 import com.shyblack.shyblack_smart_ride_accepter.platform.RidePlatform
 import com.shyblack.shyblack_smart_ride_accepter.platform.OperatorControlPolicy
 import com.shyblack.shyblack_smart_ride_accepter.platform.SecureAppPolicy
 import com.shyblack.shyblack_smart_ride_accepter.service.MonitoringActions
 import com.shyblack.shyblack_smart_ride_accepter.service.MonitoringForegroundService
+import com.shyblack.shyblack_smart_ride_accepter.service.MonitoringStatusPolicy
 import com.shyblack.shyblack_smart_ride_accepter.service.NotificationHelper
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodCall
 import io.flutter.plugin.common.MethodChannel
-import io.flutter.plugin.common.EventChannel
 import org.json.JSONArray
 import org.json.JSONObject
 import java.security.MessageDigest
@@ -40,7 +42,7 @@ class MainActivity : FlutterActivity() {
 
     override fun onCreate(savedInstanceState: android.os.Bundle?) {
         super.onCreate(savedInstanceState)
-        store = DetectionStore(this)
+        store = DetectionStore.get(this)
         NotificationHelper.ensureChannels(this)
         applyControlIntent(intent)
     }
@@ -64,18 +66,6 @@ class MainActivity : FlutterActivity() {
                 result.error("native_error", error.message, null)
             }
         }
-        EventChannel(
-            flutterEngine.dartExecutor.binaryMessenger,
-            EVENTS_CHANNEL_NAME,
-        ).setStreamHandler(object : EventChannel.StreamHandler {
-            override fun onListen(arguments: Any?, events: EventChannel.EventSink?) {
-                ShyBlackAccessibilityService.setEventSink(events)
-            }
-
-            override fun onCancel(arguments: Any?) {
-                ShyBlackAccessibilityService.setEventSink(null)
-            }
-        })
     }
 
     private fun handleMethodCall(call: MethodCall, result: MethodChannel.Result) {
@@ -149,8 +139,10 @@ class MainActivity : FlutterActivity() {
                         ?: SecureAppPolicy.defaultPackages,
                 )
                 val protectedMode = call.argument<Boolean>("upiProtectionEnabled") ?: true
-                val automaticAcceptance =
-                    call.argument<Boolean>("automaticAcceptanceEnabled") ?: false
+                // M6: OFF->ON only right after the confirmation dialog.
+                val automaticAcceptance = store.resolveAutomaticAcceptanceRequest(
+                    call.argument<Boolean>("automaticAcceptanceEnabled") ?: false,
+                )
                 val maxPickupDistanceKm =
                     (call.argument<Any>("maxPickupDistanceKm") as? Number)?.toDouble()
                 store.saveSettings(
@@ -166,6 +158,11 @@ class MainActivity : FlutterActivity() {
                 )
                 ShyBlackAccessibilityService.refreshEventFilter()
                 refreshServiceIfRunning()
+                result.success(null)
+            }
+
+            "armAutomaticAcceptance" -> {
+                store.armAutomaticAcceptanceEnable()
                 result.success(null)
             }
 
@@ -234,6 +231,11 @@ class MainActivity : FlutterActivity() {
                             ),
                         "secureAppActive" to store.isSecureAppActive(),
                         "secureAppPackage" to store.secureAppPackage(),
+                        // M6: the UI shows the native (authoritative) value.
+                        "productionAutoAcceptEnabled" to settings.automaticAcceptanceEnabled,
+                        "complianceAuthorized" to ComplianceGate.PLATFORM_ACCEPTANCE_AUTHORIZED,
+                        "complianceStatus" to ComplianceGate.STATUS_LABEL,
+                        "accessibilityConnected" to isAccessibilityServiceEnabled(),
                     ),
                 )
             }
@@ -246,8 +248,39 @@ class MainActivity : FlutterActivity() {
                 val ids = call.argument<List<*>>("ids")
                     ?.mapNotNull { it as? String }
                     ?: emptyList()
-                store.removePending(ids)
-                result.success(null)
+                // H4: Flutter calls this only after its SQLite transaction
+                // committed; the count lets it verify the acknowledgement.
+                result.success(store.removePending(ids))
+            }
+
+            "getPendingStateEvents" -> result.success(store.peekStateEvents())
+
+            // Detection Lab: evaluates text with the production Kotlin
+            // policies (OfferEvaluator). SIMULATED: no platform interaction.
+            "evaluateOfferText" -> {
+                val text = call.argument<String>("text").orEmpty()
+                val platform = RidePlatform.fromWireName(call.argument<String>("platform") ?: "")
+                if (platform == null) {
+                    result.error("bad_platform", "Unknown platform", null)
+                } else {
+                    val settings = store.loadSettings()
+                    result.success(
+                        OfferEvaluator.evaluateText(
+                            text = text,
+                            platform = platform,
+                            minimumFarePaise = settings.minimumFarePaise,
+                            maxPickupDistanceKm = settings.maxPickupDistanceKm,
+                            ocrSource = call.argument<Boolean>("ocr") ?: true,
+                        ),
+                    )
+                }
+            }
+
+            "acknowledgeStateEvents" -> {
+                val ids = call.argument<List<*>>("ids")
+                    ?.mapNotNull { it as? String }
+                    ?: emptyList()
+                result.success(store.acknowledgeStateEvents(ids))
             }
 
             "enableAutoAcceptTestMode" -> {
@@ -276,8 +309,15 @@ class MainActivity : FlutterActivity() {
             }
 
             "dumpAutoAcceptState" -> {
-                dumpAutoAcceptState()
-                result.success(null)
+                // Privacy: the dump writes detection data to logcat, so it is
+                // available only in debuggable builds.
+                val debuggable = applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE != 0
+                if (!OperatorControlPolicy.allowsIntentControls(debuggable)) {
+                    result.error("not_available", "Debug builds only", null)
+                } else {
+                    dumpAutoAcceptState()
+                    result.success(null)
+                }
             }
 
             else -> result.notImplemented()
@@ -293,13 +333,15 @@ class MainActivity : FlutterActivity() {
             store.setManualUpiProtection(false)
             ShyBlackAccessibilityService.onUpiProtectionChanged()
         }
-        val status = store.status()
-        if (status == DetectionStore.STATUS_RUNNING ||
-            status == DetectionStore.STATUS_PAUSED ||
-            status == DetectionStore.STATUS_STARTING
-        ) {
-            refreshServiceIfRunning()
-            return true
+        // M8: a stale STARTING/RUNNING status without a live service is
+        // restarted instead of being treated as already active forever.
+        when (MonitoringStatusPolicy.startAction(store.status(), store.isServiceAlive())) {
+            MonitoringStatusPolicy.StartAction.ALREADY_ACTIVE,
+            MonitoringStatusPolicy.StartAction.REFRESH_SERVICE -> {
+                refreshServiceIfRunning()
+                return true
+            }
+            MonitoringStatusPolicy.StartAction.START_SERVICE -> Unit
         }
         store.setStatus(DetectionStore.STATUS_STARTING)
         val intent = Intent(this, MonitoringForegroundService::class.java)
@@ -560,7 +602,6 @@ class MainActivity : FlutterActivity() {
 
     companion object {
         private const val CHANNEL_NAME = "com.shyblack.ride/control"
-        private const val EVENTS_CHANNEL_NAME = "com.shyblack.ride/events"
         private const val NOTIFICATION_PERMISSION_REQUEST = 9001
         private const val TEST_TAG = "ShyBlackAutoAcceptTest"
         private const val DATABASE_NAME = "shyblack_smart_ride.db"

@@ -22,3 +22,10 @@
 -keep class com.google.android.gms.internal.mlkit_vision_text_bundled_common.** { *; }
 -keepnames class com.google.mlkit.** { *; }
 -keepattributes Signature,InnerClasses,EnclosingMethod,*Annotation*
+
+# Privacy: strip debug/verbose logging (window, OCR and offer diagnostics)
+# from release builds. Info/warning logs carry no screen text.
+-assumenosideeffects class android.util.Log {
+    public static int d(...);
+    public static int v(...);
+}

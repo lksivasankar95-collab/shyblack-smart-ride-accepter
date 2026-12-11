@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.shyblack.shyblack_smart_ride_accepter.accessibility.MediumFixRegressionTest" tests="21" skipped="0" failures="0" errors="0" timestamp="2026-12-10T15:46:19.367Z" hostname="RX-100" time="0.121">
+  <properties/>
+  <testcase name="minimum fare label still excludes an amount" classname="com.shyblack.shyblack_smart_ride_accepter.accessibility.MediumFixRegressionTest" time="0.053"/>
+  <testcase name="uber fare sharing a line with a duration is still read" classname="com.shyblack.shyblack_smart_ride_accepter.accessibility.MediumFixRegressionTest" time="0.002"/>
+  <testcase name="spaced misread needs supporting context" classname="com.shyblack.shyblack_smart_ride_accepter.accessibility.MediumFixRegressionTest" time="0.017"/>
+  <testcase name="a single unlabelled distance is unknown not pickup" classname="com.shyblack.shyblack_smart_ride_accepter.accessibility.MediumFixRegressionTest" time="0.008"/>
+  <testcase name="several distinct candidates are ambiguous" classname="com.shyblack.shyblack_smart_ride_accepter.accessibility.MediumFixRegressionTest" time="0.005"/>
+  <testcase name="classification uses only the offer platform texts" classname="com.shyblack.shyblack_smart_ride_accepter.accessibility.MediumFixRegressionTest" time="0.001"/>
+  <testcase name="street number after a literal 7 is not a fare" classname="com.shyblack.shyblack_smart_ride_accepter.accessibility.MediumFixRegressionTest" time="0.001"/>
+  <testcase name="trip request header is not a drop label" classname="com.shyblack.shyblack_smart_ride_accepter.accessibility.MediumFixRegressionTest" time="0.0"/>
+  <testcase name="words containing drop or trip are not route labels" classname="com.shyblack.shyblack_smart_ride_accepter.accessibility.MediumFixRegressionTest" time="0.001"/>
+  <testcase name="identical offer that reappears after the gap is new" classname="com.shyblack.shyblack_smart_ride_accepter.accessibility.MediumFixRegressionTest" time="0.0"/>
+  <testcase name="spaced seven before a duration or distance is not a fare" classname="com.shyblack.shyblack_smart_ride_accepter.accessibility.MediumFixRegressionTest" time="0.0"/>
+  <testcase name="negative or cancel labels are never accept controls" classname="com.shyblack.shyblack_smart_ride_accepter.accessibility.MediumFixRegressionTest" time="0.001"/>
+  <testcase name="changed route is a different offer" classname="com.shyblack.shyblack_smart_ride_accepter.accessibility.MediumFixRegressionTest" time="0.008"/>
+  <testcase name="unlabelled row after the drop row is not pickup" classname="com.shyblack.shyblack_smart_ride_accepter.accessibility.MediumFixRegressionTest" time="0.0"/>
+  <testcase name="platform specific confirmation needs two independent phrases" classname="com.shyblack.shyblack_smart_ride_accepter.accessibility.MediumFixRegressionTest" time="0.001"/>
+  <testcase name="generic call or message controls do not confirm" classname="com.shyblack.shyblack_smart_ride_accepter.accessibility.MediumFixRegressionTest" time="0.001"/>
+  <testcase name="allowlisted accept labels are recognised" classname="com.shyblack.shyblack_smart_ride_accepter.accessibility.MediumFixRegressionTest" time="0.001"/>
+  <testcase name="offer still visible stays a duplicate" classname="com.shyblack.shyblack_smart_ride_accepter.accessibility.MediumFixRegressionTest" time="0.0"/>
+  <testcase name="loose decimal followed by a unit is never a fare" classname="com.shyblack.shyblack_smart_ride_accepter.accessibility.MediumFixRegressionTest" time="0.001"/>
+  <testcase name="identity digest is stable and hides addresses" classname="com.shyblack.shyblack_smart_ride_accepter.accessibility.MediumFixRegressionTest" time="0.003"/>
+  <testcase name="accessibility text never applies misread recovery" classname="com.shyblack.shyblack_smart_ride_accepter.accessibility.MediumFixRegressionTest" time="0.011"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

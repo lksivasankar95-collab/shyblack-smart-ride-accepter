@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.shyblack.shyblack_smart_ride_accepter.accessibility.ActionLabelPolicyTest" tests="5" skipped="0" failures="0" errors="0" timestamp="2026-12-10T13:59:56.424Z" hostname="RX-100" time="0.014">
+  <properties/>
+  <testcase name="recognises latin labels" classname="com.shyblack.shyblack_smart_ride_accepter.accessibility.ActionLabelPolicyTest" time="0.003"/>
+  <testcase name="rejects non-action labels" classname="com.shyblack.shyblack_smart_ride_accepter.accessibility.ActionLabelPolicyTest" time="0.008"/>
+  <testcase name="recognises the tamil accept label" classname="com.shyblack.shyblack_smart_ride_accepter.accessibility.ActionLabelPolicyTest" time="0.001"/>
+  <testcase name="rejects long sentences that merely contain an action word" classname="com.shyblack.shyblack_smart_ride_accepter.accessibility.ActionLabelPolicyTest" time="0.0"/>
+  <testcase name="tamil accept token must match whole token" classname="com.shyblack.shyblack_smart_ride_accepter.accessibility.ActionLabelPolicyTest" time="0.001"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

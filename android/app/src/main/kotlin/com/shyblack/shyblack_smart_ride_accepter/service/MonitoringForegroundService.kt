@@ -36,7 +36,7 @@ class MonitoringForegroundService : Service() {
 
     override fun onCreate() {
         super.onCreate()
-        store = DetectionStore(this)
+        store = DetectionStore.get(this)
         val wasActive = store.status() == DetectionStore.STATUS_RUNNING ||
             store.status() == DetectionStore.STATUS_PAUSED
         store.recordServiceStart(restart = wasActive)
@@ -80,7 +80,13 @@ class MonitoringForegroundService : Service() {
             MonitoringActions.ACTION_REFRESH -> refresh()
             MonitoringActions.ACTION_RESTORE -> {
                 Log.i(TAG, "restore-request status=${store.status()}")
-                startMonitoring(explicit = false)
+                // A restore never overrides a driver's explicit stop.
+                when (store.status()) {
+                    DetectionStore.STATUS_RUNNING,
+                    DetectionStore.STATUS_STARTING -> startMonitoring(explicit = false)
+                    DetectionStore.STATUS_PAUSED -> refresh()
+                    else -> stopSelf()
+                }
             }
             null -> {
                 when (store.status()) {
@@ -149,6 +155,9 @@ class MonitoringForegroundService : Service() {
             stopSelf()
             return
         }
+        // M8: this service is alive, so a STARTING status is confirmed.
+        val confirmed = MonitoringStatusPolicy.onServiceConfirmed(status)
+        if (confirmed != status) store.setStatus(confirmed)
         updateForeground()
         syncOverlay(store.loadSettings())
     }

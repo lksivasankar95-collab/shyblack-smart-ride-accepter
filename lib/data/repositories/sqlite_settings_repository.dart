@@ -3,6 +3,7 @@ import 'package:sqflite/sqflite.dart';
 import '../../domain/entities/app_settings.dart';
 import '../../domain/entities/ride_platform.dart';
 import '../../domain/repositories/settings_repository.dart';
+import '../../core/compliance.dart';
 
 class SqliteSettingsRepository implements SettingsRepository {
   SqliteSettingsRepository(this._db);
@@ -33,7 +34,8 @@ class SqliteSettingsRepository implements SettingsRepository {
       values['max_pickup_distance_km'] ?? '',
     );
     final maxPickupDistanceKm =
-        storedPickupKm != null && AppSettings.isValidPickupDistance(storedPickupKm)
+        storedPickupKm != null &&
+            AppSettings.isValidPickupDistance(storedPickupKm)
         ? storedPickupKm
         : AppSettings.defaultMaxPickupDistanceKm;
 
@@ -47,7 +49,9 @@ class SqliteSettingsRepository implements SettingsRepository {
       overlayEnabled: values['overlay_enabled'] != 'false',
       securePackages: securePackages,
       upiProtectionEnabled: values['upi_protection_enabled'] != 'false',
+      // Compliance: a stored 'true' from an older build is never honoured.
       automaticAcceptanceEnabled:
+          kPlatformAcceptanceAuthorized &&
           values['automatic_acceptance_enabled'] == 'true',
     );
   }
@@ -76,7 +80,8 @@ class SqliteSettingsRepository implements SettingsRepository {
       put('upi_protection_enabled', settings.upiProtectionEnabled.toString());
       put(
         'automatic_acceptance_enabled',
-        settings.automaticAcceptanceEnabled.toString(),
+        (kPlatformAcceptanceAuthorized && settings.automaticAcceptanceEnabled)
+            .toString(),
       );
       await batch.commit(noResult: true);
     });

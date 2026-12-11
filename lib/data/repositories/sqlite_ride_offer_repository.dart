@@ -21,7 +21,10 @@ class SqliteRideOfferRepository implements RideOfferRepository {
   @override
   Future<bool> insertIfNew(
     RideOffer offer, {
-    Duration window = const Duration(seconds: 120),
+    // M7: native dedupe already suppresses a card while it stays visible;
+    // this window only absorbs redelivery, so a legitimate identical offer
+    // shown again later is kept.
+    Duration window = const Duration(seconds: 30),
   }) async {
     return _db.transaction((txn) async {
       final since = offer.detectedAt.subtract(window).millisecondsSinceEpoch;
@@ -152,6 +155,75 @@ class SqliteRideOfferRepository implements RideOfferRepository {
       where: 'id = ?',
       whereArgs: [id],
     );
+  }
+
+  @override
+  Future<int> applyRetention({
+    required DateTime deleteBefore,
+    required DateTime redactBefore,
+  }) async {
+    return _db.transaction((txn) async {
+      final deleted = await txn.delete(
+        'offers',
+        where: 'detected_at < ?',
+        whereArgs: [deleteBefore.millisecondsSinceEpoch],
+      );
+      await txn.update(
+        'offers',
+        {'pickup_address': null, 'drop_address': null, 'dedupe_key': ''},
+        where:
+            'detected_at < ? AND (pickup_address IS NOT NULL OR '
+            "drop_address IS NOT NULL OR dedupe_key != '')",
+        whereArgs: [redactBefore.millisecondsSinceEpoch],
+      );
+      if (await _hasLegacyBackup(txn)) {
+        await txn.delete(
+          'offers_backup_v3',
+          where: 'detected_at < ?',
+          whereArgs: [deleteBefore.millisecondsSinceEpoch],
+        );
+      }
+      return deleted;
+    });
+  }
+
+  @override
+  Future<NativeStateApplyResult> applyNativeState({
+    required String id,
+    required AcceptanceState state,
+  }) async {
+    return _db.transaction((txn) async {
+      final rows = await txn.query(
+        'offers',
+        columns: ['acceptance_state', 'eligibility'],
+        where: 'id = ?',
+        whereArgs: [id],
+        limit: 1,
+      );
+      if (rows.isEmpty) return NativeStateApplyResult.missing;
+      final current = AcceptanceStateX.fromStorage(
+        rows.first['acceptance_state'] as String?,
+        eligible: rows.first['eligibility'] == 'eligible',
+      );
+      if (!current.canAdvanceTo(state)) return NativeStateApplyResult.ignored;
+      final now = DateTime.now().millisecondsSinceEpoch;
+      await txn.update(
+        'offers',
+        {
+          'acceptance_state': state.storageValue,
+          if (state == AcceptanceState.actionAttempted ||
+              state == AcceptanceState.actionExecuted)
+            'acceptance_attempted_at': now,
+          if (state == AcceptanceState.acceptedConfirmed)
+            'confirmation_at': now,
+          if (state == AcceptanceState.acceptedConfirmed)
+            'acceptance_method': 'native-verified',
+        },
+        where: 'id = ?',
+        whereArgs: [id],
+      );
+      return NativeStateApplyResult.applied;
+    });
   }
 
   @override

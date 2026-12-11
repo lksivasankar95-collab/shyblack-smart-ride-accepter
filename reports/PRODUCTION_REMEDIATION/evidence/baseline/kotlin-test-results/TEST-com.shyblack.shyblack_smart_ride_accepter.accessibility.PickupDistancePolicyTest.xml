@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.shyblack.shyblack_smart_ride_accepter.accessibility.PickupDistancePolicyTest" tests="24" skipped="0" failures="0" errors="0" timestamp="2026-12-10T13:59:56.607Z" hostname="RX-100" time="0.018">
+  <properties/>
+  <testcase name="does not infer unlabeled pairs unless enabled" classname="com.shyblack.shyblack_smart_ride_accepter.accessibility.PickupDistancePolicyTest" time="0.006"/>
+  <testcase name="reports not required when the pickup gate is disabled" classname="com.shyblack.shyblack_smart_ride_accepter.accessibility.PickupDistancePolicyTest" time="0.001"/>
+  <testcase name="classifies a known text distance" classname="com.shyblack.shyblack_smart_ride_accepter.accessibility.PickupDistancePolicyTest" time="0.0"/>
+  <testcase name="enforces the same configured limit for all platforms" classname="com.shyblack.shyblack_smart_ride_accepter.accessibility.PickupDistancePolicyTest" time="0.002"/>
+  <testcase name="extracted field wins over text" classname="com.shyblack.shyblack_smart_ride_accepter.accessibility.PickupDistancePolicyTest" time="0.0"/>
+  <testcase name="reports invalid when a visible pickup distance is not positive" classname="com.shyblack.shyblack_smart_ride_accepter.accessibility.PickupDistancePolicyTest" time="0.0"/>
+  <testcase name="reads pickup distance from each platform offer text" classname="com.shyblack.shyblack_smart_ride_accepter.accessibility.PickupDistancePolicyTest" time="0.001"/>
+  <testcase name="never infers a per-km rate as pickup" classname="com.shyblack.shyblack_smart_ride_accepter.accessibility.PickupDistancePolicyTest" time="0.001"/>
+  <testcase name="excludes a labelled drop row when inferring" classname="com.shyblack.shyblack_smart_ride_accepter.accessibility.PickupDistancePolicyTest" time="0.0"/>
+  <testcase name="parses the Tamil kilometre unit" classname="com.shyblack.shyblack_smart_ride_accepter.accessibility.PickupDistancePolicyTest" time="0.0"/>
+  <testcase name="does not use a drop-only pair as pickup" classname="com.shyblack.shyblack_smart_ride_accepter.accessibility.PickupDistancePolicyTest" time="0.0"/>
+  <testcase name="reads a pickup label on the previous line" classname="com.shyblack.shyblack_smart_ride_accepter.accessibility.PickupDistancePolicyTest" time="0.0"/>
+  <testcase name="reports invalid for a malformed extracted distance token" classname="com.shyblack.shyblack_smart_ride_accepter.accessibility.PickupDistancePolicyTest" time="0.0"/>
+  <testcase name="prefers the extracted distance and falls back to text" classname="com.shyblack.shyblack_smart_ride_accepter.accessibility.PickupDistancePolicyTest" time="0.0"/>
+  <testcase name="reports parse failure when the pickup label has no distance" classname="com.shyblack.shyblack_smart_ride_accepter.accessibility.PickupDistancePolicyTest" time="0.0"/>
+  <testcase name="reports extraction failure for a malformed extracted field" classname="com.shyblack.shyblack_smart_ride_accepter.accessibility.PickupDistancePolicyTest" time="0.001"/>
+  <testcase name="classifies a not-visible distance when no pickup label exists" classname="com.shyblack.shyblack_smart_ride_accepter.accessibility.PickupDistancePolicyTest" time="0.0"/>
+  <testcase name="infers pickup from unlabeled Uber pair order" classname="com.shyblack.shyblack_smart_ride_accepter.accessibility.PickupDistancePolicyTest" time="0.001"/>
+  <testcase name="ignores the drop distance" classname="com.shyblack.shyblack_smart_ride_accepter.accessibility.PickupDistancePolicyTest" time="0.0"/>
+  <testcase name="never treats the per-km earning rate as pickup distance" classname="com.shyblack.shyblack_smart_ride_accepter.accessibility.PickupDistancePolicyTest" time="0.001"/>
+  <testcase name="parses extracted pickup distance strings" classname="com.shyblack.shyblack_smart_ride_accepter.accessibility.PickupDistancePolicyTest" time="0.0"/>
+  <testcase name="rejects missing and non-positive distances" classname="com.shyblack.shyblack_smart_ride_accepter.accessibility.PickupDistancePolicyTest" time="0.0"/>
+  <testcase name="missing distance does not trigger a distance rejection" classname="com.shyblack.shyblack_smart_ride_accepter.accessibility.PickupDistancePolicyTest" time="0.0"/>
+  <testcase name="uses the away cue for pickup distance" classname="com.shyblack.shyblack_smart_ride_accepter.accessibility.PickupDistancePolicyTest" time="0.001"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

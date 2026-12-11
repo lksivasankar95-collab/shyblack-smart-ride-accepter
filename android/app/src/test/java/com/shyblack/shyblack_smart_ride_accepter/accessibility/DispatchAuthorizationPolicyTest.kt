@@ -1,5 +1,6 @@
 package com.shyblack.shyblack_smart_ride_accepter.accessibility
 
+import com.shyblack.shyblack_smart_ride_accepter.platform.ComplianceGate
 import com.shyblack.shyblack_smart_ride_accepter.platform.RidePlatform
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -13,6 +14,9 @@ class DispatchAuthorizationPolicyTest {
         testMode: Boolean = false,
         testRealActionsAllowed: Boolean = false,
         productionEnabled: Boolean = true,
+        // The mode logic below is verified with a hypothetical authorized
+        // build; the shipped value is covered by the compliance tests.
+        complianceAuthorized: Boolean = true,
     ): Boolean = DispatchAuthorizationPolicy.isAuthorized(
         monitoringActive = monitoringActive,
         secureAppActive = secureAppActive,
@@ -20,7 +24,34 @@ class DispatchAuthorizationPolicyTest {
         testMode = testMode,
         testRealActionsAllowed = testRealActionsAllowed,
         productionEnabled = productionEnabled,
+        complianceAuthorized = complianceAuthorized,
     )
+
+    @Test
+    fun `shipped build dispatches only with the production flag and gate`() {
+        assertTrue(ComplianceGate.PLATFORM_ACCEPTANCE_AUTHORIZED)
+        assertTrue(
+            DispatchAuthorizationPolicy.isAuthorized(
+                monitoringActive = true,
+                secureAppActive = false,
+                upiProtectionActive = false,
+                testMode = false,
+                testRealActionsAllowed = false,
+                productionEnabled = true,
+            ),
+        )
+        assertFalse(
+            DispatchAuthorizationPolicy.isAuthorized(
+                monitoringActive = true,
+                secureAppActive = false,
+                upiProtectionActive = false,
+                testMode = false,
+                testRealActionsAllowed = true,
+                productionEnabled = false,
+            ),
+        )
+        assertFalse(authorized(complianceAuthorized = false))
+    }
 
     @Test
     fun `production dispatch requires monitoring and the production flag`() {

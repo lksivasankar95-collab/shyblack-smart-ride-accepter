@@ -41,6 +41,15 @@ object UberOrderDetectionEngine {
     // that are plausible fares so a genuine offer is not dropped.
     private val looseAmountRegex = Regex("""(?<![0-9.])([0-9]{1,6}\.[0-9]{2})(?![0-9])""")
     private const val MIN_LOOSE_FARE_PAISE = 1000L
+    private const val UNIT_LOOKAHEAD = 12
+    private val unitSuffixRegex = Regex(
+        """^\s*(?:kms?\b|kilomet|mins?\b|minutes?\b|hrs?\b|%|/|x\b|per\b|stars?\b|★)""",
+        RegexOption.IGNORE_CASE,
+    )
+    private val durationRegex = Regex(
+        """\b[0-9]+\s*(?:mins?|minutes?)\b""",
+        RegexOption.IGNORE_CASE,
+    )
     private val valueAfterLabel = Regex(
         """(?is)(pickup|drop|trip).{0,40}?([0-9]+(?:\.[0-9]+)?\s*(?:min(?:ute)?s?|km))""",
     )
@@ -109,7 +118,7 @@ object UberOrderDetectionEngine {
         "%",
     )
 
-    fun selectFare(text: String): FareSelection {
+    fun selectFare(text: String, allowMisreadRecovery: Boolean = true): FareSelection {
         if (text.isBlank()) {
             return FareSelection(null, false, "Empty offer text", 0.0)
         }
@@ -122,11 +131,11 @@ object UberOrderDetectionEngine {
             currencyRanges.add(match.range)
         }
         val markedPaise = candidates.map { it.first }.toSet()
-        val recovery = RupeeMisreadRecovery.analyze(
-            normalized,
-            markedPaise,
-            currencyRanges,
-        )
+        val recovery = if (allowMisreadRecovery) {
+            RupeeMisreadRecovery.analyze(normalized, markedPaise, currencyRanges)
+        } else {
+            RupeeMisreadRecovery.Result.EMPTY
+        }
         for (recovered in recovery.recovered) {
             candidates.add(recovered.paise to recovered.range)
         }
@@ -142,6 +151,13 @@ object UberOrderDetectionEngine {
             }
             val paise = parseAmountPaise(match.groupValues[1]) ?: continue
             if (paise < MIN_LOOSE_FARE_PAISE) continue
+            // M2: a bare decimal followed by a unit is a distance, duration,
+            // rate or percentage, never a fare.
+            val tail = normalized.substring(
+                match.range.last + 1,
+                (match.range.last + 1 + UNIT_LOOKAHEAD).coerceAtMost(normalized.length),
+            )
+            if (unitSuffixRegex.containsMatchIn(tail)) continue
             candidates.add(paise to match.range)
         }
         if (candidates.isEmpty()) {
@@ -175,7 +191,12 @@ object UberOrderDetectionEngine {
                 .lowercase()
             // Non-fare words only exclude an amount on the same line, so a
             // "0% Tax" badge on a previous line cannot hide the real fare.
-            if (nonFareKeywords.any { containsKeyword(before, it) || containsKeyword(after, it) }) {
+            // M2: durations such as "7 min" share a line with the fare on
+            // compact cards; strip them so only a real "min"/"minimum" fare
+            // label (e.g. "Minimum fare ₹50") excludes the amount.
+            val beforeCtx = before.replace(durationRegex, " ")
+            val afterCtx = after.replace(durationRegex, " ")
+            if (nonFareKeywords.any { containsKeyword(beforeCtx, it) || containsKeyword(afterCtx, it) }) {
                 continue
             }
             var score = 1
@@ -217,8 +238,8 @@ object UberOrderDetectionEngine {
         )
     }
 
-    fun toFareReading(text: String): FareReading {
-        val selection = selectFare(text)
+    fun toFareReading(text: String, allowMisreadRecovery: Boolean = true): FareReading {
+        val selection = selectFare(text, allowMisreadRecovery)
         return FareReading(
             fare = selection.farePaise?.div(100.0),
             confidence = selection.confidence,
@@ -232,8 +253,9 @@ object UberOrderDetectionEngine {
         text: String,
         confirmAvailable: Boolean,
         actionLabel: String? = null,
+        allowMisreadRecovery: Boolean = true,
     ): UberOrderDetails {
-        val selection = selectFare(text)
+        val selection = selectFare(text, allowMisreadRecovery)
         val farePaise = selection.farePaise
         val pickup = findPickup(text)
         val drop = findDrop(text)

@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.shyblack.shyblack_smart_ride_accepter.platform.FareLatencyTest" tests="2" skipped="0" failures="0" errors="0" timestamp="2026-12-10T16:07:49.340Z" hostname="RX-100" time="3.615">
+  <properties/>
+  <testcase name="measure sustained throughput" classname="com.shyblack.shyblack_smart_ride_accepter.platform.FareLatencyTest" time="3.355"/>
+  <testcase name="measure extraction and decision latency" classname="com.shyblack.shyblack_smart_ride_accepter.platform.FareLatencyTest" time="0.26"/>
+  <system-out><![CDATA[THROUGHPUT extraction avg_us=162 decision avg_ns=15
+LATENCY_US extraction median=202000 p95=284200 max=617900 decision median=1200 p95=3000 max=24000 combined median=203200 p95=286100 max=624600
+]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

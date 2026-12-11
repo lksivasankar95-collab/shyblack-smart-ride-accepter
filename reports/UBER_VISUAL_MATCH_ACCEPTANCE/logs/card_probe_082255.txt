@@ -1,0 +1,102 @@
+# trigger: 12-11 08:22:54.227 16297 17264 I ShyBlackDiag: detect offerId=dc2bc34e-b862-422b-acc8-f5def2885f36 platform=uber ocr=true farePaise=13777 minimumPaise=3000 pickupKm=3.1 pickupStatus=KNOWN_DISTANCE pickupSource=pair_order maxPickupKm=5.0 eligibility=eligible testMode=false expired=false actionTarget=true duplicate=true action=MATCH decision=false gate=not_reached dispatch=not_reached state=driverActionRequired
+2026-12-11 08:22:55.841612800
+## dumpsys input (uber windows)
+      9: name=6191ab3 com.ubercab.driver, id=105815, displayId=0, inputConfig=NOT_FOCUSABLE, alpha=1, frame=[949,134][1080,265], globalScale=1, applicationInfo.name=, applicationInfo.token=<null>, touchableRegion=[949,134][1080,265], ownerPid=17665, ownerUid=10418, dispatchingTimeout=5000ms, token=0xb40000759426ecf0, touchOcclusionMode=USE_OPACITY, canOccludePresentation
+      10: name=8f1801f com.ubercab.driver, id=105812, displayId=0, inputConfig=NOT_FOCUSABLE | WATCH_OUTSIDE_TOUCH, alpha=1, frame=[0,1393][1080,2350], globalScale=1, applicationInfo.name=, applicationInfo.token=<null>, touchableRegion=[0,1393][1080,2350], ownerPid=17665, ownerUid=10418, dispatchingTimeout=5000ms, token=0xb40000759413a810, touchOcclusionMode=USE_OPACITY, canOccludePresentation
+      21: name=79d81b3 ActivityRecordInputSink com.ubercab.driver/com.ubercab.carbon.core.CarbonActivity, id=101283, displayId=0, inputConfig=NO_INPUT_CHANNEL | NOT_VISIBLE | NOT_FOCUSABLE | NOT_TOUCHABLE, alpha=1, frame=[168,270][168,270], globalScale=0, applicationInfo.name=, applicationInfo.token=<null>, touchableRegion=[168,270][912,1924], ownerPid=3055, ownerUid=1000, dispatchingTimeout=0ms, token=0, touchOcclusionMode=BLOCK_UNTRUSTED
+## dumpsys window (uber windows, full)
+  Window #10 Window{6191ab3 u0 com.ubercab.driver}:
+    mDisplayId=0 mSession=Session{3eef029 17665:u0a10418} mClient=android.os.BinderProxy@e9d5417
+    mOwnerUid=10418 showForAllUsers=false package=com.ubercab.driver appop=SYSTEM_ALERT_WINDOW
+    mAttrs={(949,134)(wrapxwrap) gr=TOP START CENTER sim={adjust=pan} ty=APPLICATION_OVERLAY fmt=TRANSLUCENT
+      fl=NOT_FOCUSABLE NOT_TOUCH_MODAL LAYOUT_IN_SCREEN HARDWARE_ACCELERATED
+      bhv=DEFAULT
+      fitTypes=navigationBars captionBar systemOverlays
+      frameRateBoostOnTouch=true
+      dvrrWindowFrameRateHint=true}
+    Requested w=131 h=131 mLayoutSeq=193334
+    mBaseLayer=111000 mSubLayer=0    mToken=WindowToken{9660004 type=2038 android.os.BinderProxy@e9d5417}
+    mViewVisibility=0x0 mHaveFrame=true mObscured=false
+    mGivenContentInsets=[0,0][0,0] mGivenVisibleInsets=[0,0][0,0]
+    mFullConfiguration={0.85 405mcc869mnc [en_IN] ldltr sw524dp w524dp h1164dp 330dpi lrg long compactNeeded port night finger -keyb/v/h -nav/h winConfig={ mBounds=Rect(0, 0 - 1080, 2400) mAppBounds=Rect(0, 0 - 1080, 2400) mMaxBounds=Rect(0, 0 - 1080, 2400) mDisplayRotation=ROTATION_0 mWindowingMode=fullscreen mActivityType=undefined mAlwaysOnTop=undefined mRotation=ROTATION_0} s.22881 fontWeightAdjustment=0 spnjio gidffffffffffffffffffff}
+    mLastReportedConfiguration={0.85 405mcc869mnc [en_IN] ldltr sw524dp w524dp h1164dp 330dpi lrg long compactNeeded port night finger -keyb/v/h -nav/h winConfig={ mBounds=Rect(0, 0 - 1080, 2400) mAppBounds=Rect(0, 0 - 1080, 2400) mMaxBounds=Rect(0, 0 - 1080, 2400) mDisplayRotation=ROTATION_0 mWindowingMode=fullscreen mActivityType=undefined mAlwaysOnTop=undefined mRotation=ROTATION_0} s.22881 fontWeightAdjustment=0 spnjio gidffffffffffffffffffff}
+    mHasSurface=true isReadyForDisplay()=true mWindowRemovalAllowed=false
+    Frames: parent=[0,0][1080,2350] display=[0,115][1080,2350] frame=[949,134][1080,265] originalFrame=[949,134][1080,265] compatFrame=[949,134][1080,265] last=[949,134][1080,265] insetsChanged=false
+     surface=[0,0][0,0]
+    WindowStateAnimator{8e1f17a }:
+      mSurface=Surface(name=VRI-#105815)/@0x6ff8588
+      Surface: shown=true      mDrawState=HAS_DRAWN       mLastHidden=false
+      mEnterAnimationPending=false
+    isOnScreen=true
+    isVisible=true
+    keepClearAreas: restricted=[], unrestricted=[]
+    mPrepareSyncSeqId=0
+    mBufferSeqId=0
+    mGlobalScale: 1.0
+  Window #11 Window{8f1801f u0 com.ubercab.driver EXITING}:
+    mDisplayId=0 mSession=Session{3eef029 17665:u0a10418} mClient=android.os.BinderProxy@4fb5f40
+    mOwnerUid=10418 showForAllUsers=false package=com.ubercab.driver appop=SYSTEM_ALERT_WINDOW
+    mAttrs={(0,0)(fillxwrap) gr=BOTTOM CENTER_VERTICAL sim={adjust=pan} ty=APPLICATION_OVERLAY fmt=TRANSLUCENT
+      fl=NOT_FOCUSABLE LAYOUT_IN_SCREEN WATCH_OUTSIDE_TOUCH HARDWARE_ACCELERATED
+      bhv=DEFAULT
+      fitTypes=navigationBars captionBar systemOverlays
+      frameRateBoostOnTouch=true
+      dvrrWindowFrameRateHint=true}
+    Requested w=1080 h=0 mLayoutSeq=193333
+    mBaseLayer=111000 mSubLayer=0    mToken=WindowToken{18d3e79 type=2038 android.os.BinderProxy@4fb5f40}
+    mViewVisibility=0x0 mHaveFrame=true mObscured=false
+    mGivenContentInsets=[0,0][0,0] mGivenVisibleInsets=[0,0][0,0]
+    mFullConfiguration={0.85 405mcc869mnc [en_IN] ldltr sw524dp w524dp h1164dp 330dpi lrg long compactNeeded port night finger -keyb/v/h -nav/h winConfig={ mBounds=Rect(0, 0 - 1080, 2400) mAppBounds=Rect(0, 0 - 1080, 2400) mMaxBounds=Rect(0, 0 - 1080, 2400) mDisplayRotation=ROTATION_0 mWindowingMode=fullscreen mActivityType=undefined mAlwaysOnTop=undefined mRotation=ROTATION_0} s.22881 fontWeightAdjustment=0 spnjio gidffffffffffffffffffff}
+    mLastReportedConfiguration={0.85 405mcc869mnc [en_IN] ldltr sw524dp w524dp h1164dp 330dpi lrg long compactNeeded port night finger -keyb/v/h -nav/h winConfig={ mBounds=Rect(0, 0 - 1080, 2400) mAppBounds=Rect(0, 0 - 1080, 2400) mMaxBounds=Rect(0, 0 - 1080, 2400) mDisplayRotation=ROTATION_0 mWindowingMode=fullscreen mActivityType=undefined mAlwaysOnTop=undefined mRotation=ROTATION_0} s.22881 fontWeightAdjustment=0 spnjio gidffffffffffffffffffff}
+    mHasSurface=true isReadyForDisplay()=false mWindowRemovalAllowed=true
+    Frames: parent=[0,0][1080,2350] display=[0,115][1080,2350] frame=[0,2350][1080,2350] originalFrame=[0,2350][1080,2350] compatFrame=[0,2350][1080,2350] last=[0,2350][1080,2350] insetsChanged=false
+     surface=[0,0][0,0]
+    ContainerAnimator:
+      mLeash=Surface(name=Surface(name=8f1801f com.ubercab.driver#105811)/@0x79a4935 - animation-leash of window_animation#105817)/@0x7fabc8b mAnimationType=window_animation
+      Animation: com.android.server.wm.LocalAnimationAdapter@da08a26
+        from=Point(0, 1393) to=Point(0, 2350) duration=400
+    WindowStateAnimator{370e9a5 }:
+      mSurface=Surface(name=VRI-#105812)/@0x359f096
+      Surface: shown=true      mDrawState=HAS_DRAWN       mLastHidden=false
+      mEnterAnimationPending=false
+    mAnimatingExit=true mRemoveOnExit=true mDestroying=false mRemoved=false
+    isOnScreen=true
+    isVisible=false
+    keepClearAreas: restricted=[], unrestricted=[]
+    mPrepareSyncSeqId=0
+    mBufferSeqId=0
+    mGlobalScale: 1.0
+  Window #26 Window{1ee646a u0 com.ubercab.driver/com.ubercab.carbon.core.CarbonActivity}:
+    mDisplayId=0 taskId=1293 mSession=Session{3eef029 17665:u0a10418} mClient=android.os.BinderProxy@24c9255
+    mOwnerUid=10418 showForAllUsers=false package=com.ubercab.driver appop=NONE
+    mAttrs={(0,0)(fillxfill) sim={adjust=resize forwardNavigation} layoutInDisplayCutoutMode=always ty=BASE_APPLICATION wanim=0x103030f
+      fl=KEEP_SCREEN_ON LAYOUT_IN_SCREEN LAYOUT_INSET_DECOR SPLIT_TOUCH HARDWARE_ACCELERATED DRAWS_SYSTEM_BAR_BACKGROUNDS
+      pfl=NO_MOVE_ANIMATION EDGE_TO_EDGE_ENFORCED FIT_INSETS_CONTROLLED
+      rh=4
+      vsysui=LAYOUT_STABLE LAYOUT_FULLSCREEN
+      apr=LIGHT_STATUS_BARS LIGHT_NAVIGATION_BARS FORCE_LIGHT_NAVIGATION_BARS
+      bhv=DEFAULT
+      fitSides=
+      frameRateBoostOnTouch=true
+      dvrrWindowFrameRateHint=true}
+    Requested w=1080 h=2400 mLayoutSeq=190810
+    mBaseLayer=21000 mSubLayer=0    mToken=ActivityRecord{134619938 u0 com.ubercab.driver/com.ubercab.carbon.core.CarbonActivity t1293}
+    mActivityRecord=ActivityRecord{134619938 u0 com.ubercab.driver/com.ubercab.carbon.core.CarbonActivity t1293}
+    drawnStateEvaluated=true    mightAffectAllDrawn=true
+    mViewVisibility=0x8 mHaveFrame=true mObscured=false
+    mGivenContentInsets=[0,0][0,0] mGivenVisibleInsets=[0,0][0,0]
+    mFullConfiguration={0.85 405mcc869mnc [en_IN] ldltr sw524dp w524dp h1164dp 330dpi lrg long compactNeeded port night finger -keyb/v/h -nav/h winConfig={ mBounds=Rect(0, 0 - 1080, 2400) mAppBounds=Rect(0, 0 - 1080, 2400) mMaxBounds=Rect(0, 0 - 1080, 2400) mDisplayRotation=ROTATION_0 mWindowingMode=fullscreen mActivityType=standard mAlwaysOnTop=undefined mRotation=ROTATION_0} s.42 fontWeightAdjustment=0 spnjio gidffffffffffffffffffff}
+    mLastReportedConfiguration={0.85 405mcc869mnc [en_IN] ldltr sw524dp w524dp h1164dp 330dpi lrg long compactNeeded port night finger -keyb/v/h -nav/h winConfig={ mBounds=Rect(0, 0 - 1080, 2400) mAppBounds=Rect(0, 0 - 1080, 2400) mMaxBounds=Rect(0, 0 - 1080, 2400) mDisplayRotation=ROTATION_0 mWindowingMode=fullscreen mActivityType=standard mAlwaysOnTop=undefined mRotation=ROTATION_0} s.24 fontWeightAdjustment=0 spnjio gidffffffffffffffffffff}
+    mLastReportedActivityWindowInfo=ActivityWindowInfo{isEmbedded=false, taskBounds=Rect(0, 0 - 1080, 2400), taskFragmentBounds=Rect(0, 0 - 1080, 2400)}
+    mHasSurface=false isReadyForDisplay()=false mWindowRemovalAllowed=false
+    Frames: parent=[0,0][1080,2400] display=[0,0][1080,2400] frame=[0,0][1080,2400] originalFrame=[0,0][1080,2400] compatFrame=[0,0][1080,2400] last=[0,0][1080,2400] insetsChanged=false
+     surface=[0,0][0,0]
+    WindowStateAnimator{8381a6c com.ubercab.driver/com.ubercab.carbon.core.CarbonActivity}:
+      mDrawState=NO_SURFACE       mLastHidden=true
+      mEnterAnimationPending=false
+    isOnScreen=false
+    isVisible=false
+    keepClearAreas: restricted=[], unrestricted=[]
+    mPrepareSyncSeqId=0
+    mBufferSeqId=0
+    mGlobalScale: 1.0

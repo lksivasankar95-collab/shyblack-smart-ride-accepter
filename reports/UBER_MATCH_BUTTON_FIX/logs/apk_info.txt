@@ -1,0 +1,10 @@
+2026-12-11 07:46:20 +0530
+-rw-r--r-- 1 acer 197121 86549981 2026-12-11 07:45:51.454541700 +0530 build/app/outputs/flutter-apk/app-release.apk
+4d779d79f8ad9cc2e8a611b70c176f10b903ad43fdaf1387a91bad4740338423 *build/app/outputs/flutter-apk/app-release.apk
+package: name='com.shyblack.shyblack_smart_ride_accepter' versionCode='7' versionName='1.0.5' platformBuildVersionName='16' platformBuildVersionCode='36' compileSdkVersion='36' compileSdkVersionCodename='16'
+V2 Signer: certificate DN: CN=ShyBlack E2E, OU=QA, O=ShyBlack, L=Chennai, ST=Tamil Nadu, C=IN
+V2 Signer: certificate SHA-256 digest: cbec742107f930552f4725dfb2876d82e8c37d92b5af7df2825a0b5c643463a6
+apksigner: Verifies
+    A: http://schemas.android.com/apk/res/android:notificationTimeout(0x01010383)=0
+    A: http://schemas.android.com/apk/res/android:canPerformGestures(0x0101050d)=true
+    A: http://schemas.android.com/apk/res/android:canTakeScreenshot(0x0101060f)=true

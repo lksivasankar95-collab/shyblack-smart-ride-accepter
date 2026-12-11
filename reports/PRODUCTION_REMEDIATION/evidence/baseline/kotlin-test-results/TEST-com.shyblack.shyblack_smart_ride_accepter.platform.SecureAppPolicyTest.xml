@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.shyblack.shyblack_smart_ride_accepter.platform.SecureAppPolicyTest" tests="5" skipped="0" failures="0" errors="0" timestamp="2026-12-10T14:00:00.807Z" hostname="RX-100" time="0.007">
+  <properties/>
+  <testcase name="custom bank packages cover sub packages" classname="com.shyblack.shyblack_smart_ride_accepter.platform.SecureAppPolicyTest" time="0.004"/>
+  <testcase name="filter includes ride apps and protected apps only when enabled" classname="com.shyblack.shyblack_smart_ride_accepter.platform.SecureAppPolicyTest" time="0.0"/>
+  <testcase name="invalid package names are discarded" classname="com.shyblack.shyblack_smart_ride_accepter.platform.SecureAppPolicyTest" time="0.001"/>
+  <testcase name="system overlays are transient" classname="com.shyblack.shyblack_smart_ride_accepter.platform.SecureAppPolicyTest" time="0.001"/>
+  <testcase name="known payment apps are protected by default" classname="com.shyblack.shyblack_smart_ride_accepter.platform.SecureAppPolicyTest" time="0.0"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

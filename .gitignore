@@ -103,3 +103,6 @@ desktop.ini
 
 # Oversized raw logcat (exceeds GitHub 100MB file limit)
 evidence/**/logcat_full.txt
+
+# Live device screenshots: contain rider names/addresses and personal notifications. Keep local only.
+reports/**/shots/

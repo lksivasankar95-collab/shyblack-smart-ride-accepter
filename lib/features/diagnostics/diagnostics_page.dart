@@ -9,6 +9,7 @@ import '../../core/theme/app_colors.dart';
 import '../../core/widgets/shy_widgets.dart';
 import '../../domain/entities/diagnostics_snapshot.dart';
 import '../../domain/entities/monitoring_state.dart';
+import '../../core/compliance.dart';
 
 class DiagnosticsPage extends ConsumerStatefulWidget {
   const DiagnosticsPage({super.key});
@@ -490,8 +491,7 @@ class _DiagnosticsPageState extends ConsumerState<DiagnosticsPage> {
             const InfoBanner(
               icon: Icons.lock_outline_rounded,
               color: AppColors.neon,
-              message:
-                  'Diagnostics are stored locally. ShyBlack never stores screenshots or uploads offer text.',
+              message: Disclosures.diagnosticsLocal,
             ),
           ],
         ),

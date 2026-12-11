@@ -16,6 +16,8 @@ class NativeMonitoringSnapshot {
     required this.overlayVisible,
     this.upiProtectionActive = false,
     this.secureAppActive = false,
+    this.productionAutoAcceptEnabled = false,
+    this.complianceAuthorized = false,
   });
 
   final MonitoringStatus status;
@@ -24,6 +26,43 @@ class NativeMonitoringSnapshot {
   final bool overlayVisible;
   final bool upiProtectionActive;
   final bool secureAppActive;
+  final bool productionAutoAcceptEnabled;
+  final bool complianceAuthorized;
+}
+
+/// A durable acceptance-state change produced by Android (H4).
+class NativeStateEvent {
+  const NativeStateEvent({
+    required this.eventId,
+    required this.recordId,
+    required this.state,
+    required this.at,
+  });
+
+  factory NativeStateEvent.fromMap(Map<Object?, Object?> map) =>
+      NativeStateEvent(
+        eventId: map['eventId'] as String? ?? '',
+        recordId: map['recordId'] as String? ?? '',
+        state: map['state'] as String? ?? '',
+        at: (map['at'] as num?)?.toInt() ?? 0,
+      );
+
+  final String eventId;
+  final String recordId;
+  final String state;
+  final int at;
+}
+
+/// Thrown when a safety-relevant native call fails (M6). These calls must
+/// never fail silently: the UI shows the error instead.
+class NativeBridgeException implements Exception {
+  NativeBridgeException(this.method, this.message);
+
+  final String method;
+  final String? message;
+
+  @override
+  String toString() => '$method failed: ${message ?? 'unknown error'}';
 }
 
 class NativeBridge {
@@ -31,13 +70,8 @@ class NativeBridge {
     : _channel = channel ?? const MethodChannel(channelName);
 
   static const String channelName = 'com.shyblack.ride/control';
-  static const EventChannel eventChannel = EventChannel(
-    'com.shyblack.ride/events',
-  );
 
   final MethodChannel _channel;
-
-  Stream<Object?> get detectionEvents => eventChannel.receiveBroadcastStream();
 
   bool get _isAndroid =>
       !kIsWeb && defaultTargetPlatform == TargetPlatform.android;
@@ -97,7 +131,7 @@ class NativeBridge {
     bool automaticAcceptanceEnabled = false,
   }) async {
     if (!_isAndroid) return;
-    await _invoke('syncSettings', {
+    await _invokeChecked('syncSettings', {
       'minimumFare': minimumFare,
       'minimumFarePaise': rupeesToPaise(minimumFare),
       'maxPickupDistanceKm': maxPickupDistanceKm,
@@ -108,6 +142,13 @@ class NativeBridge {
       'upiProtectionEnabled': upiProtectionEnabled,
       'automaticAcceptanceEnabled': automaticAcceptanceEnabled,
     });
+  }
+
+  /// Called only after the user confirms the enable dialog; lets the next
+  /// settings sync turn native production auto accept on (M6).
+  Future<void> armAutomaticAcceptance() async {
+    if (!_isAndroid) return;
+    await _invokeChecked('armAutomaticAcceptance');
   }
 
   Future<bool> startMonitoring() async {
@@ -123,22 +164,22 @@ class NativeBridge {
 
   Future<void> pauseMonitoring() async {
     if (!_isAndroid) return;
-    await _invoke('pauseMonitoring');
+    await _invokeChecked('pauseMonitoring');
   }
 
   Future<void> resumeMonitoring() async {
     if (!_isAndroid) return;
-    await _invoke('resumeMonitoring');
+    await _invokeChecked('resumeMonitoring');
   }
 
   Future<void> stopMonitoring() async {
     if (!_isAndroid) return;
-    await _invoke('stopMonitoring');
+    await _invokeChecked('stopMonitoring');
   }
 
   Future<void> setUpiProtectionActive(bool active) async {
     if (!_isAndroid) return;
-    await _invoke('setUpiProtectionActive', {'active': active});
+    await _invokeChecked('setUpiProtectionActive', {'active': active});
   }
 
   Future<void> setOverlayEnabled(bool enabled) async {
@@ -179,6 +220,9 @@ class NativeBridge {
         overlayVisible: map['overlayVisible'] as bool? ?? false,
         upiProtectionActive: map['upiProtectionActive'] as bool? ?? false,
         secureAppActive: map['secureAppActive'] as bool? ?? false,
+        productionAutoAcceptEnabled:
+            map['productionAutoAcceptEnabled'] as bool? ?? false,
+        complianceAuthorized: map['complianceAuthorized'] as bool? ?? false,
       );
     } on PlatformException catch (error) {
       debugPrint('getMonitoringSnapshot failed: ${error.message}');
@@ -218,9 +262,64 @@ class NativeBridge {
     }
   }
 
+  /// Acknowledges detections that were durably committed to SQLite (H4).
+  /// Failures propagate so the caller does not assume the native queue was
+  /// trimmed; the detections are then redelivered and deduplicated by id.
   Future<void> acknowledgeDetections(List<String> ids) async {
     if (!_isAndroid || ids.isEmpty) return;
-    await _invoke('acknowledgeDetections', {'ids': ids});
+    await _invokeChecked('acknowledgeDetections', {'ids': ids});
+  }
+
+  Future<List<NativeStateEvent>> getPendingStateEvents() async {
+    if (!_isAndroid) return const [];
+    try {
+      final rows = await _channel.invokeListMethod<Object?>(
+        'getPendingStateEvents',
+      );
+      if (rows == null) return const [];
+      return rows
+          .whereType<Map<Object?, Object?>>()
+          .map(NativeStateEvent.fromMap)
+          .where((event) => event.eventId.isNotEmpty)
+          .toList(growable: false);
+    } on PlatformException catch (error) {
+      debugPrint('getPendingStateEvents failed: ${error.message}');
+      return const [];
+    } on MissingPluginException {
+      return const [];
+    }
+  }
+
+  Future<void> acknowledgeStateEvents(List<String> eventIds) async {
+    if (!_isAndroid || eventIds.isEmpty) return;
+    await _invokeChecked('acknowledgeStateEvents', {'ids': eventIds});
+  }
+
+  /// Evaluates offer text with the production Kotlin policies. The result is
+  /// SIMULATED: nothing is tapped and no ride app is touched.
+  Future<Map<String, Object?>?> evaluateOfferText({
+    required String text,
+    required RidePlatform platform,
+    bool ocr = true,
+  }) async {
+    if (!_isAndroid) return null;
+    try {
+      return await _channel.invokeMapMethod<String, Object?>(
+        'evaluateOfferText',
+        {'text': text, 'platform': platform.name, 'ocr': ocr},
+      );
+    } on PlatformException catch (error) {
+      debugPrint('evaluateOfferText failed: ${error.message}');
+      return null;
+    }
+  }
+
+  Future<void> _invokeChecked(String method, [Object? arguments]) async {
+    try {
+      await _channel.invokeMethod<Object?>(method, arguments);
+    } on PlatformException catch (error) {
+      throw NativeBridgeException(method, error.message);
+    }
   }
 
   Future<void> _invoke(String method, [Object? arguments]) async {

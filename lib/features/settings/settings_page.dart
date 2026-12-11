@@ -9,6 +9,7 @@ import '../fare_settings/fare_settings_page.dart';
 import '../permissions/permissions_page.dart';
 import '../pickup_distance/pickup_distance_settings_page.dart';
 import '../upi_safety/upi_safety_page.dart';
+import '../../core/compliance.dart';
 
 class SettingsPage extends ConsumerWidget {
   const SettingsPage({super.key});
@@ -167,12 +168,14 @@ class SettingsPage extends ConsumerWidget {
                       indent: 62,
                       color: AppColors.border,
                     ),
+                    // Production auto accept: OFF by default, enabled only
+                    // through this confirmed dialog (safety invariant).
                     _SwitchTile(
                       icon: Icons.bolt_rounded,
-                      title: 'Production auto accept',
-                      subtitle:
-                          'Accept eligible Uber, Rapido and Ola offers automatically after explicit confirmation.',
-                      value: settings.automaticAcceptanceEnabled,
+                      title: 'Automatic acceptance',
+                      subtitle: Disclosures.autoAcceptDisabled,
+                      value: kPlatformAcceptanceAuthorized &&
+                          settings.automaticAcceptanceEnabled,
                       onChanged: (value) async {
                         if (!value) {
                           await ref
@@ -183,13 +186,17 @@ class SettingsPage extends ConsumerWidget {
                         final confirmed = await showDialog<bool>(
                           context: context,
                           builder: (dialogContext) => AlertDialog(
-                            title: const Text('Enable production auto accept?'),
+                            title: const Text('Enable automatic acceptance?'),
                             content: const Text(
-                              'Eligible Uber, Rapido and Ola offers will be '
-                              'accepted automatically. Only enable this if '
-                              'your platform permits automated acceptance. '
-                              'You can turn it off immediately from the '
-                              'dashboard.',
+                              'ShyBlack will tap Accept or Confirm on eligible '
+                              'Rapido and Ola offers without asking you. Uber '
+                              'stays manual: ShyBlack highlights Match and you '
+                              'tap it. Offers below your minimum fare, '
+                              'beyond your pickup limit, or with an unreadable '
+                              'pickup distance are never accepted. Ride '
+                              'platforms may not permit automated acceptance '
+                              'and could restrict your account. You can turn '
+                              'this off at any time.',
                             ),
                             actions: [
                               TextButton(
@@ -206,6 +213,9 @@ class SettingsPage extends ConsumerWidget {
                           ),
                         );
                         if (confirmed != true) return;
+                        await ref
+                            .read(nativeBridgeProvider)
+                            .armAutomaticAcceptance();
                         await ref
                             .read(settingsProvider.notifier)
                             .setAutomaticAcceptanceEnabled(true);
@@ -258,8 +268,7 @@ class SettingsPage extends ConsumerWidget {
                     const _InfoTile(
                       icon: Icons.cloud_off_outlined,
                       title: 'Local-only storage',
-                      subtitle:
-                          'SQLite on this device. No screenshots, no uploads, no analytics.',
+                      subtitle: Disclosures.localStorage,
                     ),
                   ],
                 ),
@@ -313,7 +322,7 @@ class SettingsPage extends ConsumerWidget {
                     const Divider(height: 1, color: AppColors.border),
                     const SizedBox(height: 14),
                     const Text(
-                      'ShyBlack filters ride offers using the fare floor and pickup limit you configure. Production auto accept is opt-in and dispatches real platform actions only while it is enabled. Turn it off from the dashboard at any time.',
+                      Disclosures.about,
                       style: TextStyle(
                         fontSize: 11,
                         height: 1.5,
