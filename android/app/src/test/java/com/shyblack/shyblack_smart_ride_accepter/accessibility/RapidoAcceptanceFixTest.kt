@@ -4,8 +4,6 @@ import com.shyblack.shyblack_smart_ride_accepter.database.OfferDedupePolicy
 import com.shyblack.shyblack_smart_ride_accepter.platform.ComplianceGate
 import com.shyblack.shyblack_smart_ride_accepter.platform.Eligibility
 import com.shyblack.shyblack_smart_ride_accepter.platform.FareExtractor
-import com.shyblack.shyblack_smart_ride_accepter.platform.PlatformLimits
-import com.shyblack.shyblack_smart_ride_accepter.platform.RapidoConfig
 import com.shyblack.shyblack_smart_ride_accepter.platform.RidePlatform
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -21,14 +19,9 @@ import org.junit.Test
 class RapidoAcceptanceFixTest {
     private val card = "Auto Xtra duty\n₹50 + ₹25\n1.4 km\nArea One - Main Rd\n" +
         "0.8 km\nArea Two - Cross St\nAccept"
-    private val rapido = RapidoConfig(enabled = true)
-
-    private fun evalRapido(text: String, config: RapidoConfig = rapido): OfferEvaluation {
-        val limits = PlatformLimits.forPlatform(RidePlatform.RAPIDO, 4_200L, 2.0, config)
-        return OfferEvaluator.evaluate(
-            text, RidePlatform.RAPIDO, null, limits.minimumFarePaise, limits.maxPickupDistanceKm, false,
-        )
-    }
+    /** Configured limits ₹50 / 2.0 km, passed explicitly (single source). */
+    private fun evalRapido(text: String, minimumPaise: Long = 5_000L, maxKm: Double = 2.0): OfferEvaluation =
+        OfferEvaluator.evaluate(text, RidePlatform.RAPIDO, null, minimumPaise, maxKm, false)
 
     private fun card(fare: String, pickupKm: String) =
         "Auto Xtra duty\n$fare\n$pickupKm km\nArea One\n0.8 km\nArea Two\nAccept"
@@ -97,7 +90,7 @@ class RapidoAcceptanceFixTest {
         assertFalse(OcrAssistPolicy.needsAssist(true, false, true, Eligibility.ELIGIBLE, false, 1.4, true))
     }
 
-    // ---- fare and pickup eligibility (Rapido limits: ₹50, 2.0 km) ----
+    // ---- fare and pickup eligibility (configured ₹50, 2.0 km) ----
 
     @Test
     fun rapidoMinimumFareBoundaryIsFiftyRupees() {
@@ -178,36 +171,6 @@ class RapidoAcceptanceFixTest {
         assertFalse(exit(null, 1.1, 12_000L, RidePlatform.OLA)) // Rapido only
         val fareless = seen.copy(dedupeKey = "")
         assertFalse(RapidoExitFramePolicy.isExitFrame(RidePlatform.RAPIDO, null, 1.1, 12_000L, sequenceOf(fareless)))
-    }
-
-    // ---- configuration isolation ----
-
-    @Test
-    fun rapidoDefaultsMatchTheOwnerDecision() {
-        val d = RapidoConfig(enabled = true)
-        assertEquals(5_000L, d.minimumFarePaise)
-        assertEquals(2.0, d.maxPickupDistanceKm, 0.0)
-        assertTrue(d.duplicateProtection)
-        assertTrue(d.acceptanceConfirmationRequired)
-    }
-
-    @Test
-    fun invalidStoredRapidoValuesFallBackToDefaults() {
-        val c = RapidoConfig.fromStored(true, minimumFarePaise = 0L, maxPickupDistanceKm = Double.NaN)
-        assertEquals(RapidoConfig.DEFAULT_MINIMUM_FARE_PAISE, c.minimumFarePaise)
-        assertEquals(RapidoConfig.DEFAULT_MAX_PICKUP_KM, c.maxPickupDistanceKm, 0.0)
-        val stored = RapidoConfig.fromStored(true, 7_500L, 3.5)
-        assertEquals(7_500L, stored.minimumFarePaise)
-        assertEquals(3.5, stored.maxPickupDistanceKm, 0.0)
-    }
-
-    @Test
-    fun rapidoLimitsNeverReachUberOrOla() {
-        val custom = RapidoConfig(enabled = true, minimumFarePaise = 9_900L, maxPickupDistanceKm = 0.5)
-        for (p in listOf(RidePlatform.UBER, RidePlatform.OLA)) {
-            assertEquals(PlatformLimits.Limits(4_200L, 2.0), PlatformLimits.forPlatform(p, 4_200L, 2.0, custom))
-        }
-        assertEquals(PlatformLimits.Limits(9_900L, 0.5), PlatformLimits.forPlatform(RidePlatform.RAPIDO, 4_200L, 2.0, custom))
     }
 
     // ---- unauthorized dispatch ----

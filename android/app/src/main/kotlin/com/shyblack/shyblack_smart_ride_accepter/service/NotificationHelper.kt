@@ -171,12 +171,7 @@ object NotificationHelper {
         } else {
             AUTO_ACCEPT_UNAVAILABLE
         }
-        val facts = buildString {
-            append("$fareLabel on ${platform.displayName}")
-            minimumPaise?.let { append(" meets your ${formatPaise(it)} minimum") }
-            pickupKm?.let { append(", pickup ${"%.1f".format(java.util.Locale.US, it)} km") }
-            append(".")
-        }
+        val facts = eligibleOfferFacts(platform.displayName, farePaise, minimumPaise, pickupKm)
         val builder = NotificationCompat.Builder(context, CHANNEL_ELIGIBLE)
             .setSmallIcon(R.drawable.ic_stat_shyblack)
             .setColor(ACCENT)
@@ -275,6 +270,23 @@ object NotificationHelper {
             intent,
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
+    }
+
+    /**
+     * The facts sentence of an eligible-offer notification. [minimumPaise] must
+     * be the configured minimum the offer was evaluated against (the single
+     * MonitoringSettings.minimumFarePaise); pure, so it is unit-tested.
+     */
+    internal fun eligibleOfferFacts(
+        platformName: String,
+        farePaise: Long,
+        minimumPaise: Long?,
+        pickupKm: Double?,
+    ): String = buildString {
+        append("${formatPaise(farePaise)} on $platformName")
+        minimumPaise?.let { append(" meets your ${formatPaise(it)} minimum") }
+        pickupKm?.let { append(", pickup ${"%.1f".format(java.util.Locale.US, it)} km") }
+        append(".")
     }
 
     private fun formatPaise(paise: Long): String {

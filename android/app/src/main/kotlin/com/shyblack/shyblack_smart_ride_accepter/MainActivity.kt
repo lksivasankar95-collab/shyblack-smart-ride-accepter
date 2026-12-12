@@ -462,19 +462,6 @@ class MainActivity : FlutterActivity() {
             store.setAutoAcceptTestScenario(extras.getString("auto_accept_test_scenario"))
             changed = true
         }
-        // RAPIDO FIRST: Rapido-only limits (debug builds only). There is
-        // deliberately no control for Rapido auto-accept.
-        if (extras.containsKey("rapido_minimum_fare_paise") || extras.containsKey("rapido_max_pickup_km")) {
-            store.setRapidoLimits(
-                minimumFarePaise = if (extras.containsKey("rapido_minimum_fare_paise")) {
-                    extras.getLong("rapido_minimum_fare_paise", 0L)
-                } else {
-                    null
-                },
-                maxPickupDistanceKm = extras.getString("rapido_max_pickup_km")?.toDoubleOrNull(),
-            )
-            Log.i(TEST_TAG, "RAPIDO_CONFIG ${store.loadRapidoConfig()}")
-        }
         if (extras.getBoolean("clear_auto_accept_test_results", false)) {
             store.clearAutoAcceptTestResults()
         }

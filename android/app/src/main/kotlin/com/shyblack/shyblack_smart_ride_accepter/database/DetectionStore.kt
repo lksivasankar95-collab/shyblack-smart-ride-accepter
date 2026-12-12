@@ -13,7 +13,6 @@ import com.shyblack.shyblack_smart_ride_accepter.accessibility.StateEventDetail
 import com.shyblack.shyblack_smart_ride_accepter.platform.ComplianceGate
 import com.shyblack.shyblack_smart_ride_accepter.platform.RidePlatform
 import com.shyblack.shyblack_smart_ride_accepter.accessibility.RapidoExitFramePolicy
-import com.shyblack.shyblack_smart_ride_accepter.platform.RapidoConfig
 import com.shyblack.shyblack_smart_ride_accepter.platform.SecureAppPolicy
 import com.shyblack.shyblack_smart_ride_accepter.service.MonitoringStatusPolicy
 import org.json.JSONArray
@@ -416,34 +415,6 @@ class DetectionStore private constructor(context: Context) {
 
     private fun invalidateSettings() {
         cachedSettings = null
-    }
-
-    /**
-     * RAPIDO FIRST: Rapido's own limits and opt-in. Absent or invalid stored
-     * values fall back to the RapidoConfig defaults (₹50, 2.0 km, auto OFF).
-     */
-    fun loadRapidoConfig(settings: MonitoringSettings = loadSettings()): RapidoConfig =
-        RapidoConfig.fromStored(
-            enabled = RidePlatform.RAPIDO in settings.platforms,
-            minimumFarePaise = if (prefs.contains(KEY_RAPIDO_MINIMUM_FARE_PAISE)) {
-                prefs.getLong(KEY_RAPIDO_MINIMUM_FARE_PAISE, 0L)
-            } else {
-                null
-            },
-            maxPickupDistanceKm = if (prefs.contains(KEY_RAPIDO_MAX_PICKUP_KM)) {
-                prefs.getFloat(KEY_RAPIDO_MAX_PICKUP_KM, 0f).toDouble()
-            } else {
-                null
-            },
-        )
-
-    /** Debug operator control only (see MainActivity.applyControlIntent). Never sets auto-accept. */
-    @Synchronized
-    fun setRapidoLimits(minimumFarePaise: Long?, maxPickupDistanceKm: Double?) {
-        val editor = prefs.edit()
-        minimumFarePaise?.let { editor.putLong(KEY_RAPIDO_MINIMUM_FARE_PAISE, it) }
-        maxPickupDistanceKm?.let { editor.putFloat(KEY_RAPIDO_MAX_PICKUP_KM, it.toFloat()) }
-        editor.commit()
     }
 
     /** R1: is this fare-less Rapido frame the exit frame of an offer seen moments ago? */
@@ -1824,8 +1795,6 @@ class DetectionStore private constructor(context: Context) {
         private const val KEY_MINIMUM_FARE_PAISE = "minimum_fare_paise"
         private const val KEY_MAX_PICKUP_DISTANCE_KM = "max_pickup_distance_km"
         private const val KEY_PLATFORMS = "enabled_platforms"
-        private const val KEY_RAPIDO_MINIMUM_FARE_PAISE = "rapido_minimum_fare_paise"
-        private const val KEY_RAPIDO_MAX_PICKUP_KM = "rapido_max_pickup_km"
         private const val KEY_NOTIFICATIONS = "notifications_enabled"
         private const val KEY_OVERLAY = "overlay_enabled"
         private const val KEY_OVERLAY_VISIBLE = "overlay_visible"

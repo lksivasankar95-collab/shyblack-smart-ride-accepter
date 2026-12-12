@@ -40,7 +40,6 @@ import com.shyblack.shyblack_smart_ride_accepter.ocr.TextNormalizer
 import com.shyblack.shyblack_smart_ride_accepter.platform.ComplianceGate
 import com.shyblack.shyblack_smart_ride_accepter.platform.Eligibility
 import com.shyblack.shyblack_smart_ride_accepter.platform.FareExtractor
-import com.shyblack.shyblack_smart_ride_accepter.platform.PlatformLimits
 import com.shyblack.shyblack_smart_ride_accepter.platform.RidePlatform
 import com.shyblack.shyblack_smart_ride_accepter.platform.SecureAppPolicy
 import com.shyblack.shyblack_smart_ride_accepter.platform.SecureAppSession
@@ -629,18 +628,12 @@ class ShyBlackAccessibilityService : AccessibilityService() {
             if (settings.automaticAcceptanceEnabled && !settings.autoAcceptTestMode) {
                 // Pure parsing (no I/O); decides whether OCR must supply the
                 // missing accept target or pickup distance first.
-                val quickLimits = PlatformLimits.forPlatform(
-                    platform = detectedPlatform,
-                    globalMinimumFarePaise = settings.minimumFarePaise,
-                    globalMaxPickupDistanceKm = settings.maxPickupDistanceKm,
-                    rapido = store.loadRapidoConfig(settings),
-                )
                 val quick = OfferEvaluator.evaluate(
                     text = text,
                     platform = detectedPlatform,
                     uberDetails = uberDetails,
-                    minimumFarePaise = quickLimits.minimumFarePaise,
-                    maxPickupDistanceKm = quickLimits.maxPickupDistanceKm,
+                    minimumFarePaise = settings.minimumFarePaise,
+                    maxPickupDistanceKm = settings.maxPickupDistanceKm,
                     ocrSource = false,
                 )
                 if (OcrAssistPolicy.needsAssist(
@@ -1407,15 +1400,6 @@ class ShyBlackAccessibilityService : AccessibilityService() {
             return
         }
         val settings = store.loadSettings()
-        // RAPIDO FIRST: Rapido uses its own limits and opt-in; Uber and Ola
-        // get the global values unchanged (PlatformLimits).
-        val rapidoConfig = store.loadRapidoConfig(settings)
-        val limits = PlatformLimits.forPlatform(
-            platform = platform,
-            globalMinimumFarePaise = settings.minimumFarePaise,
-            globalMaxPickupDistanceKm = settings.maxPickupDistanceKm,
-            rapido = rapidoConfig,
-        )
         if (
             settings.protectedModeEnabled &&
             SecureAppPolicy.isProtected(packageName, settings.protectedPackages)
@@ -1445,8 +1429,8 @@ class ShyBlackAccessibilityService : AccessibilityService() {
             text = text,
             platform = platform,
             uberDetails = uberDetails,
-            minimumFarePaise = limits.minimumFarePaise,
-            maxPickupDistanceKm = limits.maxPickupDistanceKm,
+            minimumFarePaise = settings.minimumFarePaise,
+            maxPickupDistanceKm = settings.maxPickupDistanceKm,
             ocrSource = ocrSource,
         )
         val reading = evaluation.reading
@@ -1491,7 +1475,7 @@ class ShyBlackAccessibilityService : AccessibilityService() {
                 offerExpired -> "Offer expired before it could be accepted"
                 pickupExceeds && pickupDistanceKm != null ->
                     "Pickup ${PickupDistancePolicy.formatKm(pickupDistanceKm)} km exceeds " +
-                        "configured ${PickupDistancePolicy.formatKm(limits.maxPickupDistanceKm)} km"
+                        "configured ${PickupDistancePolicy.formatKm(settings.maxPickupDistanceKm)} km"
                 else -> reading.reason.ifBlank {
                     "Extraction failed: fare could not be read"
                 }
@@ -1503,7 +1487,7 @@ class ShyBlackAccessibilityService : AccessibilityService() {
             fare = reading.fare,
             farePaise = reading.farePaise,
             minimumFare = settings.minimumFare,
-            minimumFarePaise = limits.minimumFarePaise,
+            minimumFarePaise = settings.minimumFarePaise,
             decision = eligibility.wireName,
             reason = decisionReason,
             at = decidedAt,
@@ -1576,7 +1560,7 @@ class ShyBlackAccessibilityService : AccessibilityService() {
             platform = platform,
             farePaise = reading.farePaise,
             pickupDistanceKm = pickupDistanceKm,
-            maxPickupDistanceKm = limits.maxPickupDistanceKm,
+            maxPickupDistanceKm = settings.maxPickupDistanceKm,
             decisionEnabled = decisionEnabled,
             duplicate = duplicate,
             offerExpired = offerExpired,
@@ -1590,7 +1574,7 @@ class ShyBlackAccessibilityService : AccessibilityService() {
             platform = platform,
             farePaise = reading.farePaise,
             pickupDistanceKm = pickupDistanceKm,
-            maxPickupDistanceKm = limits.maxPickupDistanceKm,
+            maxPickupDistanceKm = settings.maxPickupDistanceKm,
             decisionEnabled = true,
             duplicate = duplicate,
             offerExpired = offerExpired,
@@ -1623,7 +1607,7 @@ class ShyBlackAccessibilityService : AccessibilityService() {
             confidence = reading.confidence,
             fingerprint = fingerprint,
             acceptanceState = acceptanceState,
-            minimumFarePaise = limits.minimumFarePaise,
+            minimumFarePaise = settings.minimumFarePaise,
             decisionReason = decisionReason,
             category = uberDetails?.category,
             paymentType = uberDetails?.paymentType,
@@ -1660,7 +1644,7 @@ class ShyBlackAccessibilityService : AccessibilityService() {
                 platform = platform,
                 farePaise = reading.farePaise,
                 pickupDistanceKm = pickupDistanceKm,
-                maxPickupDistanceKm = limits.maxPickupDistanceKm,
+                maxPickupDistanceKm = settings.maxPickupDistanceKm,
                 decisionEnabled = decisionEnabled,
                 duplicate = false,
                 offerExpired = offerExpired,
@@ -1719,7 +1703,7 @@ class ShyBlackAccessibilityService : AccessibilityService() {
                     platform = platform,
                     farePaise = reading.farePaise,
                     pickupDistanceKm = pickupDistanceKm,
-                    maxPickupDistanceKm = limits.maxPickupDistanceKm,
+                    maxPickupDistanceKm = settings.maxPickupDistanceKm,
                     decisionEnabled = true,
                     duplicate = false,
                     offerExpired = offerExpired,
@@ -1818,10 +1802,10 @@ class ShyBlackAccessibilityService : AccessibilityService() {
             DIAG_TAG,
             "detect offerId=${record.id} platform=${platform.wireName} " +
                 "ocr=$ocrSource farePaise=${reading.farePaise} " +
-                "minimumPaise=${limits.minimumFarePaise} " +
+                "minimumPaise=${settings.minimumFarePaise} " +
                 "pickupKm=$pickupDistanceKm pickupStatus=${pickupResult.status.wireName} " +
                 "pickupSource=${pickupResult.source} " +
-                "maxPickupKm=${limits.maxPickupDistanceKm} " +
+                "maxPickupKm=${settings.maxPickupDistanceKm} " +
                 "eligibility=${eligibility.wireName} testMode=$testMode " +
                 "expired=$offerExpired actionTarget=$hasActionTarget " +
                 "duplicate=${!accepted || duplicate} action=${record.actionLabel} " +
@@ -1903,7 +1887,7 @@ class ShyBlackAccessibilityService : AccessibilityService() {
                     farePaise = notifiedPaise,
                     sourcePackage = packageName,
                     notificationId = notificationId,
-                    minimumPaise = limits.minimumFarePaise,
+                    minimumPaise = settings.minimumFarePaise,
                     pickupKm = pickupDistanceKm,
                 )
             }
