@@ -7,7 +7,8 @@
     "riderRating", "earningPerKm", "premiumAmount", "actionLabel",
     "dedupeKey", "pickupAddress", "dropAddress",
     "pickupDistanceKm", "pickupStatus", "pickupSource", "decisionCode",
-    "autoDecision", "safetyResult", "dispatchResult", "interactionMode"
+    "autoDecision", "safetyResult", "dispatchResult", "interactionMode",
+    "notificationStatus"
   ],
   "stateEventKeys": [
     "eventId", "recordId", "state", "at",
@@ -43,7 +44,8 @@
     "autoDecision": false,
     "safetyResult": "not_reached",
     "dispatchResult": "not_reached",
-    "interactionMode": "auto"
+    "interactionMode": "auto",
+    "notificationStatus": "posted"
   },
   "sampleDetectionLegacy": {
     "id": "rec-legacy",

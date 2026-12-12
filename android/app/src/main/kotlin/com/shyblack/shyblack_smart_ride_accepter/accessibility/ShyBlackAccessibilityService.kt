@@ -46,6 +46,7 @@ import com.shyblack.shyblack_smart_ride_accepter.platform.SecureAppSession
 import com.shyblack.shyblack_smart_ride_accepter.service.MonitoringActions
 import com.shyblack.shyblack_smart_ride_accepter.service.MonitoringForegroundService
 import com.shyblack.shyblack_smart_ride_accepter.service.NotificationHelper
+import com.shyblack.shyblack_smart_ride_accepter.service.OfferNotificationPolicy
 import java.util.UUID
 import java.util.concurrent.Executors
 
@@ -1850,18 +1851,45 @@ class ShyBlackAccessibilityService : AccessibilityService() {
 
         // H3: the offer is already durable (addPending committed). The
         // eligible-offer notification depends only on eligibility and the
-        // driver's settings; no action outcome can suppress it.
+        // driver's settings; no action outcome can suppress it. Since
+        // 2026-12-12 test mode no longer suppresses it (it governs simulated
+        // actions only); `persisted` keeps it to one alert per unique offer,
+        // even though test mode processes duplicate frames further.
         val notifiedPaise = record.farePaise
-        if (AutoAcceptPolicy.shouldNotifyEligible(
-                eligibility = eligibility,
+        if (OfferNotificationPolicy.isCandidate(
+                eligible = eligibility == Eligibility.ELIGIBLE,
                 farePaise = notifiedPaise,
-                notificationsEnabled = settings.notificationsEnabled,
-                testMode = testMode,
                 monitoringActive = store.isMonitoringActive(),
+                uniqueOffer = persisted,
             ) && notifiedPaise != null
         ) {
-            NotificationHelper.showEligibleOffer(this, platform, notifiedPaise, packageName)
-            store.recordNotified(System.currentTimeMillis())
+            val notificationId = OfferNotificationPolicy.notificationId(record.dedupeKey, record.id)
+            val status = if (!settings.notificationsEnabled) {
+                OfferNotificationPolicy.Status.DISABLED_IN_SETTINGS
+            } else {
+                NotificationHelper.showEligibleOffer(
+                    context = this,
+                    platform = platform,
+                    farePaise = notifiedPaise,
+                    sourcePackage = packageName,
+                    notificationId = notificationId,
+                    minimumPaise = settings.minimumFarePaise,
+                    pickupKm = pickupDistanceKm,
+                )
+            }
+            if (status == OfferNotificationPolicy.Status.POSTED) {
+                store.recordNotified(System.currentTimeMillis())
+            } else {
+                store.recordNotificationFailed(status.wire)
+            }
+            val recorded = store.updatePendingNotificationStatus(record.id, status.wire)
+            // Privacy: ids, platform, fare and status only.
+            Log.i(
+                DIAG_TAG,
+                "notify-eligible offerId=${record.id} platform=${platform.wireName} " +
+                    "farePaise=$notifiedPaise status=${status.wire} notificationId=$notificationId " +
+                    "recordedOnOffer=$recorded testMode=$testMode",
+            )
         }
 
         val outcome = AcceptancePipeline.dispatchOutcome(autoAccept, hasActionTarget)

@@ -273,7 +273,7 @@ class _HistoryCard extends StatelessWidget {
                 child: Text(
                   // Phase 1: what actually happened, from the canonical
                   // outcome; never the driver-report placeholder.
-                  outcome.label,
+                  OutcomeReasonText.outcomeLabel(outcome, offer.evidence),
                   overflow: TextOverflow.ellipsis,
                   style: const TextStyle(
                     fontSize: 9.5,
@@ -379,7 +379,10 @@ class _OfferDetailsSheet extends StatelessWidget {
                 'dd MMM yyyy • hh:mm:ss a',
               ).format(offer.detectedAt),
             ),
-            _DetailRow(label: 'Outcome', value: outcome.label),
+            _DetailRow(
+              label: 'Outcome',
+              value: OutcomeReasonText.outcomeLabel(outcome, evidence),
+            ),
             if (actionText != null)
               _DetailRow(label: 'What happened', value: actionText),
             _DetailRow(
@@ -390,6 +393,22 @@ class _OfferDetailsSheet extends StatelessWidget {
             ),
             if (decisionText != null)
               _DetailRow(label: 'Auto-accept decision', value: decisionText),
+            if (offer.isEligible)
+              _DetailRow(
+                label: 'Automatic acceptance',
+                value: kPlatformAcceptanceAuthorized
+                    ? 'Follows your Settings'
+                    : OutcomeReasonText.autoAcceptUnavailable,
+              ),
+            if (offer.isEligible)
+              _DetailRow(
+                label: 'Notification',
+                value:
+                    OutcomeReasonText.notification(
+                      evidence.notificationStatus,
+                    ) ??
+                    'Not reported',
+              ),
             _DetailRow(
               label: 'Pickup distance',
               value: evidence.pickupDistanceKm != null

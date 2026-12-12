@@ -49,7 +49,8 @@ class SettingsPage extends ConsumerWidget {
                       icon: Icons.notifications_active_outlined,
                       title: 'Eligible offer alerts',
                       subtitle:
-                          'Notify when a fare meets or exceeds your minimum',
+                          'One alert per eligible offer, with an Open-app '
+                          'button. Delivery is shown in History.',
                       value: settings.notificationsEnabled,
                       onChanged: (value) => ref
                           .read(settingsProvider.notifier)

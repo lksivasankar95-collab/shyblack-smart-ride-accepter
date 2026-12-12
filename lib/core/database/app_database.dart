@@ -7,7 +7,7 @@ class AppDatabase {
   const AppDatabase._();
 
   static const String fileName = 'shyblack_smart_ride.db';
-  static const int version = 6;
+  static const int version = 7;
 
   static Future<Database> open({
     String? databasePath,
@@ -69,6 +69,7 @@ class AppDatabase {
       )
     ''');
     await addOutcomeEvidenceColumns(db);
+    await addV7Columns(db);
     await db.execute(
       'CREATE INDEX idx_offers_detected_at ON offers (detected_at DESC)',
     );
@@ -170,6 +171,19 @@ class AppDatabase {
       // row or column is rewritten, so no backup table is needed; old rows
       // read back with null evidence ("not reported").
       await addOutcomeEvidenceColumns(db);
+    }
+    if (oldVersion < 7) {
+      // v7: one additive, nullable column (eligible-offer notification
+      // outcome). Existing rows read back as "not reported".
+      await addV7Columns(db);
+    }
+  }
+
+  static Future<void> addV7Columns(Database db) async {
+    for (final entry in OutcomeEvidence.v7Columns.entries) {
+      await db.execute(
+        'ALTER TABLE offers ADD COLUMN ${entry.key} ${entry.value}',
+      );
     }
   }
 

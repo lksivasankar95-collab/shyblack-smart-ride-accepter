@@ -171,3 +171,8 @@ logcat. Real-device validation under the lock cannot use the History screen. Evi
 
 - `ComplianceGate.PLATFORM_ACCEPTANCE_AUTHORIZED = false` / `kPlatformAcceptanceAuthorized = false`: no platform authorization. `PlatformInteractionPolicy` ANDs with the gate (all platforms MANUAL); the Settings switch is disabled. Guarded by `ComplianceHardBlockTest` and `test/compliance_gate_test.dart` (Dart↔Kotlin sync check). Do not re-enable without documented platform authorization.
 - OPEN: the device minimum fare is still ₹42 (an unconfirmed change at ~18:19). The owner wants ₹50. Set it through ShyBlack → Fare settings (Flutter SQLite is authoritative and pushes to native). Do not drive the UI while ride apps are online.
+
+## Notifications (2026-12-12, FIXED)
+
+- ROOT CAUSE: `AutoAcceptPolicy.shouldNotifyEligible` returned false while test mode was ON (ON since ~09:00), so no eligible-offer notification was sent after 08:50:33 (31 eligible offers missed). Fixed by `OfferNotificationPolicy`: notify unique persisted offers whatever the test mode, stable id per offer, per-offer `notificationStatus` (schema v7 `notification_status`). REAL DEVICE: Rapido ₹74 → 1 notification posted while backgrounded.
+- OPEN: the notification-tap → History and "Open <Platform> to accept" paths are not device-verified. The status is lost to history if Flutter drains the record within ms of posting (UI open); diagnostics still count it.

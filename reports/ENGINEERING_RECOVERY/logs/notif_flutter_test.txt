@@ -1,0 +1,335 @@
+Resolving dependencies...
+Downloading packages...
+  clock 1.1.2 (1.1.3 available)
+  code_assets 1.2.1 (2.2.0 available)
+  cupertino_icons 1.0.9 (2.0.0 available)
+  cupertino_ui 1.0.2 (1.1.8 available)
+  hooks 2.0.2 (2.2.0 available)
+  intl 0.20.2 (0.20.3 available)
+  matcher 0.12.19 (0.12.20 available)
+  material_color_utilities 0.13.0 (0.13.1 available)
+  material_ui 1.2.0 (1.13.0 available)
+  meta 1.18.0 (1.19.0 available)
+  native_toolchain_c 0.19.2 (0.19.6 available)
+  objective_c 9.5.0 (9.6.4 available)
+  record_use 0.6.0 (1.1.1 available)
+  sqlite3 3.5.2 (3.9.3 available)
+  stack_trace 1.12.1 (1.12.2 available)
+  synchronized 3.6.1+1 (3.6.1+2 available)
+  test_api 0.7.11 (0.7.16 available)
+  uuid 4.6.0 (4.7.0 available)
+  vector_math 2.2.0 (2.4.4 available)
+  web 1.1.1 (1.1.2 available)
+Got dependencies!
+20 packages have newer versions incompatible with dependency constraints.
+Try `flutter pub outdated` for more information.
+00:00 +0: loading E:/Shy Black/shyblack_smart_ride_accepter/test/acceptance_lifecycle_test.dart
+00:00 +0: E:/Shy Black/shyblack_smart_ride_accepter/test/acceptance_lifecycle_test.dart: (setUpAll)
+00:00 +0: E:/Shy Black/shyblack_smart_ride_accepter/test/acceptance_lifecycle_test.dart: this build blocks automatic acceptance
+00:00 +1: E:/Shy Black/shyblack_smart_ride_accepter/test/acceptance_lifecycle_test.dart: lifecycle transitions mirror native AcceptanceLifecycle forward moves are allowed
+00:00 +2: E:/Shy Black/shyblack_smart_ride_accepter/test/acceptance_lifecycle_test.dart: lifecycle transitions mirror native AcceptanceLifecycle replays, terminal states and unproven confirmation are refused
+00:00 +3: E:/Shy Black/shyblack_smart_ride_accepter/test/acceptance_state_test.dart: Acceptance state machine eligible offer waits for driver action
+00:00 +4: E:/Shy Black/shyblack_smart_ride_accepter/test/acceptance_lifecycle_test.dart: lifecycle transitions mirror native AcceptanceLifecycle new native states round trip through storage
+00:00 +5: E:/Shy Black/shyblack_smart_ride_accepter/test/acceptance_state_test.dart: Acceptance state machine eligible offer expires after the driver action window
+00:00 +6: E:/Shy Black/shyblack_smart_ride_accepter/test/acceptance_lifecycle_test.dart: durable native state events event for an unknown record is reported missing
+00:00 +7: E:/Shy Black/shyblack_smart_ride_accepter/test/acceptance_lifecycle_test.dart: durable native state events event for an unknown record is reported missing
+00:00 +8: E:/Shy Black/shyblack_smart_ride_accepter/test/acceptance_lifecycle_test.dart: durable native state events event for an unknown record is reported missing
+00:00 +9: E:/Shy Black/shyblack_smart_ride_accepter/test/acceptance_lifecycle_test.dart: durable native state events event for an unknown record is reported missing
+00:00 +10: E:/Shy Black/shyblack_smart_ride_accepter/test/acceptance_lifecycle_test.dart: durable native state events event for an unknown record is reported missing
+00:00 +11: E:/Shy Black/shyblack_smart_ride_accepter/test/acceptance_lifecycle_test.dart: durable native state events state is applied once and replays are ignored
+00:00 +12: E:/Shy Black/shyblack_smart_ride_accepter/test/acceptance_lifecycle_test.dart: durable native state events a driver dismissal is never overwritten by a late event
+00:00 +13: E:/Shy Black/shyblack_smart_ride_accepter/test/acceptance_lifecycle_test.dart: legitimate repeated offers (M7) redelivery inside 30 s is suppressed
+00:00 +14: E:/Shy Black/shyblack_smart_ride_accepter/test/acceptance_lifecycle_test.dart: legitimate repeated offers (M7) same identity shown again after 45 s is a new offer
+00:00 +15: E:/Shy Black/shyblack_smart_ride_accepter/test/acceptance_lifecycle_test.dart: legitimate repeated offers (M7) the same native id is idempotent
+00:00 +16: E:/Shy Black/shyblack_smart_ride_accepter/test/acceptance_lifecycle_test.dart: privacy retention old offers are deleted and addresses are redacted
+00:00 +17: E:/Shy Black/shyblack_smart_ride_accepter/test/acceptance_lifecycle_test.dart: (tearDownAll)
+00:01 +17: E:/Shy Black/shyblack_smart_ride_accepter/test/all_app_background_test.dart: every native monitoring state maps; unknown values stay unknown
+00:01 +18: E:/Shy Black/shyblack_smart_ride_accepter/test/all_app_background_test.dart: fully active only when running and native state is ACTIVE
+00:01 +19: E:/Shy Black/shyblack_smart_ride_accepter/test/all_app_background_test.dart: descriptions never promise detection for degraded states
+00:01 +20: E:/Shy Black/shyblack_smart_ride_accepter/test/all_app_background_test.dart: status pill never shows MONITORING unless ACTIVE
+00:02 +21: E:/Shy Black/shyblack_smart_ride_accepter/test/all_app_background_test.dart: status pill never shows MONITORING unless ACTIVE
+00:02 +22: E:/Shy Black/shyblack_smart_ride_accepter/test/all_app_background_test.dart: status pill never shows MONITORING unless ACTIVE
+00:02 +23: E:/Shy Black/shyblack_smart_ride_accepter/test/all_app_background_test.dart: status pill never shows MONITORING unless ACTIVE
+00:02 +24: E:/Shy Black/shyblack_smart_ride_accepter/test/all_app_background_test.dart: status pill never shows MONITORING unless ACTIVE
+00:02 +25: E:/Shy Black/shyblack_smart_ride_accepter/test/all_app_background_test.dart: status pill never shows MONITORING unless ACTIVE
+00:02 +26: E:/Shy Black/shyblack_smart_ride_accepter/test/all_app_background_test.dart: status pill never shows MONITORING unless ACTIVE
+00:02 +27: E:/Shy Black/shyblack_smart_ride_accepter/test/all_app_background_test.dart: status pill never shows MONITORING unless ACTIVE
+00:02 +28: E:/Shy Black/shyblack_smart_ride_accepter/test/all_app_background_test.dart: status pill never shows MONITORING unless ACTIVE
+00:02 +29: E:/Shy Black/shyblack_smart_ride_accepter/test/all_app_background_test.dart: status pill never shows MONITORING unless ACTIVE
+00:02 +30: E:/Shy Black/shyblack_smart_ride_accepter/test/all_app_background_test.dart: diagnostics export keeps screen context counts and drops hostile keys
+00:02 +31: E:/Shy Black/shyblack_smart_ride_accepter/test/compliance_gate_test.dart: (setUpAll)
+00:02 +31: E:/Shy Black/shyblack_smart_ride_accepter/test/compliance_gate_test.dart: Dart gate is off
+00:02 +32: E:/Shy Black/shyblack_smart_ride_accepter/test/compliance_gate_test.dart: Dart gate matches the native ComplianceGate source
+00:02 +33: E:/Shy Black/shyblack_smart_ride_accepter/test/compliance_gate_test.dart: user-facing disclosures do not promise automatic taps
+00:02 +34: E:/Shy Black/shyblack_smart_ride_accepter/test/compliance_gate_test.dart: settings and history survive the gate change an existing opt-in is not honoured; history and fare floor are kept
+00:03 +35: E:/Shy Black/shyblack_smart_ride_accepter/test/compliance_gate_test.dart: settings and history survive the gate change an existing opt-in is not honoured; history and fare floor are kept
+00:03 +36: E:/Shy Black/shyblack_smart_ride_accepter/test/compliance_gate_test.dart: settings and history survive the gate change an existing opt-in is not honoured; history and fare floor are kept
+00:03 +37: E:/Shy Black/shyblack_smart_ride_accepter/test/compliance_gate_test.dart: settings and history survive the gate change an existing opt-in is not honoured; history and fare floor are kept
+00:03 +38: E:/Shy Black/shyblack_smart_ride_accepter/test/compliance_gate_test.dart: (tearDownAll)
+00:03 +38: E:/Shy Black/shyblack_smart_ride_accepter/test/diagnostics_export_test.dart: export contains no personal data or identifiers
+00:03 +39: E:/Shy Black/shyblack_smart_ride_accepter/test/diagnostics_export_test.dart: export keeps the diagnostic signal
+00:03 +40: E:/Shy Black/shyblack_smart_ride_accepter/test/diagnostics_export_test.dart: times are rounded to the minute and offers are capped
+00:04 +41: E:/Shy Black/shyblack_smart_ride_accepter/test/diagnostics_export_test.dart: redactor detects phones, emails and uuids
+00:04 +42: E:/Shy Black/shyblack_smart_ride_accepter/test/diagnostics_export_test.dart: redactor allows timestamps, versions and counts
+00:04 +43: E:/Shy Black/shyblack_smart_ride_accepter/test/diagnostics_export_test.dart: redactor scrub removes contact data
+00:04 +44: E:/Shy Black/shyblack_smart_ride_accepter/test/duplicate_tap_incident_test.dart: (setUpAll)
+00:04 +44: E:/Shy Black/shyblack_smart_ride_accepter/test/duplicate_tap_incident_test.dart: t4 duplicate MethodChannel delivery is idempotent
+00:04 +45: E:/Shy Black/shyblack_smart_ride_accepter/test/fare_decision_engine_test.dart: FareDecisionEngine fare below minimum is ignored
+00:04 +46: E:/Shy Black/shyblack_smart_ride_accepter/test/duplicate_tap_incident_test.dart: t5 state events that arrive before the row are retried, not lost
+00:04 +47: E:/Shy Black/shyblack_smart_ride_accepter/test/fare_decision_engine_test.dart: FareDecisionEngine fare exactly equal to minimum is eligible
+00:04 +48: E:/Shy Black/shyblack_smart_ride_accepter/test/duplicate_tap_incident_test.dart: defect t8: history dedupe hides a second physical action
+00:04 +49: E:/Shy Black/shyblack_smart_ride_accepter/test/duplicate_tap_incident_test.dart: defect t8: history dedupe hides a second physical action
+00:04 +50: E:/Shy Black/shyblack_smart_ride_accepter/test/duplicate_tap_incident_test.dart: defect t8: history dedupe hides a second physical action
+00:04 +51: E:/Shy Black/shyblack_smart_ride_accepter/test/duplicate_tap_incident_test.dart: defect t8: history dedupe hides a second physical action
+00:04 +52: E:/Shy Black/shyblack_smart_ride_accepter/test/duplicate_tap_incident_test.dart: defect t8: history dedupe hides a second physical action
+00:04 +53: E:/Shy Black/shyblack_smart_ride_accepter/test/duplicate_tap_incident_test.dart: defect t8: history dedupe hides a second physical action
+00:04 +54: E:/Shy Black/shyblack_smart_ride_accepter/test/duplicate_tap_incident_test.dart: defect t8: history dedupe hides a second physical action
+00:04 +55: E:/Shy Black/shyblack_smart_ride_accepter/test/fare_decision_engine_test.dart: FareDecisionEngine low confidence is rejected
+00:04 +56: E:/Shy Black/shyblack_smart_ride_accepter/test/duplicate_tap_incident_test.dart: defect t9: dashboard tap count does not reconcile with native taps
+00:04 +57: E:/Shy Black/shyblack_smart_ride_accepter/test/duplicate_tap_incident_test.dart: defect t9: dashboard tap count does not reconcile with native taps
+00:04 +58: E:/Shy Black/shyblack_smart_ride_accepter/test/duplicate_tap_incident_test.dart: defect t9: dashboard tap count does not reconcile with native taps
+00:04 +59: E:/Shy Black/shyblack_smart_ride_accepter/test/duplicate_tap_incident_test.dart: defect t9: dashboard tap count does not reconcile with native taps
+00:04 +60: E:/Shy Black/shyblack_smart_ride_accepter/test/fare_decision_engine_test.dart: FareDecisionEngine offer text is parsed through the platform adapter
+00:04 +61: E:/Shy Black/shyblack_smart_ride_accepter/test/duplicate_tap_incident_test.dart: fixed: same fare, different pickup are separate offers (device 09:46)
+00:04 +62: E:/Shy Black/shyblack_smart_ride_accepter/test/duplicate_tap_incident_test.dart: fixed: same fare, different pickup are separate offers (device 09:46)
+00:04 +63: E:/Shy Black/shyblack_smart_ride_accepter/test/duplicate_tap_incident_test.dart: fixed: same fare, different pickup are separate offers (device 09:46)
+00:04 +64: E:/Shy Black/shyblack_smart_ride_accepter/test/duplicate_tap_incident_test.dart: fixed: same fare, different pickup are separate offers (device 09:46)
+00:04 +65: E:/Shy Black/shyblack_smart_ride_accepter/test/duplicate_tap_incident_test.dart: fixed: same fare, different pickup are separate offers (device 09:46)
+00:04 +66: E:/Shy Black/shyblack_smart_ride_accepter/test/fare_decision_engine_test.dart: FareDecisionEngine Tamil offer text is evaluated by the same decision engine
+00:04 +67: E:/Shy Black/shyblack_smart_ride_accepter/test/duplicate_tap_incident_test.dart: fixed: a refused duplicate action is recorded and never counted as a tap
+00:05 +68: E:/Shy Black/shyblack_smart_ride_accepter/test/duplicate_tap_incident_test.dart: pickupCompatible mirrors native tolerance
+00:05 +69: E:/Shy Black/shyblack_smart_ride_accepter/test/duplicate_tap_incident_test.dart: (tearDownAll)
+00:05 +69: E:/Shy Black/shyblack_smart_ride_accepter/test/fare_parser_test.dart: FareParser parses a plain rupee fare
+00:05 +70: E:/Shy Black/shyblack_smart_ride_accepter/test/fare_parser_test.dart: FareParser parses decimal fare
+00:05 +71: E:/Shy Black/shyblack_smart_ride_accepter/test/fare_parser_test.dart: FareParser parses grouped thousands
+00:05 +72: E:/Shy Black/shyblack_smart_ride_accepter/test/fare_parser_test.dart: FareParser supports Rs and INR prefixes
+00:05 +73: E:/Shy Black/shyblack_smart_ride_accepter/test/fare_parser_test.dart: FareParser supports Tamil currency and fare labels
+00:05 +74: E:/Shy Black/shyblack_smart_ride_accepter/test/fare_parser_test.dart: FareParser supports Tamil currency after the amount
+00:05 +75: E:/Shy Black/shyblack_smart_ride_accepter/test/fare_parser_test.dart: FareParser returns null when no fare exists
+00:05 +76: E:/Shy Black/shyblack_smart_ride_accepter/test/fare_parser_test.dart: FareParser does not select a promotional amount
+00:05 +77: E:/Shy Black/shyblack_smart_ride_accepter/test/fare_parser_test.dart: FareParser negative keywords disqualify cashback and wallet amounts
+00:05 +78: E:/Shy Black/shyblack_smart_ride_accepter/test/fare_parser_test.dart: FareParser prefers total fare over driver earnings
+00:05 +79: E:/Shy Black/shyblack_smart_ride_accepter/test/fare_parser_test.dart: FareParser fails closed on conflicting primary fares
+00:05 +80: E:/Shy Black/shyblack_smart_ride_accepter/test/fare_parser_test.dart: FareParser rejects per-kilometre rates as total fare
+00:05 +81: E:/Shy Black/shyblack_smart_ride_accepter/test/fare_parser_test.dart: FareParser does not use a pickup charge as the total fare
+00:05 +82: E:/Shy Black/shyblack_smart_ride_accepter/test/fare_parser_test.dart: FareParser recognises a strong English offer screen
+00:05 +83: E:/Shy Black/shyblack_smart_ride_accepter/test/fare_parser_test.dart: FareParser recognises a currency and accept fallback screen
+00:05 +84: E:/Shy Black/shyblack_smart_ride_accepter/test/fare_parser_test.dart: FareParser keeps decimal fares exact in paise
+00:05 +85: E:/Shy Black/shyblack_smart_ride_accepter/test/fare_parser_test.dart: FareParser rejects expired offer screens
+00:05 +86: E:/Shy Black/shyblack_smart_ride_accepter/test/lifecycle_contract_test.dart: fixture covers exactly the ranked Dart lifecycle states
+00:05 +87: E:/Shy Black/shyblack_smart_ride_accepter/test/lifecycle_contract_test.dart: rejects driverActionRequired -> driverActionRequired
+00:05 +88: E:/Shy Black/shyblack_smart_ride_accepter/test/lifecycle_contract_test.dart: allows driverActionRequired -> acceptanceAuthorized
+00:05 +89: E:/Shy Black/shyblack_smart_ride_accepter/test/lifecycle_contract_test.dart: allows driverActionRequired -> acceptancePending
+00:05 +90: E:/Shy Black/shyblack_smart_ride_accepter/test/lifecycle_contract_test.dart: allows driverActionRequired -> actionAttempted
+00:05 +91: E:/Shy Black/shyblack_smart_ride_accepter/test/lifecycle_contract_test.dart: allows driverActionRequired -> actionBlocked
+00:05 +92: E:/Shy Black/shyblack_smart_ride_accepter/test/lifecycle_contract_test.dart: allows driverActionRequired -> actionSimulated
+00:05 +93: E:/Shy Black/shyblack_smart_ride_accepter/test/lifecycle_contract_test.dart: allows driverActionRequired -> actionExecuted
+00:05 +94: E:/Shy Black/shyblack_smart_ride_accepter/test/lifecycle_contract_test.dart: allows driverActionRequired -> acceptanceUnverified
+00:05 +95: E:/Shy Black/shyblack_smart_ride_accepter/test/lifecycle_contract_test.dart: allows driverActionRequired -> acceptanceFailed
+00:05 +96: E:/Shy Black/shyblack_smart_ride_accepter/test/lifecycle_contract_test.dart: rejects driverActionRequired -> acceptedConfirmed
+00:05 +97: E:/Shy Black/shyblack_smart_ride_accepter/test/lifecycle_contract_test.dart: rejects acceptanceAuthorized -> driverActionRequired
+00:05 +98: E:/Shy Black/shyblack_smart_ride_accepter/test/lifecycle_contract_test.dart: rejects acceptanceAuthorized -> acceptanceAuthorized
+00:05 +99: E:/Shy Black/shyblack_smart_ride_accepter/test/lifecycle_contract_test.dart: allows acceptanceAuthorized -> acceptancePending
+00:05 +100: E:/Shy Black/shyblack_smart_ride_accepter/test/lifecycle_contract_test.dart: allows acceptanceAuthorized -> actionAttempted
+00:05 +101: E:/Shy Black/shyblack_smart_ride_accepter/test/lifecycle_contract_test.dart: allows acceptanceAuthorized -> actionBlocked
+00:05 +102: E:/Shy Black/shyblack_smart_ride_accepter/test/lifecycle_contract_test.dart: allows acceptanceAuthorized -> actionSimulated
+00:05 +103: E:/Shy Black/shyblack_smart_ride_accepter/test/lifecycle_contract_test.dart: allows acceptanceAuthorized -> actionExecuted
+00:05 +104: E:/Shy Black/shyblack_smart_ride_accepter/test/lifecycle_contract_test.dart: allows acceptanceAuthorized -> acceptanceUnverified
+00:05 +105: E:/Shy Black/shyblack_smart_ride_accepter/test/lifecycle_contract_test.dart: allows acceptanceAuthorized -> acceptanceFailed
+00:05 +106: E:/Shy Black/shyblack_smart_ride_accepter/test/lifecycle_contract_test.dart: rejects acceptanceAuthorized -> acceptedConfirmed
+00:05 +107: E:/Shy Black/shyblack_smart_ride_accepter/test/lifecycle_contract_test.dart: rejects acceptancePending -> driverActionRequired
+00:05 +108: E:/Shy Black/shyblack_smart_ride_accepter/test/lifecycle_contract_test.dart: rejects acceptancePending -> acceptanceAuthorized
+00:05 +109: E:/Shy Black/shyblack_smart_ride_accepter/test/lifecycle_contract_test.dart: rejects acceptancePending -> acceptancePending
+00:05 +110: E:/Shy Black/shyblack_smart_ride_accepter/test/lifecycle_contract_test.dart: allows acceptancePending -> actionAttempted
+00:05 +111: E:/Shy Black/shyblack_smart_ride_accepter/test/lifecycle_contract_test.dart: allows acceptancePending -> actionBlocked
+00:05 +112: E:/Shy Black/shyblack_smart_ride_accepter/test/lifecycle_contract_test.dart: allows acceptancePending -> actionSimulated
+00:06 +113: E:/Shy Black/shyblack_smart_ride_accepter/test/lifecycle_contract_test.dart: allows acceptancePending -> actionExecuted
+00:06 +114: E:/Shy Black/shyblack_smart_ride_accepter/test/lifecycle_contract_test.dart: allows acceptancePending -> acceptanceUnverified
+00:06 +115: E:/Shy Black/shyblack_smart_ride_accepter/test/lifecycle_contract_test.dart: allows acceptancePending -> acceptanceFailed
+00:06 +116: E:/Shy Black/shyblack_smart_ride_accepter/test/lifecycle_contract_test.dart: rejects acceptancePending -> acceptedConfirmed
+00:06 +117: E:/Shy Black/shyblack_smart_ride_accepter/test/lifecycle_contract_test.dart: rejects actionAttempted -> driverActionRequired
+00:06 +118: E:/Shy Black/shyblack_smart_ride_accepter/test/lifecycle_contract_test.dart: rejects actionAttempted -> acceptanceAuthorized
+00:06 +119: E:/Shy Black/shyblack_smart_ride_accepter/test/lifecycle_contract_test.dart: rejects actionAttempted -> acceptancePending
+00:06 +120: E:/Shy Black/shyblack_smart_ride_accepter/test/lifecycle_contract_test.dart: rejects actionAttempted -> actionAttempted
+00:06 +121: E:/Shy Black/shyblack_smart_ride_accepter/test/lifecycle_contract_test.dart: allows actionAttempted -> actionBlocked
+00:06 +122: E:/Shy Black/shyblack_smart_ride_accepter/test/lifecycle_contract_test.dart: allows actionAttempted -> actionSimulated
+00:06 +123: E:/Shy Black/shyblack_smart_ride_accepter/test/lifecycle_contract_test.dart: allows actionAttempted -> actionExecuted
+00:06 +124: E:/Shy Black/shyblack_smart_ride_accepter/test/lifecycle_contract_test.dart: allows actionAttempted -> acceptanceUnverified
+00:06 +125: E:/Shy Black/shyblack_smart_ride_accepter/test/lifecycle_contract_test.dart: allows actionAttempted -> acceptanceFailed
+00:06 +126: E:/Shy Black/shyblack_smart_ride_accepter/test/lifecycle_contract_test.dart: rejects actionAttempted -> acceptedConfirmed
+00:06 +127: E:/Shy Black/shyblack_smart_ride_accepter/test/lifecycle_contract_test.dart: rejects actionBlocked -> driverActionRequired
+00:06 +128: E:/Shy Black/shyblack_smart_ride_accepter/test/lifecycle_contract_test.dart: rejects actionBlocked -> acceptanceAuthorized
+00:06 +129: E:/Shy Black/shyblack_smart_ride_accepter/test/lifecycle_contract_test.dart: rejects actionBlocked -> acceptancePending
+00:06 +130: E:/Shy Black/shyblack_smart_ride_accepter/test/lifecycle_contract_test.dart: rejects actionBlocked -> actionAttempted
+00:06 +131: E:/Shy Black/shyblack_smart_ride_accepter/test/lifecycle_contract_test.dart: rejects actionBlocked -> actionBlocked
+00:06 +132: E:/Shy Black/shyblack_smart_ride_accepter/test/lifecycle_contract_test.dart: rejects actionBlocked -> actionSimulated
+00:06 +133: E:/Shy Black/shyblack_smart_ride_accepter/test/lifecycle_contract_test.dart: rejects actionBlocked -> actionExecuted
+00:06 +134: E:/Shy Black/shyblack_smart_ride_accepter/test/lifecycle_contract_test.dart: rejects actionBlocked -> acceptanceUnverified
+00:06 +135: E:/Shy Black/shyblack_smart_ride_accepter/test/lifecycle_contract_test.dart: rejects actionBlocked -> acceptanceFailed
+00:06 +136: E:/Shy Black/shyblack_smart_ride_accepter/test/lifecycle_contract_test.dart: rejects actionBlocked -> acceptedConfirmed
+00:06 +137: E:/Shy Black/shyblack_smart_ride_accepter/test/lifecycle_contract_test.dart: rejects actionSimulated -> driverActionRequired
+00:06 +138: E:/Shy Black/shyblack_smart_ride_accepter/test/lifecycle_contract_test.dart: rejects actionSimulated -> acceptanceAuthorized
+00:06 +139: E:/Shy Black/shyblack_smart_ride_accepter/test/lifecycle_contract_test.dart: rejects actionSimulated -> acceptancePending
+00:06 +140: E:/Shy Black/shyblack_smart_ride_accepter/test/lifecycle_contract_test.dart: rejects actionSimulated -> actionAttempted
+00:06 +141: E:/Shy Black/shyblack_smart_ride_accepter/test/lifecycle_contract_test.dart: rejects actionSimulated -> actionBlocked
+00:06 +142: E:/Shy Black/shyblack_smart_ride_accepter/test/lifecycle_contract_test.dart: rejects actionSimulated -> actionSimulated
+00:06 +143: E:/Shy Black/shyblack_smart_ride_accepter/test/lifecycle_contract_test.dart: rejects actionSimulated -> actionExecuted
+00:06 +144: E:/Shy Black/shyblack_smart_ride_accepter/test/lifecycle_contract_test.dart: rejects actionSimulated -> acceptanceUnverified
+00:06 +145: E:/Shy Black/shyblack_smart_ride_accepter/test/lifecycle_contract_test.dart: rejects actionSimulated -> acceptanceFailed
+00:06 +146: E:/Shy Black/shyblack_smart_ride_accepter/test/lifecycle_contract_test.dart: rejects actionSimulated -> acceptedConfirmed
+00:06 +147: E:/Shy Black/shyblack_smart_ride_accepter/test/lifecycle_contract_test.dart: rejects actionExecuted -> driverActionRequired
+00:06 +148: E:/Shy Black/shyblack_smart_ride_accepter/test/lifecycle_contract_test.dart: rejects actionExecuted -> acceptanceAuthorized
+00:06 +149: E:/Shy Black/shyblack_smart_ride_accepter/test/lifecycle_contract_test.dart: rejects actionExecuted -> acceptancePending
+00:06 +150: E:/Shy Black/shyblack_smart_ride_accepter/test/lifecycle_contract_test.dart: rejects actionExecuted -> actionAttempted
+00:06 +151: E:/Shy Black/shyblack_smart_ride_accepter/test/lifecycle_contract_test.dart: rejects actionExecuted -> actionBlocked
+00:06 +152: E:/Shy Black/shyblack_smart_ride_accepter/test/lifecycle_contract_test.dart: rejects actionExecuted -> actionSimulated
+00:06 +153: E:/Shy Black/shyblack_smart_ride_accepter/test/lifecycle_contract_test.dart: rejects actionExecuted -> actionExecuted
+00:06 +154: E:/Shy Black/shyblack_smart_ride_accepter/test/lifecycle_contract_test.dart: allows actionExecuted -> acceptanceUnverified
+00:06 +155: E:/Shy Black/shyblack_smart_ride_accepter/test/lifecycle_contract_test.dart: allows actionExecuted -> acceptanceFailed
+00:06 +156: E:/Shy Black/shyblack_smart_ride_accepter/test/lifecycle_contract_test.dart: allows actionExecuted -> acceptedConfirmed
+00:06 +157: E:/Shy Black/shyblack_smart_ride_accepter/test/lifecycle_contract_test.dart: rejects acceptanceUnverified -> driverActionRequired
+00:06 +158: E:/Shy Black/shyblack_smart_ride_accepter/test/lifecycle_contract_test.dart: rejects acceptanceUnverified -> acceptanceAuthorized
+00:06 +159: E:/Shy Black/shyblack_smart_ride_accepter/test/lifecycle_contract_test.dart: rejects acceptanceUnverified -> acceptancePending
+00:06 +160: E:/Shy Black/shyblack_smart_ride_accepter/test/lifecycle_contract_test.dart: rejects acceptanceUnverified -> actionAttempted
+00:06 +161: E:/Shy Black/shyblack_smart_ride_accepter/test/lifecycle_contract_test.dart: rejects acceptanceUnverified -> actionBlocked
+00:06 +162: E:/Shy Black/shyblack_smart_ride_accepter/test/monitoring_session_test.dart: MonitoringSession starts only when permissions are ready
+00:06 +163: E:/Shy Black/shyblack_smart_ride_accepter/test/monitoring_session_test.dart: MonitoringSession starts only when permissions are ready
+00:06 +164: E:/Shy Black/shyblack_smart_ride_accepter/test/monitoring_session_test.dart: MonitoringSession starts only when permissions are ready
+00:06 +165: E:/Shy Black/shyblack_smart_ride_accepter/test/monitoring_session_test.dart: MonitoringSession starts only when permissions are ready
+00:06 +166: E:/Shy Black/shyblack_smart_ride_accepter/test/monitoring_session_test.dart: MonitoringSession starts only when permissions are ready
+00:06 +167: E:/Shy Black/shyblack_smart_ride_accepter/test/monitoring_session_test.dart: MonitoringSession starts only when permissions are ready
+00:06 +168: E:/Shy Black/shyblack_smart_ride_accepter/test/monitoring_session_test.dart: MonitoringSession starts only when permissions are ready
+00:06 +169: E:/Shy Black/shyblack_smart_ride_accepter/test/monitoring_session_test.dart: MonitoringSession starts only when permissions are ready
+00:06 +170: E:/Shy Black/shyblack_smart_ride_accepter/test/monitoring_session_test.dart: MonitoringSession starts only when permissions are ready
+00:06 +171: E:/Shy Black/shyblack_smart_ride_accepter/test/monitoring_session_test.dart: MonitoringSession starts only when permissions are ready
+00:06 +172: E:/Shy Black/shyblack_smart_ride_accepter/test/lifecycle_contract_test.dart: rejects acceptanceFailed -> actionBlocked
+00:06 +173: E:/Shy Black/shyblack_smart_ride_accepter/test/monitoring_session_test.dart: MonitoringSession pause and resume transition correctly
+00:06 +174: E:/Shy Black/shyblack_smart_ride_accepter/test/lifecycle_contract_test.dart: rejects acceptanceFailed -> actionSimulated
+00:06 +175: E:/Shy Black/shyblack_smart_ride_accepter/test/monitoring_session_test.dart: MonitoringSession emergency stop immediately halts monitoring
+00:06 +176: E:/Shy Black/shyblack_smart_ride_accepter/test/monitoring_session_test.dart: MonitoringSession emergency stop immediately halts monitoring
+00:06 +177: E:/Shy Black/shyblack_smart_ride_accepter/test/monitoring_session_test.dart: MonitoringSession pause is ignored when stopped
+00:06 +178: E:/Shy Black/shyblack_smart_ride_accepter/test/monitoring_session_test.dart: MonitoringSession pause is ignored when stopped
+00:06 +179: E:/Shy Black/shyblack_smart_ride_accepter/test/lifecycle_contract_test.dart: rejects acceptanceFailed -> acceptanceFailed
+00:06 +180: E:/Shy Black/shyblack_smart_ride_accepter/test/monitoring_session_test.dart: MonitoringSession emergency stop while running cannot be resumed
+00:06 +181: E:/Shy Black/shyblack_smart_ride_accepter/test/lifecycle_contract_test.dart: rejects acceptanceFailed -> acceptedConfirmed
+00:06 +182: E:/Shy Black/shyblack_smart_ride_accepter/test/monitoring_session_test.dart: MonitoringSession pause while running prevents processing until resume
+00:06 +183: E:/Shy Black/shyblack_smart_ride_accepter/test/lifecycle_contract_test.dart: rejects acceptedConfirmed -> driverActionRequired
+00:06 +184: E:/Shy Black/shyblack_smart_ride_accepter/test/lifecycle_contract_test.dart: rejects acceptedConfirmed -> acceptanceAuthorized
+00:06 +185: E:/Shy Black/shyblack_smart_ride_accepter/test/lifecycle_contract_test.dart: rejects acceptedConfirmed -> acceptancePending
+00:06 +186: E:/Shy Black/shyblack_smart_ride_accepter/test/lifecycle_contract_test.dart: rejects acceptedConfirmed -> actionAttempted
+00:06 +187: E:/Shy Black/shyblack_smart_ride_accepter/test/lifecycle_contract_test.dart: rejects acceptedConfirmed -> actionBlocked
+00:06 +188: E:/Shy Black/shyblack_smart_ride_accepter/test/lifecycle_contract_test.dart: rejects acceptedConfirmed -> actionSimulated
+00:06 +189: E:/Shy Black/shyblack_smart_ride_accepter/test/lifecycle_contract_test.dart: rejects acceptedConfirmed -> actionExecuted
+00:06 +190: E:/Shy Black/shyblack_smart_ride_accepter/test/lifecycle_contract_test.dart: rejects acceptedConfirmed -> acceptanceUnverified
+00:06 +191: E:/Shy Black/shyblack_smart_ride_accepter/test/lifecycle_contract_test.dart: rejects acceptedConfirmed -> acceptanceFailed
+00:06 +192: E:/Shy Black/shyblack_smart_ride_accepter/test/lifecycle_contract_test.dart: rejects acceptedConfirmed -> acceptedConfirmed
+00:06 +193: E:/Shy Black/shyblack_smart_ride_accepter/test/lifecycle_contract_test.dart: acceptedConfirmed is reachable only after a delivered tap
+00:06 +194: E:/Shy Black/shyblack_smart_ride_accepter/test/lifecycle_contract_test.dart: terminal states are never left
+00:06 +195: E:/Shy Black/shyblack_smart_ride_accepter/test/notification_status_test.dart: (setUpAll)
+00:06 +195: E:/Shy Black/shyblack_smart_ride_accepter/test/notification_status_test.dart: schema v7 v6 database with 51 offers upgrades without losing a row
+00:07 +196: E:/Shy Black/shyblack_smart_ride_accepter/test/notification_status_test.dart: schema v7 v6 database with 51 offers upgrades without losing a row
+00:07 +197: E:/Shy Black/shyblack_smart_ride_accepter/test/notification_status_test.dart: schema v7 v6 database with 51 offers upgrades without losing a row
+00:07 +198: E:/Shy Black/shyblack_smart_ride_accepter/test/notification_status_test.dart: schema v7 v6 database with 51 offers upgrades without losing a row
+00:07 +199: E:/Shy Black/shyblack_smart_ride_accepter/test/notification_status_test.dart: schema v7 v6 database with 51 offers upgrades without losing a row
+00:07 +200: E:/Shy Black/shyblack_smart_ride_accepter/test/notification_status_test.dart: schema v7 v6 database with 51 offers upgrades without losing a row
+00:07 +201: E:/Shy Black/shyblack_smart_ride_accepter/test/notification_status_test.dart: schema v7 v6 database with 51 offers upgrades without losing a row
+00:07 +202: E:/Shy Black/shyblack_smart_ride_accepter/test/notification_status_test.dart: schema v7 v6 database with 51 offers upgrades without losing a row
+00:07 +203: E:/Shy Black/shyblack_smart_ride_accepter/test/notification_status_test.dart: schema v7 v6 database with 51 offers upgrades without losing a row
+00:07 +204: E:/Shy Black/shyblack_smart_ride_accepter/test/notification_status_test.dart: schema v7 v6 database with 51 offers upgrades without losing a row
+00:07 +205: E:/Shy Black/shyblack_smart_ride_accepter/test/notification_status_test.dart: schema v7 v6 database with 51 offers upgrades without losing a row
+00:07 +206: E:/Shy Black/shyblack_smart_ride_accepter/test/notification_status_test.dart: schema v7 v6 database with 51 offers upgrades without losing a row
+00:07 +207: E:/Shy Black/shyblack_smart_ride_accepter/test/notification_status_test.dart: schema v7 v6 database with 51 offers upgrades without losing a row
+00:08 +208: E:/Shy Black/shyblack_smart_ride_accepter/test/notification_status_test.dart: schema v7 native notification status is stored and read back
+00:08 +209: E:/Shy Black/shyblack_smart_ride_accepter/test/notification_status_test.dart: wording compliance-gate reasons are explained, never shown raw
+00:08 +210: E:/Shy Black/shyblack_smart_ride_accepter/test/notification_status_test.dart: wording a gate-withheld offer is labelled as such, never as accepted
+00:08 +211: E:/Shy Black/shyblack_smart_ride_accepter/test/notification_status_test.dart: wording notification statuses have plain text; null stays unreported
+00:08 +212: E:/Shy Black/shyblack_smart_ride_accepter/test/notification_status_test.dart: dashboard counts notified, undelivered and gate-withheld offers
+00:08 +213: E:/Shy Black/shyblack_smart_ride_accepter/test/notification_status_test.dart: (tearDownAll)
+00:08 +213: E:/Shy Black/shyblack_smart_ride_accepter/test/offer_outcome_test.dart: mission states eligible means fare checks passed, not a tap
+00:08 +214: E:/Shy Black/shyblack_smart_ride_accepter/test/offer_outcome_test.dart: mission states ineligible, expired, detected, parsed
+00:08 +215: E:/Shy Black/shyblack_smart_ride_accepter/test/offer_outcome_test.dart: mission states blocked actions (required test 7)
+00:08 +216: E:/Shy Black/shyblack_smart_ride_accepter/test/offer_outcome_test.dart: mission states tap dispatched but unverified (required test 8)
+00:08 +217: E:/Shy Black/shyblack_smart_ride_accepter/test/offer_outcome_test.dart: mission states verification success and failure (required test 9)
+00:08 +218: E:/Shy Black/shyblack_smart_ride_accepter/test/offer_outcome_test.dart: extras authorized, simulated, duplicate
+00:08 +219: E:/Shy Black/shyblack_smart_ride_accepter/test/offer_outcome_test.dart: extras driver reports stay separate from native evidence
+00:08 +220: E:/Shy Black/shyblack_smart_ride_accepter/test/offer_outcome_test.dart: every native state maps to exactly one outcome (no crash)
+00:08 +221: E:/Shy Black/shyblack_smart_ride_accepter/test/offer_outcome_test.dart: labels are distinct and truthful
+00:08 +222: E:/Shy Black/shyblack_smart_ride_accepter/test/offer_outcome_test.dart: driver confirmation pending no longer reads "Awaiting driver" (U1)
+00:08 +223: E:/Shy Black/shyblack_smart_ride_accepter/test/offer_outcome_test.dart: unknown reason codes are shown verbatim, never guessed
+00:08 +224: E:/Shy Black/shyblack_smart_ride_accepter/test/offer_outcome_test.dart: dashboard and history count from the same outcome (required test 4)
+00:08 +225: E:/Shy Black/shyblack_smart_ride_accepter/test/offer_outcome_test.dart: L7: no UI text claims verification by a platform
+00:08 +226: E:/Shy Black/shyblack_smart_ride_accepter/test/outcome_persistence_test.dart: (setUpAll)
+00:08 +226: E:/Shy Black/shyblack_smart_ride_accepter/test/outcome_persistence_test.dart: detection evidence is stored and read back
+00:08 +227: E:/Shy Black/shyblack_smart_ride_accepter/test/outcome_persistence_test.dart: state event detail is persisted; later events keep the method
+00:08 +228: E:/Shy Black/shyblack_smart_ride_accepter/test/outcome_persistence_test.dart: blocked dispatch reason is persisted (required test 7)
+00:09 +229: E:/Shy Black/shyblack_smart_ride_accepter/test/outcome_persistence_test.dart: invalid native transitions are ignored with their detail
+00:09 +230: E:/Shy Black/shyblack_smart_ride_accepter/test/outcome_persistence_test.dart: S1: manual confirmation never downgrades native evidence after verified acceptance (required test 3)
+00:09 +231: E:/Shy Black/shyblack_smart_ride_accepter/test/outcome_persistence_test.dart: S1: manual confirmation never downgrades native evidence after a delivered tap, the report is stored beside it
+00:09 +232: E:/Shy Black/shyblack_smart_ride_accepter/test/outcome_persistence_test.dart: S1: manual confirmation never downgrades native evidence before any native action the old behaviour is kept
+00:09 +233: E:/Shy Black/shyblack_smart_ride_accepter/test/outcome_persistence_test.dart: dashboard and history agree on stored rows (required test 4)
+00:09 +234: E:/Shy Black/shyblack_smart_ride_accepter/test/outcome_persistence_test.dart: schema v6 adds nullable evidence columns to old databases
+00:09 +235: E:/Shy Black/shyblack_smart_ride_accepter/test/outcome_persistence_test.dart: (tearDownAll)
+00:09 +235: E:/Shy Black/shyblack_smart_ride_accepter/test/persistence_test.dart: (setUpAll)
+00:09 +235: E:/Shy Black/shyblack_smart_ride_accepter/test/persistence_test.dart: Configuration persistence defaults to ₹50 with all platforms enabled
+00:09 +236: E:/Shy Black/shyblack_smart_ride_accepter/test/persistence_test.dart: Configuration persistence defaults to ₹50 with all platforms enabled
+00:09 +237: E:/Shy Black/shyblack_smart_ride_accepter/test/pickup_distance_test.dart: PickupDistance parser rejects missing or non-positive distances
+00:09 +238: E:/Shy Black/shyblack_smart_ride_accepter/test/persistence_test.dart: Configuration persistence defaults pickup distance to 2 km on first installation
+00:09 +239: E:/Shy Black/shyblack_smart_ride_accepter/test/persistence_test.dart: Configuration persistence defaults pickup distance to 2 km on first installation
+00:09 +240: E:/Shy Black/shyblack_smart_ride_accepter/test/persistence_test.dart: Configuration persistence defaults pickup distance to 2 km on first installation
+00:09 +241: E:/Shy Black/shyblack_smart_ride_accepter/test/persistence_test.dart: Configuration persistence defaults pickup distance to 2 km on first installation
+00:09 +242: E:/Shy Black/shyblack_smart_ride_accepter/test/persistence_test.dart: Configuration persistence defaults pickup distance to 2 km on first installation
+00:09 +243: E:/Shy Black/shyblack_smart_ride_accepter/test/pickup_distance_test.dart: FareDecisionEngine pickup gate 1.5 km is eligible when configured distance is 2 km
+00:09 +244: E:/Shy Black/shyblack_smart_ride_accepter/test/persistence_test.dart: Configuration persistence defaults production auto accept off
+00:09 +245: E:/Shy Black/shyblack_smart_ride_accepter/test/persistence_test.dart: Configuration persistence defaults production auto accept off
+00:09 +246: E:/Shy Black/shyblack_smart_ride_accepter/test/pickup_distance_test.dart: FareDecisionEngine pickup gate 4 km is eligible when configured distance is 5 km
+00:09 +247: E:/Shy Black/shyblack_smart_ride_accepter/test/persistence_test.dart: Configuration persistence production auto accept opt-in cannot persist with the gate off
+00:09 +248: E:/Shy Black/shyblack_smart_ride_accepter/test/persistence_test.dart: Configuration persistence production auto accept opt-in cannot persist with the gate off
+00:09 +249: E:/Shy Black/shyblack_smart_ride_accepter/test/persistence_test.dart: Configuration persistence production auto accept opt-in cannot persist with the gate off
+00:09 +250: E:/Shy Black/shyblack_smart_ride_accepter/test/persistence_test.dart: Configuration persistence production auto accept opt-in cannot persist with the gate off
+00:09 +251: E:/Shy Black/shyblack_smart_ride_accepter/test/persistence_test.dart: Configuration persistence production auto accept opt-in cannot persist with the gate off
+00:09 +252: E:/Shy Black/shyblack_smart_ride_accepter/test/persistence_test.dart: Configuration persistence production auto accept opt-in cannot persist with the gate off
+00:09 +253: E:/Shy Black/shyblack_smart_ride_accepter/test/persistence_test.dart: Configuration persistence production auto accept opt-in cannot persist with the gate off
+00:09 +254: E:/Shy Black/shyblack_smart_ride_accepter/test/persistence_test.dart: Configuration persistence production auto accept opt-in cannot persist with the gate off
+00:09 +255: E:/Shy Black/shyblack_smart_ride_accepter/test/pickup_distance_test.dart: PickupDistance status invalid non-positive visible distance
+00:09 +256: E:/Shy Black/shyblack_smart_ride_accepter/test/persistence_test.dart: Configuration persistence a stored opt-in follows the build compliance switch
+00:09 +257: E:/Shy Black/shyblack_smart_ride_accepter/test/persistence_test.dart: Configuration persistence a stored opt-in follows the build compliance switch
+00:09 +258: E:/Shy Black/shyblack_smart_ride_accepter/test/persistence_test.dart: Configuration persistence a stored opt-in follows the build compliance switch
+00:09 +259: E:/Shy Black/shyblack_smart_ride_accepter/test/persistence_test.dart: Configuration persistence a stored opt-in follows the build compliance switch
+00:09 +260: E:/Shy Black/shyblack_smart_ride_accepter/test/persistence_test.dart: Configuration persistence saves and reloads pickup distance changes
+00:09 +261: E:/Shy Black/shyblack_smart_ride_accepter/test/persistence_test.dart: Configuration persistence retains pickup distance across database reopen
+00:10 +262: E:/Shy Black/shyblack_smart_ride_accepter/test/platform_adapters_test.dart: PlatformRegistry identifies known driver packages
+00:10 +263: E:/Shy Black/shyblack_smart_ride_accepter/test/persistence_test.dart: Configuration persistence falls back to 2 km for an invalid stored value
+00:10 +264: E:/Shy Black/shyblack_smart_ride_accepter/test/persistence_test.dart: Configuration persistence falls back to 2 km for an invalid stored value
+00:10 +265: E:/Shy Black/shyblack_smart_ride_accepter/test/persistence_test.dart: Configuration persistence falls back to 2 km for an invalid stored value
+00:10 +266: E:/Shy Black/shyblack_smart_ride_accepter/test/platform_adapters_test.dart: PlatformRegistry parses enabled platform CSV
+00:10 +267: E:/Shy Black/shyblack_smart_ride_accepter/test/persistence_test.dart: Configuration persistence saves and reloads fare and platform selection
+00:10 +268: E:/Shy Black/shyblack_smart_ride_accepter/test/persistence_test.dart: Configuration persistence saves and reloads fare and platform selection
+00:10 +269: E:/Shy Black/shyblack_smart_ride_accepter/test/platform_adapters_test.dart: Platform adapters Uber adapter extracts decimal earnings
+00:10 +270: E:/Shy Black/shyblack_smart_ride_accepter/test/persistence_test.dart: Configuration persistence saves and reloads exact decimal paise
+00:10 +271: E:/Shy Black/shyblack_smart_ride_accepter/test/persistence_test.dart: Configuration persistence saves and reloads exact decimal paise
+00:10 +272: E:/Shy Black/shyblack_smart_ride_accepter/test/persistence_test.dart: Configuration persistence saves and reloads exact decimal paise
+00:10 +273: E:/Shy Black/shyblack_smart_ride_accepter/test/persistence_test.dart: Configuration persistence saves and reloads exact decimal paise
+00:10 +274: E:/Shy Black/shyblack_smart_ride_accepter/test/persistence_test.dart: Configuration persistence saves and reloads exact decimal paise
+00:10 +275: E:/Shy Black/shyblack_smart_ride_accepter/test/persistence_test.dart: Configuration persistence saves and reloads UPI protection packages
+00:10 +276: E:/Shy Black/shyblack_smart_ride_accepter/test/persistence_test.dart: Configuration persistence retains an empty platform selection
+00:10 +277: E:/Shy Black/shyblack_smart_ride_accepter/test/persistence_test.dart: migrates a version 1 database to acceptance states
+00:10 +278: E:/Shy Black/shyblack_smart_ride_accepter/test/persistence_test.dart: Ride history persistence stores and queries offers
+00:10 +279: E:/Shy Black/shyblack_smart_ride_accepter/test/persistence_test.dart: Ride history persistence detects a recent duplicate
+00:10 +280: E:/Shy Black/shyblack_smart_ride_accepter/test/persistence_test.dart: Ride history persistence updates driver confirmation and acceptance result
+00:10 +281: E:/Shy Black/shyblack_smart_ride_accepter/test/persistence_test.dart: Ride history persistence driver report cannot elevate an offer to verified acceptance
+00:10 +282: E:/Shy Black/shyblack_smart_ride_accepter/test/persistence_test.dart: Ride history persistence keeps same-fare offers with different fingerprints
+00:10 +283: E:/Shy Black/shyblack_smart_ride_accepter/test/persistence_test.dart: Ride history persistence suppresses the same stable identity inside the window
+00:10 +284: E:/Shy Black/shyblack_smart_ride_accepter/test/persistence_test.dart: Ride history persistence keeps same fare with a different route
+00:10 +285: E:/Shy Black/shyblack_smart_ride_accepter/test/persistence_test.dart: Ride history persistence allows the same identity after the window
+00:10 +286: E:/Shy Black/shyblack_smart_ride_accepter/test/persistence_test.dart: Ride history persistence clears history
+00:10 +287: E:/Shy Black/shyblack_smart_ride_accepter/test/persistence_test.dart: Ride history persistence clears legacy migration backup data
+00:10 +288: E:/Shy Black/shyblack_smart_ride_accepter/test/persistence_test.dart: Fare fidelity and acceptance verification preserves the exact ₹82.66 fare and detail fields
+00:10 +289: E:/Shy Black/shyblack_smart_ride_accepter/test/secure_app_policy_test.dart: Secure app package rules normalizes valid package names
+00:10 +290: E:/Shy Black/shyblack_smart_ride_accepter/test/persistence_test.dart: Fare fidelity and acceptance verification driver-reported confirmation stays unverified
+00:10 +291: E:/Shy Black/shyblack_smart_ride_accepter/test/persistence_test.dart: Fare fidelity and acceptance verification driver-reported confirmation stays unverified
+00:10 +292: E:/Shy Black/shyblack_smart_ride_accepter/test/secure_app_policy_test.dart: Secure app package rules deduplicates normalized packages
+00:10 +293: E:/Shy Black/shyblack_smart_ride_accepter/test/persistence_test.dart: Fare fidelity and acceptance verification same fingerprint is deduplicated across a 120s window
+00:10 +294: E:/Shy Black/shyblack_smart_ride_accepter/test/persistence_test.dart: Fare fidelity and acceptance verification same fingerprint is deduplicated across a 120s window
+00:10 +295: E:/Shy Black/shyblack_smart_ride_accepter/test/persistence_test.dart: Fare fidelity and acceptance verification dashboard counts only verified accepts
+00:10 +296: E:/Shy Black/shyblack_smart_ride_accepter/test/persistence_test.dart: (tearDownAll)
+00:10 +296: All tests passed!

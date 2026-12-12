@@ -1,21 +1,50 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../core/dependencies.dart';
 import '../../core/theme/app_colors.dart';
 import '../dashboard/dashboard_page.dart';
 import '../ride_history/ride_history_page.dart';
 import '../settings/settings_page.dart';
 
-class HomeShell extends StatefulWidget {
+class HomeShell extends ConsumerStatefulWidget {
   const HomeShell({super.key});
 
   @override
-  State<HomeShell> createState() => _HomeShellState();
+  ConsumerState<HomeShell> createState() => _HomeShellState();
 }
 
-class _HomeShellState extends State<HomeShell> {
+class _HomeShellState extends ConsumerState<HomeShell>
+    with WidgetsBindingObserver {
   int _index = 0;
 
   static const _pages = [DashboardPage(), RideHistoryPage(), SettingsPage()];
+  static const _historyIndex = 1;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    _openRequestedTab();
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) _openRequestedTab();
+  }
+
+  /// An eligible-offer notification opens History (native intent extra).
+  Future<void> _openRequestedTab() async {
+    final tab = await ref.read(nativeBridgeProvider).consumeLaunchTab();
+    if (!mounted || tab != 'history') return;
+    setState(() => _index = _historyIndex);
+  }
 
   @override
   Widget build(BuildContext context) {

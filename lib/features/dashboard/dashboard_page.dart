@@ -400,16 +400,20 @@ class _StatsGrid extends StatelessWidget {
           icon: Icons.check_circle_outline_rounded,
           accent: AppColors.neon,
           // Phase 1: eligible means the fare checks passed, nothing more.
-          caption: 'Passed fare checks — not acceptance',
+          caption:
+              '${stats.notified} notified • '
+              '${stats.notificationFailed} not delivered — not acceptance',
         ),
         StatCard(
           label: 'Tap sent',
           value: '${stats.tapSent}',
           icon: Icons.touch_app_outlined,
           accent: AppColors.textSecondary,
-          caption:
-              '${stats.count(OfferOutcome.actionBlocked)} blocked • '
-              '${stats.count(OfferOutcome.verificationUnknown)} result unknown',
+          caption: kPlatformAcceptanceAuthorized
+              ? '${stats.count(OfferOutcome.actionBlocked)} blocked • '
+                    '${stats.count(OfferOutcome.verificationUnknown)} result unknown'
+              : '${stats.complianceBlocked} withheld — auto-accept '
+                    'unavailable, authorization required',
         ),
         StatCard(
           label: 'Accepted',

@@ -21,6 +21,10 @@ object NotificationHelper {
     const val CHANNEL_MONITORING = "shyblack_monitoring"
     const val CHANNEL_ELIGIBLE = "shyblack_eligible"
     const val MONITORING_NOTIFICATION_ID = 1001
+    const val EXTRA_OPEN_TAB = "shyblack_open_tab"
+    const val TAB_HISTORY = "history"
+    const val AUTO_ACCEPT_UNAVAILABLE =
+        "Automatic acceptance unavailable \u2014 platform authorization required."
 
     private const val ACCENT = 0xFF3BFF8F.toInt()
 
@@ -42,7 +46,7 @@ object NotificationHelper {
             "Eligible ride offers",
             NotificationManager.IMPORTANCE_HIGH,
         ).apply {
-            description = "Alerts when a detected fare meets your minimum."
+            description = "One alert per eligible offer, with a button to open the ride app. ShyBlack never accepts for you."
             enableVibration(true)
         }
 
@@ -129,55 +133,97 @@ object NotificationHelper {
         return builder.build()
     }
 
+    /**
+     * Posts the eligible-offer alert and returns what happened. The body opens
+     * ShyBlack's History; the explicit action opens the ride app so the driver
+     * accepts there. ShyBlack never taps the ride app (ComplianceGate).
+     * Privacy: only platform, fare, minimum and pickup distance; no addresses.
+     */
     fun showEligibleOffer(
         context: Context,
         platform: RidePlatform,
         farePaise: Long,
-        sourcePackage: String? = null,
-    ) {
-        if (!NotificationManagerCompat.from(context).areNotificationsEnabled()) return
+        sourcePackage: String?,
+        notificationId: Int,
+        minimumPaise: Long? = null,
+        pickupKm: Double? = null,
+    ): OfferNotificationPolicy.Status {
+        val manager = NotificationManagerCompat.from(context)
+        val channelEnabled = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            context.getSystemService(NotificationManager::class.java)
+                ?.getNotificationChannel(CHANNEL_ELIGIBLE)
+                ?.importance != NotificationManager.IMPORTANCE_NONE
+        } else {
+            true
+        }
+        OfferNotificationPolicy.preflight(
+            enabledInSettings = true,
+            appNotificationsAllowed = manager.areNotificationsEnabled(),
+            channelEnabled = channelEnabled,
+        )?.let { return it }
 
         val fareLabel = formatPaise(farePaise)
-        val title = "$fareLabel offer • ${platform.displayName}"
-        val returnIntent = rideAppIntent(context, sourcePackage) ?: openAppIntent(context)
-        val returnLabel = if (sourcePackage == null) {
-            "Open ShyBlack"
+        val title = "$fareLabel eligible offer \u2022 ${platform.displayName}"
+        val historyIntent = historyIntent(context)
+        val rideIntent = rideAppIntent(context, sourcePackage)
+        val acceptLine = if (ComplianceGate.PLATFORM_ACCEPTANCE_AUTHORIZED) {
+            "With automatic acceptance on, ShyBlack taps Accept/Match/Confirm for you."
         } else {
-            "Open ${platform.displayName}"
+            AUTO_ACCEPT_UNAVAILABLE
         }
-        val notification = NotificationCompat.Builder(context, CHANNEL_ELIGIBLE)
+        val facts = buildString {
+            append("$fareLabel on ${platform.displayName}")
+            minimumPaise?.let { append(" meets your ${formatPaise(it)} minimum") }
+            pickupKm?.let { append(", pickup ${"%.1f".format(java.util.Locale.US, it)} km") }
+            append(".")
+        }
+        val builder = NotificationCompat.Builder(context, CHANNEL_ELIGIBLE)
             .setSmallIcon(R.drawable.ic_stat_shyblack)
             .setColor(ACCENT)
             .setContentTitle(title)
-            .setContentText(
-                "Meets your minimum. Tap to return to ${platform.displayName}.",
-            )
+            .setContentText(acceptLine)
             .setStyle(
                 NotificationCompat.BigTextStyle().bigText(
-                    "$fareLabel offer on ${platform.displayName} meets your configured minimum. " +
-                        "Tap to return to the ride app and inspect the offer." +
-                        if (ComplianceGate.PLATFORM_ACCEPTANCE_AUTHORIZED) {
-                            " With automatic acceptance on, ShyBlack taps Accept/Match/Confirm for you."
+                    "$facts $acceptLine " +
+                        if (rideIntent != null) {
+                            "Use \"Open ${platform.displayName} to accept\" and accept it yourself."
                         } else {
-                            " Accept it yourself in the ride app."
+                            "${platform.displayName} is not installed or cannot be opened."
                         },
                 ),
             )
-            .setContentIntent(returnIntent)
+            .setContentIntent(historyIntent)
             .setAutoCancel(true)
+            .setOnlyAlertOnce(true)
             .setPriority(NotificationCompat.PRIORITY_HIGH)
             .setCategory(NotificationCompat.CATEGORY_MESSAGE)
             .setTimeoutAfter(10 * 60 * 1000L)
-            .addAction(0, returnLabel, returnIntent)
-            .addAction(0, "Details", openAppIntent(context))
-            .build()
-
-        val id = 2000 + (System.currentTimeMillis() % 100000L).toInt()
-        try {
-            NotificationManagerCompat.from(context).notify(id, notification)
-        } catch (_: SecurityException) {
-            // POST_NOTIFICATIONS not granted; monitoring continues without an alert.
+        if (rideIntent != null) {
+            builder.addAction(0, "Open ${platform.displayName} to accept", rideIntent)
         }
+        return try {
+            manager.notify(notificationId, builder.build())
+            OfferNotificationPolicy.Status.POSTED
+        } catch (_: SecurityException) {
+            // POST_NOTIFICATIONS revoked between the check and the post.
+            OfferNotificationPolicy.Status.PERMISSION_DENIED
+        } catch (_: RuntimeException) {
+            OfferNotificationPolicy.Status.FAILED
+        }
+    }
+
+    /** Opens ShyBlack on the History tab (see MainActivity.EXTRA_OPEN_TAB). */
+    fun historyIntent(context: Context): PendingIntent {
+        val intent = Intent(context, MainActivity::class.java).apply {
+            flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP
+            putExtra(EXTRA_OPEN_TAB, TAB_HISTORY)
+        }
+        return PendingIntent.getActivity(
+            context,
+            41,
+            intent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+        )
     }
 
     private fun rideAppIntent(context: Context, packageName: String?): PendingIntent? {

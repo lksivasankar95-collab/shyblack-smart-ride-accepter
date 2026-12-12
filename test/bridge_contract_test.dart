@@ -41,6 +41,7 @@ void main() {
     expect(evidence.safetyResult, 'not_reached');
     expect(evidence.dispatchResult, 'not_reached');
     expect(evidence.interactionMode, 'auto');
+    expect(evidence.notificationStatus, 'posted');
     final offer = detection.toRideOffer();
     expect(offer.evidence.decisionCode, 'pickup_unreadable');
     expect(offer.acceptanceState, AcceptanceState.driverActionRequired);
@@ -108,9 +109,14 @@ void main() {
       verificationSource: 'ocr',
       verificationResult: 'CONFIRMED',
       verificationEvidence: 'attempt=1',
+      notificationStatus: 'posted',
     );
     final columns = evidence.toColumns();
-    expect(columns.keys.toSet(), OutcomeEvidence.columns.keys.toSet());
+    // v6 evidence columns plus the v7 notification column.
+    expect(columns.keys.toSet(), {
+      ...OutcomeEvidence.columns.keys,
+      ...OutcomeEvidence.v7Columns.keys,
+    });
     expect(columns.values.every((value) => value != null), isTrue);
     expect(OutcomeEvidence.fromColumns(columns).toColumns(), columns);
   });

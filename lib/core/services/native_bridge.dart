@@ -142,6 +142,19 @@ class NativeBridge {
     await _invoke('openNotificationSettings');
   }
 
+  /// The tab a notification tap asked for ('history'), returned once.
+  Future<String?> consumeLaunchTab() async {
+    if (!_isAndroid) return null;
+    try {
+      return await _channel.invokeMethod<String>('consumeLaunchTab');
+    } on PlatformException catch (error) {
+      debugPrint('consumeLaunchTab failed: ${error.message}');
+    } on MissingPluginException {
+      debugPrint('consumeLaunchTab unavailable on this platform');
+    }
+    return null;
+  }
+
   Future<void> requestNotificationPermission() async {
     if (!_isAndroid) return;
     await _invoke('requestNotificationPermission');

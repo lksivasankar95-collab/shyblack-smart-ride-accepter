@@ -46,16 +46,28 @@ import java.security.MessageDigest
 class MainActivity : FlutterActivity() {
     private lateinit var store: DetectionStore
 
+    /** Tab requested by a notification tap, consumed once by Flutter. */
+    @Volatile private var pendingOpenTab: String? = null
+
     override fun onCreate(savedInstanceState: android.os.Bundle?) {
         super.onCreate(savedInstanceState)
         store = DetectionStore.get(this)
         NotificationHelper.ensureChannels(this)
+        captureOpenTab(intent)
         applyControlIntent(intent)
+    }
+
+    /** Navigation only (no settings or actions), so it is safe in release builds. */
+    private fun captureOpenTab(intent: Intent?) {
+        val tab = intent?.getStringExtra(NotificationHelper.EXTRA_OPEN_TAB) ?: return
+        if (tab == NotificationHelper.TAB_HISTORY) pendingOpenTab = tab
+        intent.removeExtra(NotificationHelper.EXTRA_OPEN_TAB)
     }
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
+        captureOpenTab(intent)
         applyControlIntent(intent)
     }
 
@@ -77,6 +89,11 @@ class MainActivity : FlutterActivity() {
     private fun handleMethodCall(call: MethodCall, result: MethodChannel.Result) {
         when (call.method) {
             "getPermissions" -> result.success(permissionMap())
+            "consumeLaunchTab" -> {
+                val tab = pendingOpenTab
+                pendingOpenTab = null
+                result.success(tab)
+            }
 
             "openAccessibilitySettings" -> {
                 startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))

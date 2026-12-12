@@ -19,6 +19,7 @@ class OutcomeEvidence {
     this.verificationSource,
     this.verificationResult,
     this.verificationEvidence,
+    this.notificationStatus,
   });
 
   static const empty = OutcomeEvidence();
@@ -41,6 +42,11 @@ class OutcomeEvidence {
   final String? verificationResult;
   final String? verificationEvidence;
 
+  // Eligible-offer notification outcome (schema v7): posted,
+  // disabled_in_settings, permission_denied, channel_blocked, failed.
+  // Null = no notification attempt was reported for this offer.
+  final String? notificationStatus;
+
   /// SQLite column names, in schema order (v6).
   static const columns = <String, String>{
     'pickup_distance_km': 'REAL',
@@ -59,6 +65,9 @@ class OutcomeEvidence {
     'verification_evidence': 'TEXT',
   };
 
+  /// Columns added by schema v7 (additive, nullable).
+  static const v7Columns = <String, String>{'notification_status': 'TEXT'};
+
   bool get isEmpty => toColumns().values.every((value) => value == null);
 
   /// Parses the detection-record keys sent by `DetectionRecord.toMap()`.
@@ -74,6 +83,7 @@ class OutcomeEvidence {
         safetyResult: _string(map['safetyResult']),
         dispatchResult: _string(map['dispatchResult']),
         interactionMode: _string(map['interactionMode']),
+        notificationStatus: _string(map['notificationStatus']),
       );
 
   Map<String, Object?> toColumns() => {
@@ -91,6 +101,7 @@ class OutcomeEvidence {
     'verification_source': verificationSource,
     'verification_result': verificationResult,
     'verification_evidence': verificationEvidence,
+    'notification_status': notificationStatus,
   };
 
   factory OutcomeEvidence.fromColumns(Map<String, Object?> map) {
@@ -110,6 +121,7 @@ class OutcomeEvidence {
       verificationSource: map['verification_source'] as String?,
       verificationResult: map['verification_result'] as String?,
       verificationEvidence: map['verification_evidence'] as String?,
+      notificationStatus: map['notification_status'] as String?,
     );
   }
 

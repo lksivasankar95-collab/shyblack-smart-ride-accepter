@@ -1,0 +1,14 @@
+# pre-install snapshot 2026-12-12T19:20:28+05:30
+    versionName=1.0.14
+    lastUpdateTime=2026-12-12 18:53:30
+    <boolean name="real_platform_actions_allowed" value="false" />
+    <boolean name="auto_accept_test_mode" value="true" />
+    <long name="diag_notification_count" value="2" />
+    <float name="minimum_fare" value="42.0" />
+    <boolean name="notifications_enabled" value="true" />
+user_version|6
+offers|62
+setting automatic_acceptance_enabled|false
+setting max_pickup_distance_km|2.0
+setting minimum_fare_paise|4200
+setting notifications_enabled|true

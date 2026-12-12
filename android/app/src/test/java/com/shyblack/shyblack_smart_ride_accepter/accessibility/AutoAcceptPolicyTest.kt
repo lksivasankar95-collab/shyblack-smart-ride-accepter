@@ -153,42 +153,23 @@ class AutoAcceptPolicyTest {
 
     @Test
     fun `eligible notification is independent of the action outcome`() {
-        assertTrue(
-            AutoAcceptPolicy.shouldNotifyEligible(
-                eligibility = Eligibility.ELIGIBLE,
-                farePaise = 6_000L,
-                notificationsEnabled = true,
-                testMode = false,
-                monitoringActive = true,
-            ),
+        fun notify(
+            eligibility: Eligibility = Eligibility.ELIGIBLE,
+            enabled: Boolean = true,
+            unique: Boolean = true,
+        ) = AutoAcceptPolicy.shouldNotifyEligible(
+            eligibility = eligibility,
+            farePaise = 6_000L,
+            notificationsEnabled = enabled,
+            monitoringActive = true,
+            uniqueOffer = unique,
         )
-        assertFalse(
-            AutoAcceptPolicy.shouldNotifyEligible(
-                eligibility = Eligibility.IGNORED,
-                farePaise = 6_000L,
-                notificationsEnabled = true,
-                testMode = false,
-                monitoringActive = true,
-            ),
-        )
-        assertFalse(
-            AutoAcceptPolicy.shouldNotifyEligible(
-                eligibility = Eligibility.ELIGIBLE,
-                farePaise = 6_000L,
-                notificationsEnabled = false,
-                testMode = false,
-                monitoringActive = true,
-            ),
-        )
-        assertFalse(
-            AutoAcceptPolicy.shouldNotifyEligible(
-                eligibility = Eligibility.ELIGIBLE,
-                farePaise = 6_000L,
-                notificationsEnabled = true,
-                testMode = true,
-                monitoringActive = true,
-            ),
-        )
+        assertTrue(notify())
+        assertFalse(notify(eligibility = Eligibility.IGNORED))
+        assertFalse(notify(enabled = false))
+        // Behaviour change 2026-12-12: test mode no longer suppresses the
+        // alert (it was the root cause of "no notifications"); duplicates do.
+        assertFalse(notify(unique = false))
     }
 
     @Test

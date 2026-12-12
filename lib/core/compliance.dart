@@ -10,9 +10,10 @@ const bool kPlatformAcceptanceAuthorized = false;
 
 abstract final class Disclosures {
   static const autoAcceptDisabled =
-      'Unavailable in this build. No ride platform has authorized automated '
-      'acceptance, so ShyBlack never taps Accept, Confirm or Match. Eligible '
-      'offers are highlighted and you accept them yourself.';
+      'Automatic acceptance unavailable — platform authorization required. '
+      'ShyBlack never taps Accept, Confirm or Match. Each eligible offer gets '
+      'a notification with an "Open <app> to accept" button; you accept it '
+      'yourself.';
 
   static const dataHandling =
       'Ride-app text is read on your phone. When an app does not expose its '

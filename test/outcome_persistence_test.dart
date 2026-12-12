@@ -228,7 +228,9 @@ void main() {
   });
 
   test('schema v6 adds nullable evidence columns to old databases', () async {
-    expect(AppDatabase.version, 6);
+    // 2026-12-12: current schema is v7 (adds notification_status); the
+    // v1 -> current upgrade must still add every v6 evidence column.
+    expect(AppDatabase.version, 7);
     final directory = await Directory.systemTemp.createTemp('shyblack-v6');
     final path = '${directory.path}/old.db';
     final old = await databaseFactoryFfi.openDatabase(
@@ -262,6 +264,7 @@ void main() {
         .map((row) => row['name'] as String)
         .toSet();
     expect(columns, containsAll(OutcomeEvidence.columns.keys));
+    expect(columns, containsAll(OutcomeEvidence.v7Columns.keys));
     final fresh = (await database.rawQuery('PRAGMA table_info(offers)'))
         .map((row) => row['name'] as String)
         .toSet();

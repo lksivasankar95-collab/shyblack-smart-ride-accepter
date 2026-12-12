@@ -10,6 +10,9 @@ class DashboardStats {
     this.accepted = 0,
     this.rejected = 0,
     this.tapSent = 0,
+    this.notified = 0,
+    this.notificationFailed = 0,
+    this.complianceBlocked = 0,
     this.byOutcome = const {},
   });
 
@@ -23,6 +26,13 @@ class DashboardStats {
 
   /// Offers where native code reports a tap reached the platform app.
   final int tapSent;
+
+  /// Eligible-offer notifications reported as posted / not delivered.
+  final int notified;
+  final int notificationFailed;
+
+  /// Offers whose tap was withheld by the build-level compliance gate.
+  final int complianceBlocked;
 
   /// Every offer counted once, by its canonical [OfferOutcome]. The history
   /// list uses the same function, so the two always agree.
@@ -48,11 +58,23 @@ class DashboardStats {
     var accepted = 0;
     var rejected = 0;
     var tapSent = 0;
+    var notified = 0;
+    var notificationFailed = 0;
+    var complianceBlocked = 0;
     final byOutcome = <OfferOutcome, int>{};
     for (final offer in filtered) {
       final outcome = OfferOutcomeX.of(offer, now: now);
       byOutcome[outcome] = (byOutcome[outcome] ?? 0) + 1;
       if (outcome.tapSent) tapSent++;
+      final status = offer.evidence.notificationStatus;
+      if (status == 'posted') {
+        notified++;
+      } else if (status != null) {
+        notificationFailed++;
+      }
+      if (OutcomeReasonText.isComplianceBlocked(offer.evidence)) {
+        complianceBlocked++;
+      }
       detected++;
       switch (offer.eligibility) {
         case Eligibility.eligible:
@@ -73,6 +95,9 @@ class DashboardStats {
       accepted: accepted,
       rejected: rejected,
       tapSent: tapSent,
+      notified: notified,
+      notificationFailed: notificationFailed,
+      complianceBlocked: complianceBlocked,
       byOutcome: Map.unmodifiable(byOutcome),
     );
   }

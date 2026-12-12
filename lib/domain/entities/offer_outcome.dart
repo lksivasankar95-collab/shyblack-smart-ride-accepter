@@ -1,4 +1,5 @@
 import 'fare_decision.dart';
+import 'outcome_evidence.dart';
 import 'ride_offer.dart';
 
 /// Phase 1: the one canonical, user-facing outcome of an offer.
@@ -165,7 +166,8 @@ abstract final class OutcomeReasonText {
     'pickup_unreadable': 'Pickup distance not readable — no tap (fail closed)',
     'duplicate': 'Same offer already handled',
     'test_mode': 'Test mode — real taps disabled',
-    'platform_manual_only': 'This platform is manual-only',
+    'platform_manual_only':
+        'Manual only — automatic acceptance needs platform authorization',
     'auto_accept_off': 'Auto-accept is off',
     'not_approved': 'Not approved for automatic tap',
   };
@@ -181,6 +183,7 @@ abstract final class OutcomeReasonText {
     'failed_target_changed_before_dispatch': 'Blocked: offer changed before tap',
     'no_action_target': 'No Accept/Confirm button found',
     'blocked_by_safety_gate': 'Blocked by safety gate',
+    'blocked_by_compliance_gate': autoAcceptUnavailable,
     'click_started': 'Tap started',
     'click_executed': 'Tap delivered (button click)',
     'failed_click_returned_false': 'Button click was refused',
@@ -201,10 +204,49 @@ abstract final class OutcomeReasonText {
     'failed_target_not_revalidated': 'Blocked: button could not be re-checked',
   };
 
+  /// Shown wherever an offer was not tapped because of the build-level
+  /// compliance gate (no platform has authorized automated acceptance).
+  static const autoAcceptUnavailable =
+      'Automatic acceptance unavailable — platform authorization required';
+
+  static const Map<String, String> _notification = {
+    'posted': 'Notification sent',
+    'disabled_in_settings': 'Not sent — notifications are off in Settings',
+    'permission_denied': 'Failed — Android notification permission is off',
+    'channel_blocked': 'Failed — "Eligible ride offers" channel is blocked',
+    'failed': 'Failed — Android refused the notification',
+  };
+
+  /// Notification outcome for an offer, or null when nothing was reported.
+  static String? notification(String? status) {
+    if (status == null || status.isEmpty) return null;
+    return _notification[status] ?? status;
+  }
+
+  static bool isComplianceBlocked(OutcomeEvidence evidence) =>
+      (evidence.outcomeReason ?? '').contains('blocked_by_compliance_gate') ||
+      (evidence.dispatchResult ?? '').contains('blocked_by_compliance_gate');
+
+  /// The row/detail label: the canonical outcome, except that a simulated or
+  /// blocked action caused by the compliance gate says so explicitly.
+  static String outcomeLabel(OfferOutcome outcome, OutcomeEvidence evidence) {
+    if ((outcome == OfferOutcome.actionSimulated ||
+            outcome == OfferOutcome.actionBlocked) &&
+        isComplianceBlocked(evidence)) {
+      return 'Auto-accept unavailable — authorization required';
+    }
+    return outcome.label;
+  }
+
   static String? describe(String? code) {
     if (code == null || code.isEmpty) return null;
     final exact = _decision[code] ?? _action[code];
     if (exact != null) return exact;
+    // e.g. simulated_not_executed:blocked_by_compliance_gate
+    if (code.startsWith('simulated_not_executed:')) {
+      final inner = describe(code.substring('simulated_not_executed:'.length));
+      return 'Simulated, no tap sent: ${inner ?? 'unknown reason'}';
+    }
     final prefix = code.split(':').first;
     if (prefix == 'failed_foreground_platform_conflict') {
       return 'Blocked: another ride app was in front';

@@ -197,6 +197,9 @@ data class DetectionRecord(
     val safetyResult: String? = null,
     val dispatchResult: String? = null,
     val interactionMode: String? = null,
+    // Eligible-offer notification outcome (OfferNotificationPolicy.Status wire
+    // name), patched in after posting; null = no attempt / not reported.
+    val notificationStatus: String? = null,
 ) {
     fun toJson(): JSONObject {
         return JSONObject()
@@ -229,6 +232,7 @@ data class DetectionRecord(
             .put("safetyResult", safetyResult ?: JSONObject.NULL)
             .put("dispatchResult", dispatchResult ?: JSONObject.NULL)
             .put("interactionMode", interactionMode ?: JSONObject.NULL)
+            .put("notificationStatus", notificationStatus ?: JSONObject.NULL)
     }
 
     fun toMap(): Map<String, Any?> {
@@ -262,6 +266,7 @@ data class DetectionRecord(
             "safetyResult" to safetyResult,
             "dispatchResult" to dispatchResult,
             "interactionMode" to interactionMode,
+            "notificationStatus" to notificationStatus,
         )
     }
 
@@ -348,6 +353,11 @@ data class DetectionRecord(
                 safetyResult = json.nullableString("safetyResult"),
                 dispatchResult = json.nullableString("dispatchResult"),
                 interactionMode = json.nullableString("interactionMode"),
+                notificationStatus = if (json.has("notificationStatus")) {
+                    json.nullableString("notificationStatus")
+                } else {
+                    null
+                },
             )
         }
 
@@ -358,6 +368,7 @@ data class DetectionRecord(
         val BRIDGE_KEYS: List<String> = listOf(
             "pickupDistanceKm", "pickupStatus", "pickupSource", "decisionCode",
             "autoDecision", "safetyResult", "dispatchResult", "interactionMode",
+            "notificationStatus",
         )
 
         private fun normalizeAcceptanceState(value: String?, eligibility: String): String {
@@ -1303,6 +1314,36 @@ class DetectionStore private constructor(context: Context) {
             .apply()
     }
 
+    /**
+     * Records the eligible-offer notification outcome on the still-queued
+     * detection so Flutter history can show it. Returns false when Flutter
+     * already drained the record (the status is then only in diagnostics).
+     */
+    @Synchronized
+    fun updatePendingNotificationStatus(id: String, status: String): Boolean {
+        val existing = readPendingJson()
+        var changed = false
+        for (index in 0 until existing.length()) {
+            val item = existing.optJSONObject(index) ?: continue
+            if (item.optString("id") != id) continue
+            item.put("notificationStatus", status)
+            changed = true
+        }
+        if (changed) prefs.edit().putString(KEY_PENDING, existing.toString()).commit()
+        return changed
+    }
+
+    @Synchronized
+    fun recordNotificationFailed(status: String) {
+        prefs.edit()
+            .putString(KEY_DIAG_LAST_NOTIFICATION_FAILURE, status)
+            .putLong(
+                KEY_DIAG_NOTIFICATION_FAILED_COUNT,
+                prefs.getLong(KEY_DIAG_NOTIFICATION_FAILED_COUNT, 0L) + 1L,
+            )
+            .apply()
+    }
+
     @Synchronized
     fun recordNotified(at: Long) {
         prefs.edit()
@@ -1418,6 +1459,8 @@ class DetectionStore private constructor(context: Context) {
             "persistedCount" to prefs.getLong(KEY_DIAG_PERSISTED_COUNT, 0L),
             "lastNotifiedAt" to prefs.getLong(KEY_DIAG_LAST_NOTIFIED_AT, 0L),
             "notificationCount" to prefs.getLong(KEY_DIAG_NOTIFICATION_COUNT, 0L),
+            "notificationFailedCount" to prefs.getLong(KEY_DIAG_NOTIFICATION_FAILED_COUNT, 0L),
+            "lastNotificationFailure" to prefs.getString(KEY_DIAG_LAST_NOTIFICATION_FAILURE, null),
             "eligibleCount" to prefs.getLong(KEY_DIAG_ELIGIBLE_COUNT, 0L),
             "ignoredCount" to prefs.getLong(KEY_DIAG_IGNORED_COUNT, 0L),
             "rejectedCount" to prefs.getLong(KEY_DIAG_REJECTED_COUNT, 0L),
@@ -1789,6 +1832,8 @@ class DetectionStore private constructor(context: Context) {
         private const val KEY_DIAG_PERSISTED_COUNT = "diag_persisted_count"
         private const val KEY_DIAG_LAST_NOTIFIED_AT = "diag_last_notified_at"
         private const val KEY_DIAG_NOTIFICATION_COUNT = "diag_notification_count"
+        private const val KEY_DIAG_NOTIFICATION_FAILED_COUNT = "diag_notification_failed_count"
+        private const val KEY_DIAG_LAST_NOTIFICATION_FAILURE = "diag_last_notification_failure"
         private const val KEY_DIAG_ELIGIBLE_COUNT = "diag_eligible_count"
         private const val KEY_DIAG_IGNORED_COUNT = "diag_ignored_count"
         private const val KEY_DIAG_REJECTED_COUNT = "diag_rejected_count"

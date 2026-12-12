@@ -2,6 +2,7 @@ package com.shyblack.shyblack_smart_ride_accepter.accessibility
 
 import com.shyblack.shyblack_smart_ride_accepter.platform.ComplianceGate
 import com.shyblack.shyblack_smart_ride_accepter.platform.Eligibility
+import com.shyblack.shyblack_smart_ride_accepter.service.OfferNotificationPolicy
 import com.shyblack.shyblack_smart_ride_accepter.platform.RidePlatform
 
 /**
@@ -117,20 +118,24 @@ object AutoAcceptPolicy {
     }
 
     /**
-     * The eligible-offer notification depends only on eligibility and user
-     * notification settings. Action outcome (blocked, failed, simulated,
-     * executed) must never suppress it (H3).
+     * The eligible-offer notification depends only on eligibility, user
+     * notification settings and offer uniqueness. Action outcome (blocked,
+     * failed, simulated, executed) must never suppress it (H3), and since
+     * 2026-12-12 neither does test mode (root cause of "no notifications").
+     * The service uses [OfferNotificationPolicy] directly to also record why
+     * a candidate was not delivered.
      */
     fun shouldNotifyEligible(
         eligibility: Eligibility,
         farePaise: Long?,
         notificationsEnabled: Boolean,
-        testMode: Boolean,
         monitoringActive: Boolean,
-    ): Boolean = !testMode &&
-        eligibility == Eligibility.ELIGIBLE &&
-        farePaise != null &&
-        farePaise > 0L &&
-        notificationsEnabled &&
-        monitoringActive
+        uniqueOffer: Boolean,
+    ): Boolean = notificationsEnabled &&
+        OfferNotificationPolicy.isCandidate(
+            eligible = eligibility == Eligibility.ELIGIBLE,
+            farePaise = farePaise,
+            monitoringActive = monitoringActive,
+            uniqueOffer = uniqueOffer,
+        )
 }
