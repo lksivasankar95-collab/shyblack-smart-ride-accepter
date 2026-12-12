@@ -1,0 +1,5 @@
+# rapido-target lines 19:58-20:03 (previous build of this change; label/bounds only, no screen text)
+    267 12-12 19:58:39.047 13652 13652 I ShyBlackDiag: rapido-target result=none window=6426 candidates=[]
+      6 12-12 20:01:47.583 13652 13652 I ShyBlackDiag: rapido-target result=selected window=6447 candidates=[label=CONFIRM class=View clickable=true enabled=true visible=true hasText=false hasDesc=false bounds=174,650,1038,749]
+     17 12-12 20:01:50.453 13652 13652 I ShyBlackDiag: rapido-target result=selected window=6447 candidates=[label=CONFIRM class=View clickable=true enabled=true visible=true hasText=false hasDesc=false bounds=174,590,1038,689]
+counts: none=267 selected=23 ambiguous=0 rapido_detect=7 accept_dispatch=0

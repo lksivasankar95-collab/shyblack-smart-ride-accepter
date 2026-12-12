@@ -130,12 +130,37 @@ object FareExtractor {
         text: String,
         platform: RidePlatform,
         allowMisreadRecovery: Boolean = true,
-    ): FareReading = extract(text, platform.fareKeywords, allowMisreadRecovery)
+    ): FareReading = extract(
+        text,
+        platform.fareKeywords,
+        allowMisreadRecovery,
+        rejectMeasureAfterLineBreak = platform == RidePlatform.RAPIDO,
+    )
+
+    /**
+     * R2 (RAPIDO FIRST, 2026-12-12): on a Rapido card whose fare digits are
+     * missing (exit frame, partial OCR), "₹" at the end of one line followed
+     * by "1.4 km" on the next was read as a ₹1.40 fare. With
+     * [rejectMeasureAfterLineBreak], a symbol-then-number match is dropped
+     * when a line break separates them AND the number is a distance or time
+     * ("km", "m", "min", "hr"). "₹⏎50" still reads as ₹50. Rapido only, so
+     * Ola's shared extraction is unchanged.
+     */
+    fun isMeasureAcrossLineBreak(text: String, match: MatchResult): Boolean {
+        val number = match.groups[1] ?: return false
+        val gap = text.substring(match.range.first, number.range.first)
+        if ('\n' !in gap) return false
+        val after = text.substring(number.range.last + 1).trimStart(' ', '\t')
+        return measureUnit.containsMatchIn(after.take(6))
+    }
+
+    private val measureUnit = Regex("""^(?:km|kms|m|min|mins|hr|hrs)\b""", RegexOption.IGNORE_CASE)
 
     fun extract(
         text: String,
         fareKeywords: List<String>,
         allowMisreadRecovery: Boolean = true,
+        rejectMeasureAfterLineBreak: Boolean = false,
     ): FareReading {
         if (text.isBlank()) {
             return FareReading(null, 0.0, "Empty screen text")
@@ -149,6 +174,7 @@ object FareExtractor {
 
         for (match in currencyBefore.findAll(normalized)) {
             markedRanges.add(match.range)
+            if (rejectMeasureAfterLineBreak && isMeasureAcrossLineBreak(normalized, match)) continue
             val farePaise = parseAmountPaise(match.groupValues[1]) ?: continue
             if (occupied.add(match.range.first)) {
                 candidates.add(

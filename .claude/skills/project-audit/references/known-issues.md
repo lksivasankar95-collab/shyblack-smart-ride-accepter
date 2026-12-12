@@ -176,3 +176,10 @@ logcat. Real-device validation under the lock cannot use the History screen. Evi
 
 - ROOT CAUSE: `AutoAcceptPolicy.shouldNotifyEligible` returned false while test mode was ON (ON since ~09:00), so no eligible-offer notification was sent after 08:50:33 (31 eligible offers missed). Fixed by `OfferNotificationPolicy`: notify unique persisted offers whatever the test mode, stable id per offer, per-offer `notificationStatus` (schema v7 `notification_status`). REAL DEVICE: Rapido ₹74 → 1 notification posted while backgrounded.
 - OPEN: the notification-tap → History and "Open <Platform> to accept" paths are not device-verified. The status is lost to history if Flutter drains the record within ms of posting (UI open); diagnostics still count it.
+
+## Rapido acceptance fix (2026-12-12)
+- Rapido has its own limits (`RapidoConfig`: ₹50, 2.0 km, auto-accept OFF). Uber and Ola still use the global limits. **Open:** no Flutter UI for the Rapido values (debug intent only); the Fare settings screen shows only the global minimum.
+- FIXED R1: Rapido fare-less exit frames are no longer saved as new rejected offers (`RapidoExitFramePolicy`). Device: NOT VERIFIED yet.
+- FIXED R2: Rapido "₹⏎1.4 km" is no longer read as ₹1.40 (`FareExtractor`, Rapido only).
+- REAL DEVICE: the Rapido Accept target is a clickable `View` with empty text and desc (label from its child), found uniquely. Real dispatch stays BLOCKED (ComplianceGate). No official Rapido acceptance interface exists; Rapido Captain has a native Auto Accept setting.
+- Release APK BLOCKED: signing env vars absent; stale `app-release.apk` (2026-12-11 23:11) in build/ is not current.

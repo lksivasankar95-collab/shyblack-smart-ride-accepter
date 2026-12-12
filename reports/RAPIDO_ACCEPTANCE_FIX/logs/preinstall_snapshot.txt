@@ -1,0 +1,12 @@
+# pre-install 2026-12-12T19:58:24+05:30
+    versionName=1.0.14
+    lastUpdateTime=2026-12-12 19:20:45
+    <boolean name="real_platform_actions_allowed" value="false" />
+    <boolean name="auto_accept_test_mode" value="true" />
+    <boolean name="notifications_enabled" value="true" />
+    <boolean name="automatic_acceptance_enabled" value="false" />
+    <float name="max_pickup_distance_km" value="2.0" />
+    <long name="minimum_fare_paise" value="4200" />
+user_version|7
+offers|91
+rapido offers|88
