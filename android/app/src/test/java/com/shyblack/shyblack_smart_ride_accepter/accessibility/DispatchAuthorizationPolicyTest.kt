@@ -28,9 +28,10 @@ class DispatchAuthorizationPolicyTest {
     )
 
     @Test
-    fun `shipped build dispatches only with the production flag and gate`() {
-        assertTrue(ComplianceGate.PLATFORM_ACCEPTANCE_AUTHORIZED)
-        assertTrue(
+    fun `shipped build never authorizes dispatch even with the production flag`() {
+        // 2026-12-12 owner decision: gate OFF.
+        assertFalse(ComplianceGate.PLATFORM_ACCEPTANCE_AUTHORIZED)
+        assertFalse(
             DispatchAuthorizationPolicy.isAuthorized(
                 monitoringActive = true,
                 secureAppActive = false,

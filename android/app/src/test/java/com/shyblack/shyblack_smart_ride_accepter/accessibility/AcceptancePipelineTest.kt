@@ -30,10 +30,11 @@ class AcceptancePipelineTest {
     )
 
     @Test
-    fun `compliance gate is enabled in this build but still needs a request`() {
-        // Behaviour change 2026-12-11 (owner-authorized auto accept).
-        assertTrue(ComplianceGate.PLATFORM_ACCEPTANCE_AUTHORIZED)
-        assertTrue(ComplianceGate.permits(requested = true))
+    fun `compliance gate is disabled in this build and blocks every request`() {
+        // Behaviour change 2026-12-12 (owner decision: no platform has
+        // authorized automated acceptance). Was enabled 2026-12-11.
+        assertFalse(ComplianceGate.PLATFORM_ACCEPTANCE_AUTHORIZED)
+        assertFalse(ComplianceGate.permits(requested = true))
         assertFalse(ComplianceGate.permits(requested = false))
         assertFalse(ComplianceGate.permits(requested = true, authorized = false))
         assertTrue(ComplianceGate.permits(requested = true, authorized = true))
@@ -59,12 +60,16 @@ class AcceptancePipelineTest {
     }
 
     @Test
-    fun `authorized decision requests a real dispatch in this build`() {
+    fun `authorized decision requests a real dispatch only in an authorized build`() {
         val d = decision(realAllowed = true)
         assertEquals("acceptanceAuthorized", AcceptancePipeline.initialState(Eligibility.ELIGIBLE, d))
-        val outcome = AcceptancePipeline.dispatchOutcome(d, hasActionTarget = true)!!
+        val outcome = AcceptancePipeline.dispatchOutcome(d, hasActionTarget = true, complianceAuthorized = true)!!
         assertEquals(AcceptanceLifecycle.ACTION_REQUESTED, outcome.state)
         assertTrue(outcome.realDispatch)
+        // Shipped build (gate off): the same decision is never dispatched.
+        val shipped = AcceptancePipeline.dispatchOutcome(d, hasActionTarget = true)!!
+        assertFalse(shipped.realDispatch)
+        assertEquals("simulated_not_executed:blocked_by_compliance_gate", shipped.reason)
     }
 
     @Test

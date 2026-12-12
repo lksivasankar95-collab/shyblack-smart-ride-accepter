@@ -19,7 +19,8 @@ class OfferEvaluatorTest {
         assertEquals(production.reading.farePaise, lab["farePaise"])
         assertEquals(production.pickup.distanceKm, lab["pickupDistanceKm"])
         assertEquals("SIMULATED", lab["label"])
-        assertEquals("controlled_by_production_setting", lab["automaticAcceptance"])
+        // Gate OFF since 2026-12-12 (owner decision).
+        assertEquals("disabled_by_compliance_gate", lab["automaticAcceptance"])
         assertEquals(Eligibility.ELIGIBLE, production.eligibility)
     }
 

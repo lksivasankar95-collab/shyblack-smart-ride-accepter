@@ -1,5 +1,6 @@
 package com.shyblack.shyblack_smart_ride_accepter.accessibility
 
+import com.shyblack.shyblack_smart_ride_accepter.platform.ComplianceGate
 import com.shyblack.shyblack_smart_ride_accepter.platform.RidePlatform
 
 /**
@@ -16,20 +17,38 @@ import com.shyblack.shyblack_smart_ride_accepter.platform.RidePlatform
  *
  * Rapido and Ola stay MANUAL unless the driver enables automatic acceptance
  * through the confirmed Settings dialog (production flag, default OFF).
+ *
+ * 2026-12-12: while [ComplianceGate] is off (no platform authorization) EVERY
+ * platform is MANUAL-only, whatever the production flag says.
  */
 object PlatformInteractionPolicy {
     enum class Mode(val wireName: String) { AUTO("auto"), MANUAL("manual") }
 
     val MANUAL_ONLY: Set<RidePlatform> = setOf(RidePlatform.UBER)
 
-    fun autoSupported(platform: RidePlatform): Boolean = platform !in MANUAL_ONLY
+    fun autoSupported(
+        platform: RidePlatform,
+        complianceAuthorized: Boolean = ComplianceGate.PLATFORM_ACCEPTANCE_AUTHORIZED,
+    ): Boolean = complianceAuthorized && platform !in MANUAL_ONLY
 
     /** The production auto-accept flag as it applies to [platform]. */
-    fun productionEnabledFor(platform: RidePlatform, productionEnabled: Boolean): Boolean =
-        productionEnabled && autoSupported(platform)
+    fun productionEnabledFor(
+        platform: RidePlatform,
+        productionEnabled: Boolean,
+        complianceAuthorized: Boolean = ComplianceGate.PLATFORM_ACCEPTANCE_AUTHORIZED,
+    ): Boolean = productionEnabled && autoSupported(platform, complianceAuthorized)
 
-    fun mode(platform: RidePlatform, productionEnabled: Boolean, testMode: Boolean): Mode =
-        if (!testMode && productionEnabledFor(platform, productionEnabled)) Mode.AUTO else Mode.MANUAL
+    fun mode(
+        platform: RidePlatform,
+        productionEnabled: Boolean,
+        testMode: Boolean,
+        complianceAuthorized: Boolean = ComplianceGate.PLATFORM_ACCEPTANCE_AUTHORIZED,
+    ): Mode =
+        if (!testMode && productionEnabledFor(platform, productionEnabled, complianceAuthorized)) {
+            Mode.AUTO
+        } else {
+            Mode.MANUAL
+        }
 
     /**
      * Fix 4: highlight the real control for the driver when the offer passes

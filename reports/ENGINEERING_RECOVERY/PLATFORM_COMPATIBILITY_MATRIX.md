@@ -22,3 +22,14 @@ Labels: REAL DEVICE (this session), REAL DEVICE (earlier) = same phone, earlier 
 - No platform authorization was found or provided.
 - The build-level `ComplianceGate` is still `true` because of the owner's 2026-12-11 decision. Runtime state now: test mode ON, production auto-accept OFF.
 - Turning the gate back to `false` is an owner decision, listed in `FINAL_VERDICT.md`.
+
+
+## Addendum 2026-12-12 (later): all platforms manual-only
+
+| | Rapido | Uber | Ola |
+|---|---|---|---|
+| Interaction mode (shipped build) | **MANUAL only** (gate off) | **MANUAL only** | **MANUAL only** |
+| Automated acceptance | **BLOCKED at build level** (`ComplianceGate` = false); no setting can enable it | **BLOCKED** | **BLOCKED** |
+| Driver workflow | Notification + green highlight; the driver taps | Same | Same (NOT VERIFIED) |
+
+Re-enable only with documented platform authorization. See `COMPLIANCE_GATE_OFF_ADDENDUM.md`.

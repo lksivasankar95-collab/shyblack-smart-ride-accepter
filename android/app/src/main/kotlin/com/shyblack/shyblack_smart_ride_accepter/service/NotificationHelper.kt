@@ -14,6 +14,7 @@ import com.shyblack.shyblack_smart_ride_accepter.MainActivity
 import com.shyblack.shyblack_smart_ride_accepter.R
 import com.shyblack.shyblack_smart_ride_accepter.database.DetectionStore
 import com.shyblack.shyblack_smart_ride_accepter.database.MonitoringSettings
+import com.shyblack.shyblack_smart_ride_accepter.platform.ComplianceGate
 import com.shyblack.shyblack_smart_ride_accepter.platform.RidePlatform
 
 object NotificationHelper {
@@ -80,7 +81,11 @@ object NotificationHelper {
                     "Overlay and offer capture resume automatically when you return."
             else ->
                 "Minimum fare $fare. Watching: $platforms. " +
-                    "Offers are filtered on-device. Automatic acceptance follows your Settings."
+                    "Offers are filtered on-device. " + if (ComplianceGate.PLATFORM_ACCEPTANCE_AUTHORIZED) {
+                        "Automatic acceptance follows your Settings."
+                    } else {
+                        "You accept offers yourself."
+                    }
         }
 
         val builder = NotificationCompat.Builder(context, CHANNEL_MONITORING)
@@ -150,8 +155,12 @@ object NotificationHelper {
             .setStyle(
                 NotificationCompat.BigTextStyle().bigText(
                     "$fareLabel offer on ${platform.displayName} meets your configured minimum. " +
-                        "Tap to return to the ride app and inspect the offer. With automatic " +
-                        "acceptance on, ShyBlack taps Accept/Match/Confirm for you.",
+                        "Tap to return to the ride app and inspect the offer." +
+                        if (ComplianceGate.PLATFORM_ACCEPTANCE_AUTHORIZED) {
+                            " With automatic acceptance on, ShyBlack taps Accept/Match/Confirm for you."
+                        } else {
+                            " Accept it yourself in the ride app."
+                        },
                 ),
             )
             .setContentIntent(returnIntent)

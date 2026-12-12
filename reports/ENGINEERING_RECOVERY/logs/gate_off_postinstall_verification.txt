@@ -1,0 +1,31 @@
+# REAL DEVICE 2026-12-12 gate-off build verification (sha256 6b8e1b14...)
+## Post-install native prefs
+    <boolean name="real_platform_actions_allowed" value="false" />
+    <boolean name="auto_accept_test_mode" value="true" />
+    <float name="minimum_fare" value="42.0" />
+    <boolean name="automatic_acceptance_enabled" value="false" />
+    <float name="max_pickup_distance_km" value="2.0" />
+    <long name="minimum_fare_paise" value="4200" />
+## Restore after update + gate-off decisions
+12-12 18:55:29.047 20590 21413 I ShyBlackTiming: accept-simulated offerId=<id> state=actionSimulated reason=simulated_not_executed:blocked_by_compliance_gate target=node:CONFIRM
+12-12 18:55:29.073 20590 21413 I ShyBlackAutoAcceptTest: RESULT scenario=duplicate_tap_incident_no_real_taps platform=rapido farePaise=5600 confidence=0.7 eligibility=eligible decision=true dispatch=true gate=blocked blocked=true duplicate=
+## Dispatch lines since install (accept-dispatch|performAction|dispatchGesture)
+0
+## Input recipients 18:54:00-18:55:00 (one ShyBlack-only tap by Claude at (540,1474), 18:54:33.389; none reached a ride app)
+12-12 18:54:28.786  3055  3421 I input_interaction: Interaction with: [5521252 StatusBar,PointerEventDispatcher0
+12-12 18:54:31.015  3055  3421 I input_interaction: Interaction with: [31e625 NotificationShade,PointerEventDispatcher0
+12-12 18:54:33.389  3055  3421 I input_interaction: Interaction with: [4728a4d com.shyblack.shyblack_smart_ride_accepter/com.shyblack.shyblack_smart_ride_accepter.MainActivity,PointerEventDispatcher0
+12-12 18:54:45.105  3055  3421 I input_interaction: Interaction with: [PointerEventDispatcher0
+12-12 18:54:59.415  3055  3421 I input_interaction: Interaction with: [5521252 StatusBar,PointerEventDispatcher0
+## Earlier lines from the same session (captured by `adb logcat -d` at ~18:54-18:55, transcribed verbatim
+## with ids redacted; the device logcat buffer rotated before this file was written)
+12-12 18:53:33.071 20590 20590 I ShyBlackRestart: restart-broadcast action=android.intent.action.MY_PACKAGE_REPLACED status=running platforms=3
+12-12 18:53:33.107 20590 20590 I ShyBlackService: service-created status=running restart=true
+12-12 18:53:33.125 20590 20590 I ShyBlackService: restore-request status=running
+12-12 18:53:46.273 20590 21413 I ShyBlackTiming: accept-simulated offerId=<id> state=actionSimulated reason=simulated_not_executed:blocked_by_compliance_gate target=ocr:MATCH@541,2226
+12-12 18:53:46.299 20590 21413 I ShyBlackAutoAcceptTest: RESULT scenario=duplicate_tap_incident_no_real_taps platform=uber farePaise=9006 confidence=0.9 eligibility=eligible decision=true dispatch=true gate=blocked blocked=true duplicate=false
+12-12 18:54:24.656 20590 21413 I ShyBlackTiming: accept-simulated offerId=<id> state=actionSimulated reason=simulated_not_executed:blocked_by_compliance_gate target=node:CONFIRM
+12-12 18:54:24.685 20590 21413 I ShyBlackAutoAcceptTest: RESULT scenario=duplicate_tap_incident_no_real_taps platform=rapido farePaise=6300 confidence=0.7 eligibility=eligible decision=true dispatch=true gate=blocked blocked=true duplicate=false
+## Services at ~18:53:40: ShyBlackAccessibilityService bound; MonitoringForegroundService isForeground=true (foregroundId=1001)
+## Flutter DB (pre-install copy): offers=17, user_version=6, minimum_fare_paise=4200, automatic_acceptance_enabled=false
+## Flutter DB after install (read-only copy ~18:56): user_version=6, offers=51, pre-install offer ids missing=0, minimum_fare_paise=4200, automatic_acceptance_enabled=false

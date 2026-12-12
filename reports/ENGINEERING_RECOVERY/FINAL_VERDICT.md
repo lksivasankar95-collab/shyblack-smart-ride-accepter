@@ -57,3 +57,11 @@ Those changes were already installed on the device and are described in their ow
 2. **Settings changed on the phone around 18:19 (not by the operator):** minimum fare ₹50 → ₹42, and auto-accept was turned on (then forced OFF by the update). Please confirm that ₹42 is intended.
 3. Device proof that the guard refuses a second real tap needs an authorized real tap.
 4. Open: S3 (by design, existing test), F2, N2 (pickup not shown in UI), U5, `markDispatched` not wired, Ola unverified.
+
+
+## Addendum 2026-12-12 (later): compliance gate OFF by owner decision
+
+See `COMPLIANCE_GATE_OFF_ADDENDUM.md`. `ComplianceGate.PLATFORM_ACCEPTANCE_AUTHORIZED = false` (build-level hard block). **Rapido, Uber and Ola are manual-only. Automated acceptance is NOT production-ready.**
+- REAL DEVICE: eligible offers now log `simulated_not_executed:blocked_by_compliance_gate`, with 0 dispatches.
+- Tests: Flutter 290/290, Kotlin 403/403.
+- The minimum fare is **still ₹42 on the device**; the ₹50 restore is BLOCKED (the phone was in live use).

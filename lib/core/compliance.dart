@@ -1,17 +1,18 @@
 /// Compliance state and user-facing disclosures shared by every screen.
 ///
 /// Build-level switch for automatic acceptance, mirrored by the native
-/// `ComplianceGate` (Kotlin); the two values must stay in sync. Enabled
-/// 2026-12-11 at the driver/owner's explicit request. Production auto accept
-/// still defaults to OFF and needs the confirmed Settings dialog.
-const bool kPlatformAcceptanceAuthorized = true;
+/// `ComplianceGate` (Kotlin); the two values must stay in sync (guarded by
+/// test/compliance_gate_test.dart). Enabled 2026-12-11; DISABLED 2026-12-12
+/// by owner decision because no ride platform has provided verified
+/// authorization for automated acceptance. Rapido, Uber and Ola are
+/// manual-only: ShyBlack detects, filters and highlights; the driver taps.
+const bool kPlatformAcceptanceAuthorized = false;
 
 abstract final class Disclosures {
   static const autoAcceptDisabled =
-      'When on, ShyBlack taps Accept or Confirm on eligible Rapido and Ola '
-      'offers (fare at or above your minimum and a readable pickup within your '
-      'limit). Uber is always manual: ShyBlack highlights Match and you tap '
-      'it. Ride platforms may not permit automated acceptance.';
+      'Unavailable in this build. No ride platform has authorized automated '
+      'acceptance, so ShyBlack never taps Accept, Confirm or Match. Eligible '
+      'offers are highlighted and you accept them yourself.';
 
   static const dataHandling =
       'Ride-app text is read on your phone. When an app does not expose its '
@@ -28,8 +29,7 @@ abstract final class Disclosures {
 
   static const manualAcceptance =
       'Eligible offers trigger a local alert and a green highlight on the '
-      'accept button. With automatic acceptance on, ShyBlack also taps it on '
-      'Rapido and Ola; Uber and everything else you accept yourself.';
+      'accept button. You accept every offer yourself on Rapido, Uber and Ola.';
 
   static const capturePipeline =
       'The accessibility service reads on-screen labels. If a ride app hides '
@@ -50,8 +50,8 @@ abstract final class Disclosures {
 
   static const platformPolicy =
       'ShyBlack reads offer text through Android Accessibility (and on-device '
-      'OCR when needed). Automatic Accept/Match/Confirm runs only if you turn '
-      'it on in Settings.';
+      'OCR when needed). It never taps Accept/Match/Confirm: automated '
+      'acceptance is disabled because no platform has authorized it.';
 
   static const ocrBullet =
       'Text is read on-device; OCR screenshots are temporary and never stored.';
@@ -62,6 +62,6 @@ abstract final class Disclosures {
 
   static const about =
       'ShyBlack filters ride offers using the fare floor and pickup limit you '
-      'configure and alerts you to matching offers. If you enable automatic '
-      'acceptance, it also taps the accept control of eligible offers.';
+      'configure and alerts you to matching offers. You accept offers yourself; '
+      'automated acceptance is disabled in this build.';
 }

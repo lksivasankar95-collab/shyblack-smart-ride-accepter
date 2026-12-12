@@ -165,3 +165,9 @@ logcat. Real-device validation under the lock cannot use the History screen. Evi
 - **S3: still OPEN, deliberately.** A change was tried and reverted: the existing test `oldScreenStillReportsFailure` encodes the intended behaviour, and the device instance is unproven.
 - **Platform authorization:** no evidence of Rapido/Uber/Ola permission for automated acceptance. Classified BLOCKED in the matrix. `ComplianceGate` is still true (owner decision of 2026-12-11); changing it is the owner's call.
 - **Settings change observed 18:19 (not by Claude):** someone turned on production auto-accept and set the minimum to ₹42 on the phone. The update at 18:29 forced auto-accept OFF (M6), with the owner's approval. The ₹42 minimum was kept.
+
+
+## Compliance gate OFF (2026-12-12, owner decision)
+
+- `ComplianceGate.PLATFORM_ACCEPTANCE_AUTHORIZED = false` / `kPlatformAcceptanceAuthorized = false`: no platform authorization. `PlatformInteractionPolicy` ANDs with the gate (all platforms MANUAL); the Settings switch is disabled. Guarded by `ComplianceHardBlockTest` and `test/compliance_gate_test.dart` (Dart↔Kotlin sync check). Do not re-enable without documented platform authorization.
+- OPEN: the device minimum fare is still ₹42 (an unconfirmed change at ~18:19). The owner wants ₹50. Set it through ShyBlack → Fare settings (Flutter SQLite is authoritative and pushes to native). Do not drive the UI while ride apps are online.

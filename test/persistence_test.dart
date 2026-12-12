@@ -80,25 +80,27 @@ void main() {
       expect(settings.automaticAcceptanceEnabled, isFalse);
     });
 
-    // Behaviour change 2026-12-11: with the compliance gate enabled the
-    // confirmed opt-in persists; native still forces it OFF after
-    // reboot/update and the monitoring controller mirrors that (M6).
-    test('persists production auto accept opt-in and opt-out', () async {
-      await settingsRepository.save(
-        const AppSettings(automaticAcceptanceEnabled: true),
-      );
-      expect(
-        (await settingsRepository.load()).automaticAcceptanceEnabled,
-        isTrue,
-      );
-      await settingsRepository.save(
-        const AppSettings(automaticAcceptanceEnabled: false),
-      );
-      expect(
-        (await settingsRepository.load()).automaticAcceptanceEnabled,
-        isFalse,
-      );
-    });
+    // Behaviour change 2026-12-12 (owner decision, gate OFF): an opt-in can
+    // no longer persist. (2026-12-11 to 2026-12-12 it persisted.)
+    test(
+      'production auto accept opt-in cannot persist with the gate off',
+      () async {
+        await settingsRepository.save(
+          const AppSettings(automaticAcceptanceEnabled: true),
+        );
+        expect(
+          (await settingsRepository.load()).automaticAcceptanceEnabled,
+          isFalse,
+        );
+        await settingsRepository.save(
+          const AppSettings(automaticAcceptanceEnabled: false),
+        );
+        expect(
+          (await settingsRepository.load()).automaticAcceptanceEnabled,
+          isFalse,
+        );
+      },
+    );
 
     test('a stored opt-in follows the build compliance switch', () async {
       await database.insert('settings', {

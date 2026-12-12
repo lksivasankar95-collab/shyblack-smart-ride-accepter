@@ -174,52 +174,60 @@ class SettingsPage extends ConsumerWidget {
                       icon: Icons.bolt_rounded,
                       title: 'Automatic acceptance',
                       subtitle: Disclosures.autoAcceptDisabled,
-                      value: kPlatformAcceptanceAuthorized &&
+                      value:
+                          kPlatformAcceptanceAuthorized &&
                           settings.automaticAcceptanceEnabled,
-                      onChanged: (value) async {
-                        if (!value) {
-                          await ref
-                              .read(settingsProvider.notifier)
-                              .setAutomaticAcceptanceEnabled(false);
-                          return;
-                        }
-                        final confirmed = await showDialog<bool>(
-                          context: context,
-                          builder: (dialogContext) => AlertDialog(
-                            title: const Text('Enable automatic acceptance?'),
-                            content: const Text(
-                              'ShyBlack will tap Accept or Confirm on eligible '
-                              'Rapido and Ola offers without asking you. Uber '
-                              'stays manual: ShyBlack highlights Match and you '
-                              'tap it. Offers below your minimum fare, '
-                              'beyond your pickup limit, or with an unreadable '
-                              'pickup distance are never accepted. Ride '
-                              'platforms may not permit automated acceptance '
-                              'and could restrict your account. You can turn '
-                              'this off at any time.',
-                            ),
-                            actions: [
-                              TextButton(
-                                onPressed: () =>
-                                    Navigator.of(dialogContext).pop(false),
-                                child: const Text('CANCEL'),
-                              ),
-                              FilledButton(
-                                onPressed: () =>
-                                    Navigator.of(dialogContext).pop(true),
-                                child: const Text('ENABLE'),
-                              ),
-                            ],
-                          ),
-                        );
-                        if (confirmed != true) return;
-                        await ref
-                            .read(nativeBridgeProvider)
-                            .armAutomaticAcceptance();
-                        await ref
-                            .read(settingsProvider.notifier)
-                            .setAutomaticAcceptanceEnabled(true);
-                      },
+                      // Build-level hard block (2026-12-12): with no platform
+                      // authorization the switch cannot be turned on at all.
+                      onChanged: !kPlatformAcceptanceAuthorized
+                          ? null
+                          : (value) async {
+                              if (!value) {
+                                await ref
+                                    .read(settingsProvider.notifier)
+                                    .setAutomaticAcceptanceEnabled(false);
+                                return;
+                              }
+                              final confirmed = await showDialog<bool>(
+                                context: context,
+                                builder: (dialogContext) => AlertDialog(
+                                  title: const Text(
+                                    'Enable automatic acceptance?',
+                                  ),
+                                  content: const Text(
+                                    'ShyBlack will tap Accept or Confirm on eligible '
+                                    'Rapido and Ola offers without asking you. Uber '
+                                    'stays manual: ShyBlack highlights Match and you '
+                                    'tap it. Offers below your minimum fare, '
+                                    'beyond your pickup limit, or with an unreadable '
+                                    'pickup distance are never accepted. Ride '
+                                    'platforms may not permit automated acceptance '
+                                    'and could restrict your account. You can turn '
+                                    'this off at any time.',
+                                  ),
+                                  actions: [
+                                    TextButton(
+                                      onPressed: () => Navigator.of(
+                                        dialogContext,
+                                      ).pop(false),
+                                      child: const Text('CANCEL'),
+                                    ),
+                                    FilledButton(
+                                      onPressed: () =>
+                                          Navigator.of(dialogContext).pop(true),
+                                      child: const Text('ENABLE'),
+                                    ),
+                                  ],
+                                ),
+                              );
+                              if (confirmed != true) return;
+                              await ref
+                                  .read(nativeBridgeProvider)
+                                  .armAutomaticAcceptance();
+                              await ref
+                                  .read(settingsProvider.notifier)
+                                  .setAutomaticAcceptanceEnabled(true);
+                            },
                     ),
                   ],
                 ),
@@ -413,7 +421,9 @@ class _SwitchTile extends StatelessWidget {
   final String title;
   final String subtitle;
   final bool value;
-  final ValueChanged<bool> onChanged;
+
+  /// Null disables the switch (e.g. automatic acceptance in this build).
+  final ValueChanged<bool>? onChanged;
 
   @override
   Widget build(BuildContext context) {

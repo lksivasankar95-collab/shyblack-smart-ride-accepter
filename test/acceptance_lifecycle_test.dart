@@ -42,9 +42,11 @@ void main() {
     acceptanceState: state,
   );
 
-  // Behaviour change 2026-12-11: owner-authorized automatic acceptance.
-  test('this build allows automatic acceptance to be enabled', () {
-    expect(kPlatformAcceptanceAuthorized, isTrue);
+  // Behaviour change 2026-12-12 (owner decision): no ride platform has
+  // authorized automated acceptance; the build-level gate is OFF. It was
+  // enabled 2026-12-11.
+  test('this build blocks automatic acceptance', () {
+    expect(kPlatformAcceptanceAuthorized, isFalse);
   });
 
   group('lifecycle transitions mirror native AcceptanceLifecycle', () {

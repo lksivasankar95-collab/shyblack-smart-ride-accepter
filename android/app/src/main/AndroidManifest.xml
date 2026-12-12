@@ -38,7 +38,7 @@
             android:foregroundServiceType="specialUse">
             <property
                 android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
-                android:value="Keeps on-device ride-offer filtering running while the driver uses a ride app: reads offer text (and, when needed, a transient on-device screenshot with OCR) and notifies the driver about offers that meet their minimum fare. When the driver enables automatic acceptance, it taps the accept control of eligible offers." />
+                android:value="Keeps on-device ride-offer filtering running while the driver uses a ride app: reads offer text (and, when needed, a transient on-device screenshot with OCR) and notifies the driver about offers that meet their minimum fare. It never taps the ride app: the driver accepts offers." />
         </service>
 
         <!-- Restores an enabled monitoring session after a reboot or app update

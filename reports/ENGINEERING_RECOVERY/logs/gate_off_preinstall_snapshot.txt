@@ -1,0 +1,23 @@
+# pre-install snapshot 2026-12-12T18:53:07+05:30
+    versionName=1.0.14
+    lastUpdateTime=2026-12-12 18:29:46
+    <boolean name="real_platform_actions_allowed" value="false" />
+    <boolean name="auto_accept_test_mode" value="true" />
+    <float name="minimum_fare" value="42.0" />
+    <long name="monitoring_status_changed_at" value="1797080388437" />
+    <boolean name="automatic_acceptance_enabled" value="false" />
+    <float name="max_pickup_distance_km" value="2.0" />
+    <long name="minimum_fare_paise" value="4200" />
+ 286
+3452 .
+3452 ..
+229376 com.google.android.datatransport.events
+0 com.google.android.datatransport.events-journal
+57344 shyblack_smart_ride.db
+0 shyblack_smart_ride.db-journal
+offers|17
+automatic_acceptance_enabled|false
+max_pickup_distance_km|2.0
+minimum_fare|42.00
+minimum_fare_paise|4200
+6

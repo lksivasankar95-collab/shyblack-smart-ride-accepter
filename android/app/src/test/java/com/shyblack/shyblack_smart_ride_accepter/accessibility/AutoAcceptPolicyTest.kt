@@ -112,14 +112,25 @@ class AutoAcceptPolicyTest {
     }
 
     @Test
-    fun `shipped build authorizes real actions only through the selected mode flag`() {
-        assertTrue(ComplianceGate.PLATFORM_ACCEPTANCE_AUTHORIZED)
+    fun `shipped build never authorizes real actions in any mode`() {
+        // 2026-12-12 owner decision: gate OFF. Below, the mode logic is still
+        // checked for a hypothetical authorized build (complianceAuthorized = true).
+        assertFalse(ComplianceGate.PLATFORM_ACCEPTANCE_AUTHORIZED)
         for (testMode in listOf(true, false)) {
             for (testReal in listOf(true, false)) {
                 for (production in listOf(true, false)) {
                     val expected = if (testMode) testReal else production
                     assertEquals(
                         expected,
+                        AutoAcceptPolicy.realActionsAuthorized(
+                            testMode = testMode,
+                            testRealActionsAllowed = testReal,
+                            productionEnabled = production,
+                            complianceAuthorized = true,
+                        ),
+                    )
+                    // Shipped default: blocked whatever the flags say.
+                    assertFalse(
                         AutoAcceptPolicy.realActionsAuthorized(
                             testMode = testMode,
                             testRealActionsAllowed = testReal,

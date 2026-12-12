@@ -20,13 +20,23 @@ class PlatformInteractionPolicyTest {
     }
 
     @Test
-    fun rapidoAndOlaFollowTheConfirmedSwitch() {
+    fun rapidoAndOlaFollowTheConfirmedSwitchInAnAuthorizedBuild() {
         for (p in listOf(RidePlatform.RAPIDO, RidePlatform.OLA)) {
-            assertTrue(PlatformInteractionPolicy.autoSupported(p))
-            assertEquals(auto, PlatformInteractionPolicy.mode(p, productionEnabled = true, testMode = false))
-            assertEquals(manual, PlatformInteractionPolicy.mode(p, productionEnabled = false, testMode = false))
-            assertTrue(PlatformInteractionPolicy.productionEnabledFor(p, true))
-            assertFalse(PlatformInteractionPolicy.productionEnabledFor(p, false))
+            assertTrue(PlatformInteractionPolicy.autoSupported(p, complianceAuthorized = true))
+            assertEquals(auto, PlatformInteractionPolicy.mode(p, productionEnabled = true, testMode = false, complianceAuthorized = true))
+            assertEquals(manual, PlatformInteractionPolicy.mode(p, productionEnabled = false, testMode = false, complianceAuthorized = true))
+            assertTrue(PlatformInteractionPolicy.productionEnabledFor(p, true, complianceAuthorized = true))
+            assertFalse(PlatformInteractionPolicy.productionEnabledFor(p, false, complianceAuthorized = true))
+        }
+    }
+
+    @Test
+    fun everyPlatformIsManualOnlyInTheShippedBuild() {
+        // 2026-12-12: no platform authorization, gate OFF.
+        for (p in RidePlatform.entries) {
+            assertFalse(PlatformInteractionPolicy.autoSupported(p))
+            assertFalse(PlatformInteractionPolicy.productionEnabledFor(p, true))
+            assertEquals(manual, PlatformInteractionPolicy.mode(p, productionEnabled = true, testMode = false))
         }
     }
 
@@ -42,7 +52,7 @@ class PlatformInteractionPolicyTest {
         // With the global switch ON, Uber still gets no real action and no
         // auto decision; Rapido does.
         fun decision(platform: RidePlatform): AutoAcceptDecision {
-            val enabled = PlatformInteractionPolicy.productionEnabledFor(platform, true)
+            val enabled = PlatformInteractionPolicy.productionEnabledFor(platform, true, complianceAuthorized = true)
             return AutoAcceptPolicy.evaluate(
                 eligibility = Eligibility.ELIGIBLE,
                 platform = platform,
@@ -60,6 +70,7 @@ class PlatformInteractionPolicyTest {
                     testMode = false,
                     testRealActionsAllowed = false,
                     productionEnabled = enabled,
+                    complianceAuthorized = true,
                 ),
                 hasActionTarget = true,
             )

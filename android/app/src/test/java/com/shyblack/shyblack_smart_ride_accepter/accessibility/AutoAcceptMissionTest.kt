@@ -1,5 +1,6 @@
 package com.shyblack.shyblack_smart_ride_accepter.accessibility
 
+import com.shyblack.shyblack_smart_ride_accepter.platform.ComplianceGate
 import com.shyblack.shyblack_smart_ride_accepter.platform.Eligibility
 import com.shyblack.shyblack_smart_ride_accepter.platform.RidePlatform
 import org.junit.Assert.assertEquals
@@ -9,8 +10,11 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
- * Auto-accept mission (2026-12-11): the shipped build (compliance gate on)
- * from evaluation to the real-dispatch decision, plus the OCR assist rule.
+ * Auto-accept mission (2026-12-11): evaluation to the real-dispatch decision,
+ * plus the OCR assist rule. Since 2026-12-12 the shipped compliance gate is
+ * OFF; tests of the dispatch logic pass `complianceAuthorized = true`
+ * explicitly (a hypothetical authorized build), and
+ * `shipped build never dispatches` covers the real build.
  * UNIT tests only: no device, no platform interaction.
  */
 class AutoAcceptMissionTest {
@@ -23,6 +27,7 @@ class AutoAcceptMissionTest {
         hasTarget: Boolean = true,
         minimumPaise: Long = 5_000L,
         maxPickupKm: Double = 2.0,
+        complianceAuthorized: Boolean = true,
     ): Pair<OfferEvaluation, AutoAcceptDecision> {
         val details = UberOrderDetectionEngine.extract(text, true, "MATCH", true)
         val evaluation = OfferEvaluator.evaluate(
@@ -41,11 +46,11 @@ class AutoAcceptMissionTest {
             ),
             duplicate = duplicate,
             offerExpired = evaluation.offerExpired,
-            // Shipped gate value (no override).
             realPlatformActionsAllowed = AutoAcceptPolicy.realActionsAuthorized(
                 testMode = false,
                 testRealActionsAllowed = false,
                 productionEnabled = productionEnabled,
+                complianceAuthorized = complianceAuthorized,
             ),
             hasActionTarget = hasTarget,
         )
@@ -58,7 +63,7 @@ class AutoAcceptMissionTest {
         assertEquals(Eligibility.ELIGIBLE, evaluation.eligibility)
         assertTrue(decision.autoAcceptDecision)
         assertEquals("real_action_dispatched", AutoAcceptPolicy.dispatchResult(decision, true))
-        val outcome = AcceptancePipeline.dispatchOutcome(decision, hasActionTarget = true)!!
+        val outcome = AcceptancePipeline.dispatchOutcome(decision, hasActionTarget = true, complianceAuthorized = true)!!
         assertTrue(outcome.realDispatch)
         assertEquals(AcceptanceLifecycle.ACTION_REQUESTED, outcome.state)
     }
@@ -204,7 +209,18 @@ class AutoAcceptMissionTest {
         assertEquals(PickupDistanceStatus.KNOWN_DISTANCE, evaluation.pickup.status)
         assertTrue(decision.pickupWithinLimit)
         assertTrue(decision.autoAcceptDecision)
-        assertTrue(AcceptancePipeline.dispatchOutcome(decision, hasActionTarget = true)!!.realDispatch)
+        assertTrue(AcceptancePipeline.dispatchOutcome(decision, hasActionTarget = true, complianceAuthorized = true)!!.realDispatch)
+    }
+
+    @Test
+    fun `shipped build never dispatches even with production auto accept on`() {
+        val (evaluation, decision) = shippedDecision(
+            complianceAuthorized = ComplianceGate.PLATFORM_ACCEPTANCE_AUTHORIZED,
+        )
+        assertEquals(Eligibility.ELIGIBLE, evaluation.eligibility)
+        assertFalse(decision.realPlatformActionPerformed)
+        val outcome = AcceptancePipeline.dispatchOutcome(decision, hasActionTarget = true)
+        assertTrue(outcome == null || !outcome.realDispatch)
     }
 
     @Test
