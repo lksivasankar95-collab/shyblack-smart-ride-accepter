@@ -1,0 +1,13 @@
+2026-12-12T04:25:12Z [V5-start] test_mode=true real_actions_allowed=false production_toggle=false real_dispatch_lines=0 => SAFE
+stay_on_before=0
+lock_at=2026-12-12T04:25:14.878Z ist=09:55:13
+2026-12-12T04:25:22Z ist=09:55:21 pid=28702 fgs=1 a11y_bound=1 wake=mWakefulness=Awake keyguard=isKeyguardShowing=true hb_age_ms=2399 batt=53 usb=true screen_ctx=locked {"on.detection_node":27,"on.ride_event":2557,"on.detection_ocr":2}
+2026-12-12T04:25:55Z ist=09:55:53 pid=28702 fgs=1 a11y_bound=1 wake=mWakefulness=Awake keyguard=isKeyguardShowing=false hb_age_ms=5382 batt=53 usb=true screen_ctx=locked {"on.detection_node":27,"on.ride_event":2557,"on.detection_ocr":2}
+2026-12-12T04:26:28Z ist=09:56:27 pid=28702 fgs=1 a11y_bound=1 wake=mWakefulness=Awake keyguard=isKeyguardShowing=false hb_age_ms=3377 batt=53 usb=true screen_ctx=locked {"on.detection_node":27,"on.ride_event":2557,"on.detection_ocr":2}
+offer_seen ist=09:56:29
+2026-12-12T09:44:00Z ist= pid= fgs=0 a11y_bound=0 wake= keyguard= hb_age_ms=NA batt= usb= screen_ctx=NA
+offers_in_window=1
+stay_on_restored=
+V5 DONE 2026-12-12T09:44:02Z
+stay_on_restored=0
+V5 INTERRUPTED (host low memory, Claude Code stopped script) 2026-12-12T12:26:39Z

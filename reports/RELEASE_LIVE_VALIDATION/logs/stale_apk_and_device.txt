@@ -1,0 +1,40 @@
+== stale release APK (pre Phase 1-3)
+-rw-r--r-- 1 acer 197121 86582741 2026-12-11T23:11:45 build/app/outputs/flutter-apk/app-release.apk
+9162bc3109dc15e2ab5fe5db3908b1f2b7aa9e2feeac92b7953dfed11dab1cc3 *build/app/outputs/flutter-apk/app-release.apk
+package: name='com.shyblack.shyblack_smart_ride_accepter' versionCode='16' versionName='1.0.14' platformBuildVersionName='16' platformBuildVersionCode='36' compileSdkVersion='36' compileSdkVersionCodename='16'
+== device
+2026-12-12T03:20:17Z
+List of devices attached
+ZN5224DQ2V             device product:mumba_gp model:moto_g57_power device:mumba transport_id:1
+
+    versionCode=16 minSdk=28 targetSdk=36
+    versionName=1.0.14
+    lastUpdateTime=2026-12-12 08:36:59
+    pkgFlags=[ DEBUGGABLE HAS_CODE ALLOW_CLEAR_USER_DATA ]
+com.shyblack.shyblack_smart_ride_accepter/com.shyblack.shyblack_smart_ride_accepter.accessibility.ShyBlackAccessibilityService
+SYSTEM_ALERT_WINDOW: allow; time=+1m19s870ms ago; duration=+2s290ms
+        android.permission.POST_NOTIFICATIONS: granted=true, flags=[ USER_SET|USER_SENSITIVE_WHEN_GRANTED|USER_SENSITIVE_WHEN_DENIED]
+1
+3
+== build/app/outputs/flutter-apk/app-release.apk
+== build/app/outputs/flutter-apk/app-debug.apk
+== apksigner app-release.apk (stale)
+Verified using v1 scheme (JAR signing): false
+Verified using v2 scheme (APK Signature Scheme v2): true
+Verified using v3 scheme (APK Signature Scheme v3): false
+Verified using v3.1 scheme (APK Signature Scheme v3.1): false
+Verified using v3.2 scheme (APK Signature Scheme v3.2): false
+Verified using v4 scheme (APK Signature Scheme v4): false
+V2 Signer: certificate DN: CN=ShyBlack E2E, OU=QA, O=ShyBlack, L=Chennai, ST=Tamil Nadu, C=IN
+V2 Signer: certificate SHA-256 digest: cbec742107f930552f4725dfb2876d82e8c37d92b5af7df2825a0b5c643463a6
+V2 Signer: public key SHA-256 digest: bdb456b2626f3af1232b084d8d862b6e206f63a698b255547dfc0df699679397
+== apksigner app-debug.apk
+Verified using v1 scheme (JAR signing): false
+Verified using v2 scheme (APK Signature Scheme v2): true
+Verified using v3 scheme (APK Signature Scheme v3): false
+Verified using v3.1 scheme (APK Signature Scheme v3.1): false
+Verified using v3.2 scheme (APK Signature Scheme v3.2): false
+Verified using v4 scheme (APK Signature Scheme v4): false
+V2 Signer: certificate DN: C=US, O=Android, CN=Android Debug
+V2 Signer: certificate SHA-256 digest: 454793cc3bc04b452b139f6b388b07822526fe7181d22aa5065fd452fd089e7c
+V2 Signer: public key SHA-256 digest: 8866c5187afd3cb343f2cb497f6d60baba97ddf50f4179dfafe37537bc101efe

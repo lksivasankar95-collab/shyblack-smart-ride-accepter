@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/money.dart';
@@ -10,6 +11,7 @@ import '../../core/widgets/shy_widgets.dart';
 import '../../domain/entities/diagnostics_snapshot.dart';
 import '../../domain/entities/monitoring_state.dart';
 import '../../core/compliance.dart';
+import 'diagnostics_export.dart';
 
 class DiagnosticsPage extends ConsumerStatefulWidget {
   const DiagnosticsPage({super.key});
@@ -22,11 +24,13 @@ class _DiagnosticsPageState extends ConsumerState<DiagnosticsPage> {
   Timer? _timer;
   DiagnosticsSnapshot _snapshot = const DiagnosticsSnapshot();
   bool _loading = true;
+  Map<Object?, Object?> _device = const {};
 
   @override
   void initState() {
     super.initState();
     unawaited(_load());
+    unawaited(_loadDevice());
     _timer = Timer.periodic(
       const Duration(seconds: 1),
       (_) => unawaited(_load()),
@@ -46,6 +50,140 @@ class _DiagnosticsPageState extends ConsumerState<DiagnosticsPage> {
       _snapshot = snapshot;
       _loading = false;
     });
+  }
+
+  Future<void> _loadDevice() async {
+    final device = await ref.read(nativeBridgeProvider).getDeviceReport();
+    if (!mounted) return;
+    setState(() => _device = device);
+  }
+
+  /// Phase 3: builds the redacted export, checks it for leaks, and only then
+  /// lets the user copy or share it. Nothing is sent automatically.
+  Future<void> _export() async {
+    final settings = ref.read(settingsProvider).value;
+    if (settings == null) return;
+    await _loadDevice();
+    final offers = ref.read(offersProvider).value ?? const [];
+    final text = DiagnosticsExport.encode(
+      DiagnosticsExport.build(
+        deviceReport: _device,
+        settings: settings,
+        diagnostics: _snapshot,
+        offers: offers,
+        now: DateTime.now(),
+      ),
+    );
+    final leaks = DiagnosticsRedactor.findLeaks(text);
+    if (!mounted) return;
+    if (leaks.isNotEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text(
+            'Export stopped: it contained data that looked personal.',
+          ),
+        ),
+      );
+      return;
+    }
+    await showDialog<void>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Diagnostics export'),
+        content: SizedBox(
+          width: double.maxFinite,
+          child: SingleChildScrollView(
+            child: SelectableText(
+              text,
+              style: const TextStyle(fontSize: 10, fontFamily: 'monospace'),
+            ),
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () async {
+              await Clipboard.setData(ClipboardData(text: text));
+              if (dialogContext.mounted) Navigator.pop(dialogContext);
+            },
+            child: const Text('Copy'),
+          ),
+          FilledButton(
+            onPressed: () async {
+              await ref
+                  .read(nativeBridgeProvider)
+                  .shareText(text: text, subject: 'ShyBlack diagnostics');
+              if (dialogContext.mounted) Navigator.pop(dialogContext);
+            },
+            child: const Text('Share'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  List<Widget> _deviceSection() {
+    final device = _device;
+    String text(Object? value) => value == null ? '—' : '$value';
+    String flag(Object? value) =>
+        value == null ? '—' : (value == true ? 'Yes' : 'No');
+    final platforms = device['platforms'];
+    return [
+      const SectionHeader(title: 'Device compatibility'),
+      const SizedBox(height: 10),
+      ShyCard(
+        padding: EdgeInsets.zero,
+        child: Column(
+          children: [
+            _DiagRow(
+              label: 'Device',
+              value: '${text(device['manufacturer'])} ${text(device['model'])}',
+            ),
+            const _DiagDivider(),
+            _DiagRow(
+              label: 'Android',
+              value:
+                  '${text(device['androidRelease'])} (API ${text(device['sdkInt'])})',
+            ),
+            const _DiagDivider(),
+            _DiagRow(
+              label: 'Accessibility on / bound',
+              value:
+                  '${flag(device['accessibilityEnabled'])} / '
+                  '${flag(device['accessibilityConnected'])}',
+            ),
+            const _DiagDivider(),
+            _DiagRow(
+              label: 'Background restricted',
+              value: flag(device['backgroundRestricted']),
+            ),
+            const _DiagDivider(),
+            _DiagRow(
+              label: 'Screenshot (OCR) API',
+              value: flag(device['screenshotApiAvailable']),
+            ),
+            if (platforms is List)
+              for (final entry in platforms.whereType<Map>()) ...[
+                const _DiagDivider(),
+                _DiagRow(
+                  label: text(entry['platform']),
+                  value: entry['installed'] == true
+                      ? 'v${text(entry['appVersion'])} • '
+                            '${text(entry['interactionMode'])} • '
+                            '${text(entry['evidence'])}'
+                      : 'Not installed',
+                ),
+              ],
+          ],
+        ),
+      ),
+      const SizedBox(height: 10),
+      OutlinedButton.icon(
+        onPressed: () => unawaited(_export()),
+        icon: const Icon(Icons.ios_share_rounded, size: 18),
+        label: const Text('Export redacted diagnostics'),
+      ),
+      const SizedBox(height: 22),
+    ];
   }
 
   @override
@@ -80,6 +218,7 @@ class _DiagnosticsPageState extends ConsumerState<DiagnosticsPage> {
               const Center(child: CircularProgressIndicator()),
               const SizedBox(height: 20),
             ],
+            ..._deviceSection(),
             if (snapshot.autoAcceptTestMode) ...[
               InfoBanner(
                 icon: Icons.science_outlined,

@@ -2,12 +2,14 @@ package com.shyblack.shyblack_smart_ride_accepter.database
 
 import com.shyblack.shyblack_smart_ride_accepter.accessibility.AutoAcceptEnablePolicy
 import com.shyblack.shyblack_smart_ride_accepter.accessibility.OfferReevaluationPolicy
+import com.shyblack.shyblack_smart_ride_accepter.accessibility.ScreenContextTracker
 import android.accessibilityservice.AccessibilityServiceInfo
 import android.content.Context
 import android.os.SystemClock
 import android.provider.Settings
 import android.view.accessibility.AccessibilityManager
 import com.shyblack.shyblack_smart_ride_accepter.accessibility.AcceptanceLifecycle
+import com.shyblack.shyblack_smart_ride_accepter.accessibility.StateEventDetail
 import com.shyblack.shyblack_smart_ride_accepter.platform.ComplianceGate
 import com.shyblack.shyblack_smart_ride_accepter.platform.RidePlatform
 import com.shyblack.shyblack_smart_ride_accepter.platform.SecureAppPolicy
@@ -63,6 +65,9 @@ data class AutoAcceptTestResult(
     val fingerprint: String,
     val reason: String?,
     val actionLabel: String?,
+    /** D1: same identity as history records (digest; no addresses). */
+    val dedupeKey: String = "",
+    val pickupDistanceKm: Double? = null,
 ) {
     fun toJson(): JSONObject {
         return JSONObject()
@@ -87,6 +92,8 @@ data class AutoAcceptTestResult(
             .put("fingerprint", fingerprint)
             .put("reason", reason ?: JSONObject.NULL)
             .put("actionLabel", actionLabel ?: JSONObject.NULL)
+            .put("dedupeKey", dedupeKey)
+            .put("pickupKm", pickupDistanceKm ?: JSONObject.NULL)
     }
 
     fun toMap(): Map<String, Any?> {
@@ -181,6 +188,15 @@ data class DetectionRecord(
     val dedupeKey: String = "",
     val pickupAddress: String? = null,
     val dropAddress: String? = null,
+    // Phase 2 reason propagation (all nullable; absent evidence stays absent).
+    val pickupDistanceKm: Double? = null,
+    val pickupStatus: String? = null,
+    val pickupSource: String? = null,
+    val decisionCode: String? = null,
+    val autoDecision: Boolean? = null,
+    val safetyResult: String? = null,
+    val dispatchResult: String? = null,
+    val interactionMode: String? = null,
 ) {
     fun toJson(): JSONObject {
         return JSONObject()
@@ -205,6 +221,14 @@ data class DetectionRecord(
             .put("dedupeKey", dedupeKey)
             .put("pickupAddress", pickupAddress ?: JSONObject.NULL)
             .put("dropAddress", dropAddress ?: JSONObject.NULL)
+            .put("pickupDistanceKm", pickupDistanceKm ?: JSONObject.NULL)
+            .put("pickupStatus", pickupStatus ?: JSONObject.NULL)
+            .put("pickupSource", pickupSource ?: JSONObject.NULL)
+            .put("decisionCode", decisionCode ?: JSONObject.NULL)
+            .put("autoDecision", autoDecision ?: JSONObject.NULL)
+            .put("safetyResult", safetyResult ?: JSONObject.NULL)
+            .put("dispatchResult", dispatchResult ?: JSONObject.NULL)
+            .put("interactionMode", interactionMode ?: JSONObject.NULL)
     }
 
     fun toMap(): Map<String, Any?> {
@@ -230,6 +254,14 @@ data class DetectionRecord(
             "dedupeKey" to dedupeKey,
             "pickupAddress" to pickupAddress,
             "dropAddress" to dropAddress,
+            "pickupDistanceKm" to pickupDistanceKm,
+            "pickupStatus" to pickupStatus,
+            "pickupSource" to pickupSource,
+            "decisionCode" to decisionCode,
+            "autoDecision" to autoDecision,
+            "safetyResult" to safetyResult,
+            "dispatchResult" to dispatchResult,
+            "interactionMode" to interactionMode,
         )
     }
 
@@ -299,8 +331,34 @@ data class DetectionRecord(
                 } else {
                     json.optString("dropAddress")
                 },
+                // isNull() is also true for keys written by older builds.
+                pickupDistanceKm = if (json.isNull("pickupDistanceKm")) {
+                    null
+                } else {
+                    json.optDouble("pickupDistanceKm")
+                },
+                pickupStatus = json.nullableString("pickupStatus"),
+                pickupSource = json.nullableString("pickupSource"),
+                decisionCode = json.nullableString("decisionCode"),
+                autoDecision = if (json.isNull("autoDecision")) {
+                    null
+                } else {
+                    json.optBoolean("autoDecision")
+                },
+                safetyResult = json.nullableString("safetyResult"),
+                dispatchResult = json.nullableString("dispatchResult"),
+                interactionMode = json.nullableString("interactionMode"),
             )
         }
+
+        private fun JSONObject.nullableString(key: String): String? =
+            if (isNull(key)) null else optString(key)
+
+        /** Keys sent to Flutter by [toMap]; the bridge contract test pins them. */
+        val BRIDGE_KEYS: List<String> = listOf(
+            "pickupDistanceKm", "pickupStatus", "pickupSource", "decisionCode",
+            "autoDecision", "safetyResult", "dispatchResult", "interactionMode",
+        )
 
         private fun normalizeAcceptanceState(value: String?, eligibility: String): String {
             return when (value) {
@@ -551,27 +609,25 @@ class DetectionStore private constructor(context: Context) {
         platform: String,
         fingerprint: String,
         detectedAt: Long,
+        dedupeKey: String = "",
+        pickupKm: Double? = null,
     ): Boolean {
         val existing = readTestResultsJson()
         val entries = sequence {
             for (index in 0 until existing.length()) {
                 val item = existing.optJSONObject(index) ?: continue
-                yield(
-                    OfferDedupePolicy.Entry(
-                        platform = item.optString("platform"),
-                        fingerprint = item.optString("fingerprint"),
-                        dedupeKey = item.optString("dedupeKey"),
-                        detectedAt = item.optLong("detectedAt", 0L),
-                    ),
-                )
+                yield(entryOf(item))
             }
         }
+        // D1: test mode uses the same identity as production (it used the
+        // text fingerprint only, so re-rendered frames became new results).
         return OfferDedupePolicy.isDuplicate(
             platform = platform,
             fingerprint = fingerprint,
-            dedupeKey = "",
+            dedupeKey = dedupeKey,
             detectedAt = detectedAt,
             existing = entries,
+            pickupKm = pickupKm,
         )
     }
 
@@ -581,6 +637,7 @@ class DetectionStore private constructor(context: Context) {
         fingerprint: String,
         dedupeKey: String,
         detectedAt: Long,
+        pickupKm: Double? = null,
     ): Boolean {
         val existing = readRecentOffersJson()
         // M7: an offer is a duplicate only while it keeps being seen. Each
@@ -595,6 +652,7 @@ class DetectionStore private constructor(context: Context) {
                 detectedAt = detectedAt,
                 existing = sequenceOf(entryOf(item)),
                 ttlMs = OfferDedupePolicy.REAPPEAR_GAP_MS,
+                pickupKm = pickupKm,
             ) ?: continue
             item.put("lastSeenAt", maxOf(detectedAt, match.lastSeenAt))
             prefs.edit().putString(KEY_RECENT_OFFERS, existing.toString()).apply()
@@ -614,6 +672,7 @@ class DetectionStore private constructor(context: Context) {
         fingerprint: String,
         dedupeKey: String,
         now: Long,
+        pickupKm: Double? = null,
     ): String? {
         val existing = readRecentOffersJson()
         for (index in 0 until existing.length()) {
@@ -625,6 +684,7 @@ class DetectionStore private constructor(context: Context) {
                 detectedAt = now,
                 existing = sequenceOf(entryOf(item)),
                 ttlMs = OfferDedupePolicy.REAPPEAR_GAP_MS,
+                pickupKm = pickupKm,
             ) ?: continue
             val recordId = item.optString("recordId").takeIf { it.isNotBlank() } ?: return null
             if (!OfferReevaluationPolicy.canClaim(
@@ -651,7 +711,15 @@ class DetectionStore private constructor(context: Context) {
             dedupeKey = item.optString("dedupeKey"),
             detectedAt = detected,
             lastSeenAt = item.optLong("lastSeenAt", detected),
+            // Recent-offer/test entries store "pickupKm"; pending records
+            // carry the record's "pickupDistanceKm".
+            pickupKm = optKm(item, "pickupKm") ?: optKm(item, "pickupDistanceKm"),
         )
+    }
+
+    private fun optKm(item: JSONObject, key: String): Double? {
+        if (!item.has(key) || item.isNull(key)) return null
+        return item.optDouble(key).takeIf { !it.isNaN() }
     }
 
     @Synchronized
@@ -662,6 +730,7 @@ class DetectionStore private constructor(context: Context) {
         detectedAt: Long,
         recordId: String? = null,
         reevaluable: Boolean = false,
+        pickupKm: Double? = null,
     ) {
         if (fingerprint.isBlank() && dedupeKey.isBlank()) return
         val existing = readRecentOffersJson()
@@ -670,6 +739,7 @@ class DetectionStore private constructor(context: Context) {
             .put("fingerprint", fingerprint)
             .put("dedupeKey", dedupeKey)
             .put("detectedAt", detectedAt)
+            .put("pickupKm", pickupKm ?: JSONObject.NULL)
         if (reevaluable && recordId != null) {
             entry.put("recordId", recordId).put("reevaluable", true)
         }
@@ -679,6 +749,30 @@ class DetectionStore private constructor(context: Context) {
         }
         prefs.edit().putString(KEY_RECENT_OFFERS, existing.toString()).apply()
     }
+
+    /**
+     * D1: durable store for [com.shyblack.shyblack_smart_ride_accepter.accessibility.ActionSingleFlightGuard].
+     * Written with commit() so a claim is on disk before the caller may tap,
+     * and survives process recreation. Keys hold platform and fare only.
+     */
+    val actionClaimStore: com.shyblack.shyblack_smart_ride_accepter.accessibility.ActionSingleFlightGuard.ClaimStore =
+        object : com.shyblack.shyblack_smart_ride_accepter.accessibility.ActionSingleFlightGuard.ClaimStore {
+            override fun load() =
+                com.shyblack.shyblack_smart_ride_accepter.accessibility.ActionClaimCodec.decode(
+                    prefs.getString(KEY_ACTION_CLAIMS, null),
+                )
+
+            override fun save(
+                claims: Map<String, com.shyblack.shyblack_smart_ride_accepter.accessibility.ActionSingleFlightGuard.Claim>,
+            ) {
+                prefs.edit()
+                    .putString(
+                        KEY_ACTION_CLAIMS,
+                        com.shyblack.shyblack_smart_ride_accepter.accessibility.ActionClaimCodec.encode(claims),
+                    )
+                    .commit()
+            }
+        }
 
     private fun readRecentOffersJson(): JSONArray {
         val raw = prefs.getString(KEY_RECENT_OFFERS, "[]") ?: "[]"
@@ -888,6 +982,49 @@ class DetectionStore private constructor(context: Context) {
         ).any { info ->
             info.resolveInfo?.serviceInfo?.packageName == appContext.packageName
         }
+    }
+
+    /** Last service bind state reported by the service and when it changed (0 = never). */
+    @Synchronized
+    fun accessibilityBinding(): Pair<Boolean, Long> = Pair(
+        prefs.getBoolean(KEY_HEALTH_ACCESSIBILITY_CONNECTED, false),
+        prefs.getLong(KEY_HEALTH_ACCESSIBILITY_CHANGED_AT, 0L),
+    )
+
+    /** Screen-off/lock instrumentation: counts and transitions only (no text, no packages). */
+    @Synchronized
+    fun saveScreenContext(snapshot: ScreenContextTracker.Snapshot) {
+        val transitions = JSONArray()
+        snapshot.transitions.forEach {
+            transitions.put(JSONObject().put("at", it.at).put("screen", it.screen.wire))
+        }
+        val json = JSONObject()
+            .put("screen", snapshot.screen.wire)
+            .put("counts", JSONObject(snapshot.counts))
+            .put("transitions", transitions)
+        prefs.edit().putString(KEY_SCREEN_CONTEXT, json.toString()).apply()
+    }
+
+    @Synchronized
+    fun loadScreenContext(): ScreenContextTracker.Snapshot? {
+        val raw = prefs.getString(KEY_SCREEN_CONTEXT, null) ?: return null
+        return runCatching {
+            val obj = JSONObject(raw)
+            val counts = mutableMapOf<String, Long>()
+            obj.optJSONObject("counts")?.let { saved ->
+                saved.keys().forEach { counts[it] = saved.optLong(it, 0L) }
+            }
+            val list = obj.optJSONArray("transitions") ?: JSONArray()
+            val transitions = (0 until list.length()).mapNotNull { index ->
+                val item = list.optJSONObject(index) ?: return@mapNotNull null
+                val screen = ScreenContextTracker.Screen.entries
+                    .firstOrNull { it.wire == item.optString("screen") } ?: return@mapNotNull null
+                ScreenContextTracker.Transition(item.optLong("at"), screen)
+            }
+            val screen = ScreenContextTracker.Screen.entries
+                .firstOrNull { it.wire == obj.optString("screen") } ?: ScreenContextTracker.Screen.ON
+            ScreenContextTracker.Snapshot(screen, counts, transitions)
+        }.getOrNull()
     }
 
     @Synchronized
@@ -1395,6 +1532,7 @@ class DetectionStore private constructor(context: Context) {
             detectedAt = record.detectedAt,
             existing = entries,
             ttlMs = OfferDedupePolicy.REAPPEAR_GAP_MS,
+            pickupKm = record.pickupDistanceKm,
         )
     }
 
@@ -1452,7 +1590,11 @@ class DetectionStore private constructor(context: Context) {
     }
 
     @Synchronized
-    fun updatePendingAcceptanceState(id: String, state: String): Boolean {
+    fun updatePendingAcceptanceState(
+        id: String,
+        state: String,
+        detail: StateEventDetail? = null,
+    ): Boolean {
         val existing = readPendingJson()
         var changed = false
         for (index in 0 until existing.length()) {
@@ -1471,13 +1613,17 @@ class DetectionStore private constructor(context: Context) {
         // is a durable event with a unique id, removed only after Flutter
         // acknowledges that it committed it.
         val events = readStateEventsJson()
-        events.put(
-            JSONObject()
-                .put("eventId", UUID.randomUUID().toString())
-                .put("recordId", id)
-                .put("state", state)
-                .put("at", System.currentTimeMillis()),
-        )
+        val event = JSONObject()
+            .put("eventId", UUID.randomUUID().toString())
+            .put("recordId", id)
+            .put("state", state)
+            .put("at", System.currentTimeMillis())
+        // Phase 2: the reason, stage, action method and verification evidence
+        // travel with the state instead of being dropped at the bridge.
+        detail?.toMap()?.forEach { (key, value) ->
+            if (value != null) event.put(key, value)
+        }
+        events.put(event)
         while (events.length() > MAX_STATE_EVENTS) events.remove(0)
         editor.putString(KEY_PENDING_STATE_EVENTS, events.toString())
         editor.commit()
@@ -1490,14 +1636,17 @@ class DetectionStore private constructor(context: Context) {
         val result = mutableListOf<Map<String, Any?>>()
         for (index in 0 until minOf(events.length(), limit)) {
             val item = events.optJSONObject(index) ?: continue
-            result.add(
-                mapOf(
-                    "eventId" to item.optString("eventId"),
-                    "recordId" to item.optString("recordId"),
-                    "state" to item.optString("state"),
-                    "at" to item.optLong("at"),
-                ),
+            val map = linkedMapOf<String, Any?>(
+                "eventId" to item.optString("eventId"),
+                "recordId" to item.optString("recordId"),
+                "state" to item.optString("state"),
+                "at" to item.optLong("at"),
             )
+            // Events written by older builds have no detail: sent as null.
+            StateEventDetail.KEYS.forEach { key ->
+                map[key] = if (item.isNull(key)) null else item.optString(key)
+            }
+            result.add(map)
         }
         return result
     }
@@ -1602,6 +1751,7 @@ class DetectionStore private constructor(context: Context) {
         private const val KEY_PENDING_STATE_EVENTS = "pending_state_events"
         private const val KEY_STATUS_CHANGED_AT = "monitoring_status_changed_at"
         private const val KEY_RECENT_OFFERS = "recent_processed_offers"
+        private const val KEY_ACTION_CLAIMS = "action_single_flight_claims"
 
         private const val KEY_DIAG_LAST_EVENT_AT = "diag_last_event_at"
         private const val KEY_DIAG_LAST_EVENT_PACKAGE = "diag_last_event_package"
@@ -1647,6 +1797,7 @@ class DetectionStore private constructor(context: Context) {
         private const val KEY_DIAG_LAST_ERROR_AT = "diag_last_error_at"
         private const val KEY_HEALTH_ACCESSIBILITY_CONNECTED = "health_accessibility_connected"
         private const val KEY_HEALTH_ACCESSIBILITY_CHANGED_AT = "health_accessibility_changed_at"
+        private const val KEY_SCREEN_CONTEXT = "diag_screen_context"
         private const val KEY_HEALTH_UBER_EVENT_RECEPTION = "health_uber_event_reception"
         private const val KEY_HEALTH_LAST_UBER_EVENT_AT = "health_last_uber_event_at"
         private const val KEY_HEALTH_LAST_UBER_WINDOW_ID = "health_last_uber_window_id"

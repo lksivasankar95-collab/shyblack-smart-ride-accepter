@@ -1,0 +1,30 @@
+2026-12-12T04:19:54Z [V8-start] test_mode=true real_actions_allowed=false production_toggle=false real_dispatch_lines=0 => SAFE
+## baseline
+2026-12-12T04:19:55Z ist=09:49:53 pid=19431 fgs=1 a11y_bound=1 wake=mWakefulness=Awake keyguard=isKeyguardShowing=false hb_age_ms=3784 batt=53 usb=true screen_ctx=on {"on.detection_node":24,"on.ride_event":2169,"on.detection_ocr":2}
+## recents removal target: taskId=1645
+remove_at=2026-12-12T04:20:02.140Z
+task_still_in_recents=0
+2026-12-12T04:20:13Z ist=09:50:12 pid=19431 fgs=1 a11y_bound=1 wake=mWakefulness=Awake keyguard=isKeyguardShowing=false hb_age_ms=6218 batt=53 usb=true screen_ctx=on {"on.detection_node":24,"on.ride_event":2169,"on.detection_ocr":2}
+2026-12-12T04:20:26Z ist=09:50:25 pid=19431 fgs=1 a11y_bound=1 wake=mWakefulness=Awake keyguard=isKeyguardShowing=false hb_age_ms=4214 batt=53 usb=true screen_ctx=on {"on.detection_node":24,"on.ride_event":2169,"on.detection_ocr":2}
+2026-12-12T04:20:39Z ist=09:50:38 pid=19431 fgs=1 a11y_bound=1 wake=mWakefulness=Awake keyguard=isKeyguardShowing=false hb_age_ms=2211 batt=53 usb=true screen_ctx=on {"on.detection_node":24,"on.ride_event":2169,"on.detection_ocr":2}
+2026-12-12T04:20:42Z [V8-before-force-stop] test_mode=true real_actions_allowed=false production_toggle=false real_dispatch_lines=0 => SAFE
+## force-stop at 2026-12-12T04:20:42.547Z
+2026-12-12T04:20:53Z ist=09:50:52 pid= fgs=0 a11y_bound=0 wake=mWakefulness=Awake keyguard=isKeyguardShowing=false hb_age_ms=16211 batt=53 usb=true screen_ctx=on {"on.detection_node":24,"on.ride_event":2169,"on.detection_ocr":2}
+2026-12-12T04:21:06Z ist=09:51:05 pid= fgs=0 a11y_bound=0 wake=mWakefulness=Awake keyguard=isKeyguardShowing=false hb_age_ms=29211 batt=53 usb=true screen_ctx=on {"on.detection_node":24,"on.ride_event":2169,"on.detection_ocr":2}
+2026-12-12T04:21:19Z ist=09:51:18 pid= fgs=0 a11y_bound=0 wake=mWakefulness=Awake keyguard=isKeyguardShowing=false hb_age_ms=42211 batt=53 usb=true screen_ctx=on {"on.detection_node":24,"on.ride_event":2169,"on.detection_ocr":2}
+2026-12-12T04:21:32Z ist=09:51:31 pid= fgs=0 a11y_bound=0 wake=mWakefulness=Awake keyguard=isKeyguardShowing=false hb_age_ms=55211 batt=53 usb=true screen_ctx=on {"on.detection_node":24,"on.ride_event":2169,"on.detection_ocr":2}
+2026-12-12T04:21:45Z ist=09:51:43 pid= fgs=0 a11y_bound=0 wake=mWakefulness=Awake keyguard=isKeyguardShowing=false hb_age_ms=67211 batt=53 usb=true screen_ctx=on {"on.detection_node":24,"on.ride_event":2169,"on.detection_ocr":2}
+2026-12-12T04:21:58Z ist=09:51:56 pid= fgs=0 a11y_bound=0 wake=mWakefulness=Awake keyguard=isKeyguardShowing=false hb_age_ms=80211 batt=53 usb=true screen_ctx=on {"on.detection_node":24,"on.ride_event":2169,"on.detection_ocr":2}
+2026-12-12T04:22:11Z ist=09:52:10 pid= fgs=0 a11y_bound=0 wake=mWakefulness=Awake keyguard=isKeyguardShowing=false hb_age_ms=94211 batt=53 usb=true screen_ctx=on {"on.detection_node":24,"on.ride_event":2169,"on.detection_ocr":2}
+stopped_state=stopped=true
+a11y_setting_still_enabled=0
+## OPERATOR RELAUNCH at 2026-12-12T04:22:14.591Z (am start MainActivity)
+2026-12-12T04:22:25Z ist=09:52:24 pid=28702 fgs=1 a11y_bound=0 wake=mWakefulness=Awake keyguard=isKeyguardShowing=false hb_age_ms=4051 batt=53 usb=true screen_ctx=on {"on.detection_node":24,"on.ride_event":2169,"on.detection_ocr":2}
+2026-12-12T04:22:38Z ist=09:52:37 pid=28702 fgs=1 a11y_bound=0 wake=mWakefulness=Awake keyguard=isKeyguardShowing=false hb_age_ms=2049 batt=53 usb=true screen_ctx=on {"on.detection_node":24,"on.ride_event":2169,"on.detection_ocr":2}
+2026-12-12T04:22:51Z ist=09:52:50 pid=28702 fgs=1 a11y_bound=0 wake=mWakefulness=Awake keyguard=isKeyguardShowing=false hb_age_ms=5046 batt=53 usb=true screen_ctx=on {"on.detection_node":24,"on.ride_event":2169,"on.detection_ocr":2}
+2026-12-12T04:23:04Z ist=09:53:03 pid=28702 fgs=1 a11y_bound=0 wake=mWakefulness=Awake keyguard=isKeyguardShowing=false hb_age_ms=3044 batt=53 usb=true screen_ctx=on {"on.detection_node":24,"on.ride_event":2169,"on.detection_ocr":2}
+2026-12-12T04:23:07Z [V8-after-relaunch] test_mode=true real_actions_allowed=false production_toggle=false real_dispatch_lines=0 => SAFE
+V8 DONE
+## OPERATOR RESTORE of accessibility setting at 2026-12-12T04:23:59.734Z
+restored_exactly=yes
+2026-12-12T04:24:05Z ist=09:54:04 pid=28702 fgs=1 a11y_bound=1 wake=mWakefulness=Awake keyguard=isKeyguardShowing=false hb_age_ms=2637 batt=53 usb=true screen_ctx=on {"on.detection_node":24,"on.ride_event":2169,"on.detection_ocr":2}

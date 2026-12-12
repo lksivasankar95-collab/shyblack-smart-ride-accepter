@@ -18,6 +18,9 @@ class NativeMonitoringSnapshot {
     this.secureAppActive = false,
     this.productionAutoAcceptEnabled = false,
     this.complianceAuthorized = false,
+    this.capability = MonitoringCapability.unknown,
+    this.capabilityReason,
+    this.capabilityIssues = const [],
   });
 
   final MonitoringStatus status;
@@ -28,15 +31,29 @@ class NativeMonitoringSnapshot {
   final bool secureAppActive;
   final bool productionAutoAcceptEnabled;
   final bool complianceAuthorized;
+
+  /// Explicit native monitoring state; [MonitoringCapability.unknown] when
+  /// the native build does not report it.
+  final MonitoringCapability capability;
+  final String? capabilityReason;
+  final List<String> capabilityIssues;
 }
 
-/// A durable acceptance-state change produced by Android (H4).
+/// A durable acceptance-state change produced by Android (H4), with the
+/// Phase 2 detail (stage, reason, method, verification). Detail fields are
+/// null when the native build did not report them.
 class NativeStateEvent {
   const NativeStateEvent({
     required this.eventId,
     required this.recordId,
     required this.state,
     required this.at,
+    this.stage,
+    this.reason,
+    this.actionMethod,
+    this.verificationSource,
+    this.verificationResult,
+    this.evidence,
   });
 
   factory NativeStateEvent.fromMap(Map<Object?, Object?> map) =>
@@ -45,12 +62,27 @@ class NativeStateEvent {
         recordId: map['recordId'] as String? ?? '',
         state: map['state'] as String? ?? '',
         at: (map['at'] as num?)?.toInt() ?? 0,
+        stage: _text(map['stage']),
+        reason: _text(map['reason']),
+        actionMethod: _text(map['actionMethod']),
+        verificationSource: _text(map['verificationSource']),
+        verificationResult: _text(map['verificationResult']),
+        evidence: _text(map['evidence']),
       );
+
+  static String? _text(Object? value) =>
+      value is String && value.isNotEmpty ? value : null;
 
   final String eventId;
   final String recordId;
   final String state;
   final int at;
+  final String? stage;
+  final String? reason;
+  final String? actionMethod;
+  final String? verificationSource;
+  final String? verificationResult;
+  final String? evidence;
 }
 
 /// Thrown when a safety-relevant native call fails (M6). These calls must
@@ -223,10 +255,47 @@ class NativeBridge {
         productionAutoAcceptEnabled:
             map['productionAutoAcceptEnabled'] as bool? ?? false,
         complianceAuthorized: map['complianceAuthorized'] as bool? ?? false,
+        capability: MonitoringCapabilityX.fromNative(
+          map['monitoringState'] as String?,
+        ),
+        capabilityReason: map['monitoringStateReason'] as String?,
+        capabilityIssues: (map['monitoringIssues'] as List<Object?>? ?? const [])
+            .whereType<String>()
+            .toList(growable: false),
       );
     } on PlatformException catch (error) {
       debugPrint('getMonitoringSnapshot failed: ${error.message}');
       return fallback;
+    }
+  }
+
+  /// Phase 3: device compatibility facts (no serial, ANDROID_ID, accounts).
+  Future<Map<Object?, Object?>> getDeviceReport() async {
+    if (!_isAndroid) return const {};
+    try {
+      final map = await _channel.invokeMapMethod<Object?, Object?>(
+        'getDeviceReport',
+      );
+      return map ?? const {};
+    } on PlatformException catch (error) {
+      debugPrint('getDeviceReport failed: ${error.message}');
+      return const {};
+    }
+  }
+
+  /// Phase 3: opens the Android share sheet with already-redacted text.
+  /// Nothing is sent anywhere unless the user picks a destination.
+  Future<bool> shareText({required String text, required String subject}) async {
+    if (!_isAndroid) return false;
+    try {
+      final shared = await _channel.invokeMethod<bool>('shareText', {
+        'text': text,
+        'subject': subject,
+      });
+      return shared ?? false;
+    } on PlatformException catch (error) {
+      debugPrint('shareText failed: ${error.message}');
+      return false;
     }
   }
 

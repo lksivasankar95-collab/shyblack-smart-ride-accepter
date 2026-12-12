@@ -207,7 +207,7 @@ class MonitoringController extends Notifier<MonitoringState> {
             : snapshot.secureAppActive
             ? 'Safe pause while a payment or banking app is open. '
                   'Detection resumes automatically when you return.'
-            : _messageFor(status),
+            : _capabilityMessage(snapshot) ?? _messageFor(status),
         lastSyncAt: DateTime.now(),
         minimumFare: snapshot.minimumFare,
         enabledPlatforms: snapshot.enabledPlatforms.isEmpty
@@ -219,6 +219,8 @@ class MonitoringController extends Notifier<MonitoringState> {
         nativeAutoAcceptEnabled: snapshot.productionAutoAcceptEnabled,
         complianceAuthorized: snapshot.complianceAuthorized,
         bridgeError: state.bridgeError,
+        capability: snapshot.capability,
+        capabilityReason: snapshot.capabilityReason,
       );
 
       if (status == MonitoringStatus.running ||
@@ -290,6 +292,16 @@ class MonitoringController extends Notifier<MonitoringState> {
     _timer ??= Timer.periodic(const Duration(seconds: 1), (_) {
       unawaited(syncNow());
     });
+  }
+
+  /// While RUNNING, explain any native state other than ACTIVE.
+  String? _capabilityMessage(NativeMonitoringSnapshot snapshot) {
+    if (snapshot.status != MonitoringStatus.running) return null;
+    final capability = snapshot.capability;
+    if (capability.isActive || capability == MonitoringCapability.unknown) {
+      return null;
+    }
+    return capability.describe(snapshot.capabilityReason);
   }
 
   String _messageFor(MonitoringStatus status) {

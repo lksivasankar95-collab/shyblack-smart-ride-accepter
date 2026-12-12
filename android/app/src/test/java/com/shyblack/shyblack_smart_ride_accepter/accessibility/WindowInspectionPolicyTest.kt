@@ -248,4 +248,94 @@ class WindowInspectionPolicyTest {
             ),
         )
     }
+
+    // ---- Engineering recovery 2026-12-12: precise skip reasons ----
+
+    private fun verdict(
+        packageName: String? = "com.rapido.rider",
+        platform: RidePlatform? = RidePlatform.RAPIDO,
+        bounds: WindowRect? = WindowRect(0, 700, 1080, 1500),
+        trigger: String = "periodic",
+        activePackage: String? = "com.android.chrome",
+        enabledPlatforms: Set<RidePlatform> = enabled,
+    ) = WindowInspectionPolicy.decide(
+        packageName = packageName,
+        platform = platform,
+        activePackage = activePackage,
+        eventPackage = "com.android.chrome",
+        trigger = trigger,
+        enabledPlatforms = enabledPlatforms,
+        bounds = bounds,
+        display = display,
+    )
+
+    @Test
+    fun floatingBubblesFromDeviceLogsAreSmallRideWindowsNotVisibilityFailures() {
+        // REAL DEVICE geometry, 3,600+ log lines per session previously labelled
+        // "not-visible-ride-window": Uber 131x131, Rapido 210x210, no text.
+        assertEquals(
+            WindowInspectionPolicy.Verdict.TOO_SMALL,
+            verdict("com.ubercab.driver", RidePlatform.UBER, WindowRect(949, 365, 1080, 496)),
+        )
+        assertEquals(WindowInspectionPolicy.Verdict.TOO_SMALL, verdict(bounds = WindowRect(833, 115, 1043, 325)))
+        assertEquals("small-ride-window", WindowInspectionPolicy.Verdict.TOO_SMALL.wire)
+    }
+
+    @Test
+    fun everyRejectionHasItsOwnReason() {
+        assertEquals(WindowInspectionPolicy.Verdict.NO_PACKAGE, verdict(packageName = null))
+        assertEquals(WindowInspectionPolicy.Verdict.NOT_RIDE_PLATFORM, verdict("com.android.chrome", null))
+        assertEquals(
+            WindowInspectionPolicy.Verdict.PLATFORM_DISABLED,
+            verdict(enabledPlatforms = setOf(RidePlatform.UBER)),
+        )
+        assertEquals(
+            WindowInspectionPolicy.Verdict.PACKAGE_MISMATCH,
+            verdict("com.android.chrome", RidePlatform.RAPIDO),
+        )
+        assertEquals(WindowInspectionPolicy.Verdict.NO_BOUNDS, verdict(bounds = null))
+        assertEquals(WindowInspectionPolicy.Verdict.OFF_SCREEN, verdict(bounds = WindowRect(0, 2500, 1080, 3300)))
+        val reasons = WindowInspectionPolicy.Verdict.values().filter { !it.inspect }.map { it.wire }
+        assertEquals(reasons.size, reasons.toSet().size)
+        assertFalse(reasons.contains("not-visible-ride-window"))
+    }
+
+    @Test
+    fun acceptedWindowsSayWhy() {
+        assertEquals(WindowInspectionPolicy.Verdict.VISIBLE_OVERLAY, verdict())
+        assertEquals(
+            WindowInspectionPolicy.Verdict.ACTIVE_WINDOW,
+            verdict(bounds = null, activePackage = "com.rapido.rider"),
+        )
+    }
+
+    @Test
+    fun rootBoundsFixLetsAFullScreenActiveRaceWindowThrough() {
+        // Before: active root missing from getWindows() had bounds=null and was
+        // dropped on a periodic tick (device: Rapido, 512 chars). After: the
+        // root's own bounds (full screen) are used.
+        assertEquals(WindowInspectionPolicy.Verdict.NO_BOUNDS, verdict(bounds = null))
+        assertEquals(
+            WindowInspectionPolicy.Verdict.VISIBLE_OVERLAY,
+            verdict(bounds = WindowRect(0, 0, 1080, 2400)),
+        )
+    }
+
+    @Test
+    fun shouldInspectAgreesWithDecide() {
+        for (bounds in listOf(null, WindowRect(0, 0, 131, 131), WindowRect(0, 700, 1080, 1500))) {
+            for (pkg in listOf(null, "com.rapido.rider", "com.android.chrome")) {
+                assertEquals(
+                    verdict(packageName = pkg, bounds = bounds).inspect,
+                    inspect(
+                        packageName = pkg,
+                        platform = RidePlatform.RAPIDO,
+                        activePackage = "com.android.chrome",
+                        eventPackage = "com.android.chrome",
+                        bounds = bounds,
+                    ),
+                )
+            }
+        }
+    }
 }

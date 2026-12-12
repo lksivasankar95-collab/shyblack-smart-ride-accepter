@@ -44,4 +44,27 @@ class ActionLabelPolicyTest {
             ),
         )
     }
+
+    // ---- U4 (engineering recovery 2026-12-12) ----
+
+    @Test
+    fun nodeRepeatingItsLabelInTextAndDescriptionIsRecognised() {
+        // Before: "accept accept" was rejected by the strict allowlist.
+        assertEquals(null, ActionLabelPolicy.labelFor("Accept Accept"))
+        assertEquals("CONFIRM", ActionLabelPolicy.labelForNode("Accept", "Accept"))
+        assertEquals("CONFIRM", ActionLabelPolicy.labelForNode("CONFIRM", "Confirm ride"))
+        assertEquals("MATCH", ActionLabelPolicy.labelForNode("Match", "match"))
+    }
+
+    @Test
+    fun nodeLabelStaysStrict() {
+        assertEquals("CONFIRM", ActionLabelPolicy.labelForNode("CONFIRM", null))
+        assertEquals("CONFIRM", ActionLabelPolicy.labelForNode("", "Accept"))
+        assertEquals(null, ActionLabelPolicy.labelForNode("Accept", "Decline"))
+        assertEquals(null, ActionLabelPolicy.labelForNode("Accept", "button"))
+        assertEquals(null, ActionLabelPolicy.labelForNode("Accept", "Match"))
+        assertEquals(null, ActionLabelPolicy.labelForNode("Confirm cancel", "Confirm"))
+        assertEquals(null, ActionLabelPolicy.labelForNode(null, null))
+        assertEquals(null, ActionLabelPolicy.labelForNode("  ", ""))
+    }
 }

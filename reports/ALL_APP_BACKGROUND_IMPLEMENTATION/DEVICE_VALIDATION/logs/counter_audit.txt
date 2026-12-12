@@ -1,0 +1,97 @@
+offers table rows (all time): 5
+id8 | detected_ist | fare | eligibility | state | dispatch | decision_code | action_method
+13dc65f6 | 2026-12-12 08:48:23 | None | rejected | rejected | not_reached | fare_unreadable_or_low_confidence | None
+d54cebcb | 2026-12-12 08:48:39 | 43.0 | ignored | ineligible | not_reached | fare_below_minimum | None
+92f42db4 | 2026-12-12 08:49:34 | 31.0 | rejected | rejected | not_reached | pickup_over_limit | None
+2e4712d9 | 2026-12-12 08:50:32 | 94.0 | eligible | acceptedConfirmed | real_action_dispatched | approved | None
+2a52b3c2 | 2026-12-12 08:58:41 | 33.0 | ignored | ineligible | not_reached | fare_below_minimum | None
+--- native auto-accept test results (test mode, NOT in history): 86
+176075db | 2026-12-12 09:00:22 | 8700 | eligible | blocked | blocked= True
+2bc122e0 | 2026-12-12 09:02:29 | 10600 | eligible | blocked | blocked= True
+c7c8dc4c | 2026-12-12 09:02:41 | 12600 | eligible | blocked | blocked= True
+6c80db00 | 2026-12-12 09:02:52 | 12600 | eligible | blocked | blocked= True
+ecc1d410 | 2026-12-12 09:02:57 | 3100 | ignored | not_reached | blocked= False
+1d91813d | 2026-12-12 09:03:32 | 8900 | eligible | blocked | blocked= True
+c96c62d1 | 2026-12-12 09:04:13 | 18100 | eligible | blocked | blocked= True
+7e9755b6 | 2026-12-12 09:04:44 | 4000 | ignored | not_reached | blocked= False
+23471931 | 2026-12-12 09:05:12 | 3300 | ignored | not_reached | blocked= False
+487678d3 | 2026-12-12 09:05:13 | 3300 | ignored | not_reached | blocked= False
+9df7d7ee | 2026-12-12 09:05:15 | 11200 | eligible | blocked | blocked= True
+f5a3f5f8 | 2026-12-12 09:05:16 | 11200 | eligible | blocked | blocked= True
+e9e397a2 | 2026-12-12 09:05:18 | 6800 | eligible | blocked | blocked= True
+89e47c10 | 2026-12-12 09:05:25 | 5100 | eligible | blocked | blocked= True
+75fa049f | 2026-12-12 09:06:10 | 4200 | rejected | not_reached | blocked= False
+5b59f5c6 | 2026-12-12 09:07:19 | 3100 | ignored | not_reached | blocked= False
+98a9d325 | 2026-12-12 09:09:05 | 3400 | ignored | not_reached | blocked= False
+85f2322a | 2026-12-12 09:10:02 | 3100 | ignored | not_reached | blocked= False
+0f9c9ebf | 2026-12-12 09:10:22 | 8400 | rejected | not_reached | blocked= False
+a33c65b3 | 2026-12-12 09:11:01 | 3600 | ignored | not_reached | blocked= False
+0a4b0794 | 2026-12-12 09:11:03 | 3600 | ignored | not_reached | blocked= False
+e3260e9a | 2026-12-12 09:11:18 | 3800 | ignored | not_reached | blocked= False
+6bf5ac60 | 2026-12-12 09:11:34 | 4000 | rejected | not_reached | blocked= False
+bd839635 | 2026-12-12 09:11:51 | 9000 | eligible | blocked | blocked= True
+43738e76 | 2026-12-12 09:11:53 | 9000 | eligible | blocked | blocked= True
+0f3ed415 | 2026-12-12 09:11:54 | 11900 | eligible | blocked | blocked= True
+0cb85701 | 2026-12-12 09:12:45 | 6300 | eligible | blocked | blocked= True
+1a1c656a | 2026-12-12 09:13:14 | 4600 | ignored | not_reached | blocked= False
+b71315b3 | 2026-12-12 09:13:35 | 4600 | ignored | not_reached | blocked= False
+050be875 | 2026-12-12 09:13:53 | 5400 | eligible | blocked | blocked= True
+a3e15990 | 2026-12-12 09:14:50 | 8100 | eligible | blocked | blocked= True
+726dda9c | 2026-12-12 09:15:02 | 13300 | eligible | blocked | blocked= True
+b0e37ba0 | 2026-12-12 09:15:10 | 13300 | eligible | blocked | blocked= True
+3671a8b2 | 2026-12-12 09:15:12 | 6700 | eligible | blocked | blocked= True
+511d24f6 | 2026-12-12 09:16:48 | 6700 | eligible | blocked | blocked= True
+612b77bf | 2026-12-12 09:17:17 | 11200 | eligible | blocked | blocked= True
+b5c349f0 | 2026-12-12 09:17:21 | None | rejected | not_reached | blocked= False
+6f3acded | 2026-12-12 09:18:53 | 3300 | rejected | not_reached | blocked= False
+3eaffc95 | 2026-12-12 09:21:35 | 10100 | rejected | not_reached | blocked= False
+a13adfd3 | 2026-12-12 09:21:41 | 7000 | eligible | blocked | blocked= True
+c0213a49 | 2026-12-12 09:21:46 | 6700 | eligible | blocked | blocked= True
+e390589a | 2026-12-12 09:22:15 | 10310 | rejected | not_reached | blocked= False
+423da801 | 2026-12-12 09:22:17 | 10310 | rejected | not_reached | blocked= False
+c2324402 | 2026-12-12 09:22:19 | 10310 | rejected | not_reached | blocked= False
+e1578e1b | 2026-12-12 09:22:53 | 16300 | rejected | not_reached | blocked= False
+f707b926 | 2026-12-12 09:23:07 | 9700 | eligible | blocked | blocked= True
+4174387e | 2026-12-12 09:23:27 | 7400 | eligible | blocked | blocked= True
+efe39e62 | 2026-12-12 09:24:27 | 7400 | eligible | not_reached | blocked= False
+14e4da4a | 2026-12-12 09:24:48 | 3100 | ignored | not_reached | blocked= False
+4972dbcf | 2026-12-12 09:24:53 | 7400 | eligible | not_reached | blocked= False
+92f27d19 | 2026-12-12 09:24:58 | 7400 | eligible | blocked | blocked= True
+ca9200f8 | 2026-12-12 09:24:59 | 3400 | ignored | not_reached | blocked= False
+fc5c6048 | 2026-12-12 09:25:18 | 4100 | ignored | not_reached | blocked= False
+fadd0069 | 2026-12-12 09:25:36 | 7400 | eligible | not_reached | blocked= False
+9d30d5e6 | 2026-12-12 09:25:45 | 4769 | ignored | not_reached | blocked= False
+e25ce43c | 2026-12-12 09:25:46 | 18400 | eligible | blocked | blocked= True
+2c79f0df | 2026-12-12 09:25:52 | 4769 | ignored | not_reached | blocked= False
+e3c15358 | 2026-12-12 09:27:10 | 8900 | eligible | blocked | blocked= True
+f4f0f130 | 2026-12-12 09:27:57 | 22300 | eligible | blocked | blocked= True
+4b03d42f | 2026-12-12 09:28:04 | 3200 | ignored | not_reached | blocked= False
+5de0c179 | 2026-12-12 09:28:24 | 3200 | ignored | not_reached | blocked= False
+5f25f0b4 | 2026-12-12 09:28:31 | 11800 | eligible | blocked | blocked= True
+5341f2d9 | 2026-12-12 09:28:35 | 11800 | eligible | blocked | blocked= True
+0ba9ed20 | 2026-12-12 09:28:36 | 11800 | eligible | blocked | blocked= True
+c850af6a | 2026-12-12 09:28:41 | 11800 | eligible | not_reached | blocked= False
+860781ae | 2026-12-12 09:28:51 | 3200 | ignored | not_reached | blocked= False
+d72037ac | 2026-12-12 09:28:52 | 3200 | ignored | not_reached | blocked= False
+1a6d9eb9 | 2026-12-12 09:29:02 | 11800 | eligible | not_reached | blocked= False
+ed51a84f | 2026-12-12 09:29:21 | 7400 | eligible | blocked | blocked= True
+29a78227 | 2026-12-12 09:29:27 | 11800 | eligible | not_reached | blocked= False
+0a485764 | 2026-12-12 09:29:43 | 11800 | eligible | not_reached | blocked= False
+0b37a91c | 2026-12-12 09:29:50 | 4700 | ignored | not_reached | blocked= False
+7b9d72ff | 2026-12-12 09:30:22 | 4700 | ignored | not_reached | blocked= False
+73836e4a | 2026-12-12 09:32:46 | 7900 | eligible | blocked | blocked= True
+4bc2422f | 2026-12-12 09:34:08 | 11400 | eligible | blocked | blocked= True
+af046375 | 2026-12-12 09:34:15 | None | rejected | not_reached | blocked= False
+81f3a478 | 2026-12-12 09:34:35 | 3300 | ignored | not_reached | blocked= False
+c893612c | 2026-12-12 09:34:51 | 4000 | ignored | not_reached | blocked= False
+b7e657b5 | 2026-12-12 09:35:04 | None | rejected | not_reached | blocked= False
+7ffc6631 | 2026-12-12 09:35:20 | 4000 | ignored | not_reached | blocked= False
+d19db976 | 2026-12-12 09:35:21 | 4000 | ignored | not_reached | blocked= False
+df346a86 | 2026-12-12 09:35:25 | 4000 | ignored | not_reached | blocked= False
+e8c7245f | 2026-12-12 09:35:37 | 4000 | ignored | not_reached | blocked= False
+591c75bf | 2026-12-12 09:35:40 | 3300 | ignored | not_reached | blocked= False
+3d2f3ae5 | 2026-12-12 09:38:34 | 7900 | eligible | blocked | blocked= True
+ffa95f02 | 2026-12-12 09:40:05 | 6400 | eligible | blocked | blocked= True
+diag_detection_count 94
+diag_auto_accept_dispatch_count 39
+diag_persisted_count 93

@@ -1,0 +1,74 @@
+{
+  "_comment": "Kotlin to Flutter bridge contract (Phase 2). Checked by BridgeContractTest (Kotlin) and bridge_contract_test.dart (Dart). Sample values are synthetic.",
+  "detectionKeys": [
+    "id", "platform", "fare", "farePaise", "detectedAt", "eligibility",
+    "confidence", "fingerprint", "source", "acceptanceState",
+    "minimumFarePaise", "decisionReason", "category", "paymentType",
+    "riderRating", "earningPerKm", "premiumAmount", "actionLabel",
+    "dedupeKey", "pickupAddress", "dropAddress",
+    "pickupDistanceKm", "pickupStatus", "pickupSource", "decisionCode",
+    "autoDecision", "safetyResult", "dispatchResult", "interactionMode"
+  ],
+  "stateEventKeys": [
+    "eventId", "recordId", "state", "at",
+    "stage", "reason", "actionMethod",
+    "verificationSource", "verificationResult", "evidence"
+  ],
+  "sampleDetection": {
+    "id": "rec-1",
+    "platform": "rapido",
+    "fare": 50.0,
+    "farePaise": 5000,
+    "detectedAt": 1765470000000,
+    "eligibility": "eligible",
+    "confidence": 0.82,
+    "fingerprint": "fp",
+    "source": "accessibility",
+    "acceptanceState": "driverActionRequired",
+    "minimumFarePaise": 3000,
+    "decisionReason": "Fare meets minimum",
+    "category": null,
+    "paymentType": null,
+    "riderRating": null,
+    "earningPerKm": null,
+    "premiumAmount": null,
+    "actionLabel": "CONFIRM",
+    "dedupeKey": "k1:abc",
+    "pickupAddress": null,
+    "dropAddress": null,
+    "pickupDistanceKm": null,
+    "pickupStatus": "DISTANCE_NOT_VISIBLE",
+    "pickupSource": "none",
+    "decisionCode": "pickup_unreadable",
+    "autoDecision": false,
+    "safetyResult": "not_reached",
+    "dispatchResult": "not_reached",
+    "interactionMode": "auto"
+  },
+  "sampleDetectionLegacy": {
+    "id": "rec-legacy",
+    "platform": "uber",
+    "fare": 82.66,
+    "detectedAt": 1765470000000,
+    "eligibility": "eligible",
+    "confidence": 0.9
+  },
+  "sampleStateEvent": {
+    "eventId": "ev-1",
+    "recordId": "rec-1",
+    "state": "acceptanceFailed",
+    "at": 1765470001000,
+    "stage": "dispatch_blocked",
+    "reason": "failed_foreground_platform_conflict:com.ubercab.driver",
+    "actionMethod": null,
+    "verificationSource": null,
+    "verificationResult": null,
+    "evidence": null
+  },
+  "sampleStateEventLegacy": {
+    "eventId": "ev-legacy",
+    "recordId": "rec-1",
+    "state": "actionExecuted",
+    "at": 1765470001000
+  }
+}

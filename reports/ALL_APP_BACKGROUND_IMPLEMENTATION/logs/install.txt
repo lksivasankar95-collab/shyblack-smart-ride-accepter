@@ -1,0 +1,13 @@
+install_start=2026-12-12T03:57:16Z
+apk_sha256=f598e7688c0f46cb2265227adf7c32b5e50e85501a745a8e8f4191e3f2dccc53
+Performing Streamed Install
+Success
+install_end=2026-12-12T03:57:32Z
+    versionCode=16 minSdk=28 targetSdk=36
+    versionName=1.0.14
+    lastUpdateTime=2026-12-12 09:27:30
+    pkgFlags=[ DEBUGGABLE HAS_CODE ALLOW_CLEAR_USER_DATA ]
+    <boolean name="real_platform_actions_allowed" value="false" />
+    <boolean name="auto_accept_test_mode" value="true" />
+    <string name="monitoring_status">running</string>
+    <boolean name="automatic_acceptance_enabled" value="true" />

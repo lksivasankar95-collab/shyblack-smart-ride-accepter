@@ -1,0 +1,34 @@
+# KEEP / FIX / REDESIGN / MISSING / BLOCKED: 18 areas
+
+Classification rules from the mission. Each row has source references and the reason.
+Evidence labels: CODE, UNIT, REAL DEVICE (moto g57 power, API 37 only), REPORTED.
+
+| # | Area | Class | Reasoning | References |
+|---|---|---|---|---|
+| 1 | Flutter presentation | **FIX** | Screens are sound, but they display misleading state: "Awaiting driver" ignores native outcome (L6); intermediate states collapse to "Action pending" (L5); "Accepted" caption says "Verified by Uber" (L7); "Eligible" counter is fare-only (L8). These are the direct cause of the unreadable external-user screenshots. | `ride_offer.dart:9,211-244`; `dashboard_page.dart:408`; `dashboard_stats.dart:37-50`; `ride_history_page.dart:275`; `monitoring_page.dart:313` |
+| 2 | Riverpod state management | **KEEP** | `Notifier`/`AsyncNotifier` per feature, 1 s sync loop with push-sequence guard and native-OFF reconciliation (`_reconcileAutoAccept`). Adequate for an offline single-user app. | `monitoring_controller.dart:180,245-256`; `settings_controller.dart` |
+| 3 | Domain / business logic | **FIX** | Production logic is native and well factored into pure policies. Dart duplicates a non-production parser (`features/fare_detection/*`) that diverges from Kotlin. Its 68 tests create false confidence. The Dart lifecycle mirror has 7 states native never emits. | `features/fare_detection/*`; `ride_offer.dart:15-37` |
+| 4 | Offer detection engine | **FIX** | Works on one device (REAL DEVICE: Rapido 20, Uber 85 unique `detect` lines; Ola 0). Orchestration lives in a 3 584-line service with no tests; subscribes to all apps' events (`packageNames=null`). | svc:196-718, :447 |
+| 5 | OCR processing | **FIX** | Policies sound and tested. API ≥30 only, silently absent on 28–29. Confidence is fixed constants, not calibrated; ML Kit element confidence unused. See `OCR_RELIABILITY_AUDIT.md`. | svc:576,905,1958,2188; `FareExtractor.kt:296-302` |
+| 6 | AccessibilityService | **REDESIGN (structure only)** | Behaviour is careful (refresh, label recheck, window ownership), but one class does capture, parsing orchestration, OCR, dispatch, verification and overlay. That makes it untestable (0 tests on 3 584 lines) and every agent edit risky. Split into components without changing policies. | svc whole file |
+| 7 | Platform adapters | **REDESIGN** | No production adapter abstraction. `RidePlatform` is a keyword/package enum; platform branches are scattered (`if UBER` in svc, `OfferEvaluator`, `AcceptanceConfirmationPolicy`). Ola has exactly one platform-specific line (confirmation phrases) and no evidence. Dart `PlatformAdapter` classes exist but are Detection-Lab-only. | `RidePlatform.kt`; svc:531-546; `OfferEvaluator.kt:28-46`; `lib/features/fare_detection/adapters/platform_adapters.dart` |
+| 8 | Android lifecycle | **KEEP, with FIX** | FGS specialUse + START_STICKY + 5 s heartbeat; restore receiver forces auto-accept OFF (correct safety). Fix: no detection of a11y unbind or OEM background kill. | `MonitoringForegroundService.kt:106,214`; `MonitoringRestartReceiver.kt` |
+| 9 | Background execution | **MISSING (diagnostics)** | No check of `isBackgroundRestricted`, standby bucket, or OEM autostart; Flutter-side history ingestion stops whenever the Flutter process is gone (queues capped at 200). | `DetectionStore.kt:1569-1572` |
+| 10 | MethodChannel | **KEEP, with FIX** | 28 methods, checked invocations, debug-only operator methods. Fix: payloads drop reasons/pickup/decision (L1–L4); EventChannel declared without consumer. | `MainActivity.kt`; `native_bridge.dart` |
+| 11 | Persistence | **FIX** | Ack-after-commit queue (H4) is correct. Schema lacks pickup, decision, dispatch path, reason, verify source. Dual stores (prefs + SQLite) are acceptable for now; see TARGET_ARCHITECTURE. `updatePendingAcceptanceState` does sync `commit()`, sometimes on main. | `app_database.dart:38-66`; `DetectionStore.kt:1455-1484` |
+| 12 | Event processing | **KEEP** | Event + 800 ms tick, in-flight guard, signature dedupe, OCR idle gate; measured REAL DEVICE latency event→tap 112–236 ms for Rapido. | `DetectionCadence`, `OfferIntakeGuard`, `OcrSchedulingPolicy`; `reports/PLATFORM_AWARE_FIXES/logs` |
+| 13 | Action authorization | **KEEP** | Layered, fail-closed, re-validated at dispatch; unit-tested; never bypasses OS protections. | `AutoAcceptPolicy`, `DispatchAuthorizationPolicy`, `CallSafetyPolicy`, `AutoAcceptEnablePolicy` |
+| 14 | Acceptance verification | **FIX** | Precision good (REAL DEVICE: 0 false CONFIRMED in 9 Rapido + 17 Uber attempts). Coverage narrow: English-only phrases, Rapido confirmation only via OCR (API ≥30), 2/5 real Rapido acceptances missed before 1.0.13. | `AcceptanceConfirmationPolicy.kt`; svc:3290-3417 |
+| 15 | Error handling | **FIX** | Errors are caught and logged, but reasons stop at native diagnostics (`recordAcceptanceAttempt` keeps the last one only) and never reach the per-offer record. | svc:2877; `DetectionStore.recordAcceptanceAttempt` |
+| 16 | Observability | **MISSING** | Release keeps PII-free `Log.i` decision lines (good) but needs ADB. No per-offer stage trace, no device profile, no export. The external failure cannot be diagnosed remotely. | `proguard-rules.pro:28`; svc:1682-1695 |
+| 17 | Security and privacy | **KEEP** | No INTERNET permission; PII removed from logs; 30-day retention / 7-day address redaction; protected payment apps; `allowBackup=false`. Watch: a11y events from all packages (filtered in-process). | manifest; `sqlite_ride_offer_repository.applyRetention` |
+| 18 | Device compatibility | **MISSING + BLOCKED** | One device tested (API 37). No capability detection surfaced, no OEM profiles, no device identity. Second-device failure is REPORTED only; cause BLOCKED on evidence. | `DEVICE_COMPATIBILITY_AUDIT.md` |
+
+## Cross-cutting BLOCKED items (external dependencies)
+
+| Item | Why blocked | Owner |
+|---|---|---|
+| Uber automatic Match | Uber's app discards delivered a11y taps (REAL DEVICE 0/17 registered). Android 16+ lets apps mark views `accessibilityDataSensitive` so non-`isAccessibilityTool` services cannot act on them. Only bypasses remain, and they are refused. | Uber (official integration) |
+| Ola automatic Confirm | No Ola account/offer ever observed (account under review per known-issues N11). | Driver account + live session |
+| Play Store distribution with auto-accept | Google Play prohibits Accessibility use that "autonomously initiate[s], plan[s], and execute[s] actions"; this app is not an accessibility tool and must not claim `isAccessibilityTool`. | Product owner / legal |
+| Platform terms (Rapido, Ola, Uber) | Uber's community guidelines forbid letting someone else accept requests on the driver's account unless permitted. Rapido and Ola terms on automation were not found in this audit. | Product owner / legal |

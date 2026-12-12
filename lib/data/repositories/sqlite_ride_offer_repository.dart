@@ -1,5 +1,6 @@
 import 'package:sqflite/sqflite.dart';
 
+import '../../domain/entities/outcome_evidence.dart';
 import '../../domain/entities/ride_offer.dart';
 import '../../domain/entities/ride_platform.dart';
 import '../../domain/repositories/ride_offer_repository.dart';
@@ -18,6 +19,15 @@ class SqliteRideOfferRepository implements RideOfferRepository {
     );
   }
 
+  /// Mirrors native `OfferDedupePolicy.PICKUP_TOLERANCE_KM`.
+  static const double pickupToleranceKm = 0.3;
+
+  /// Unknown pickup on either side never splits an offer.
+  static bool pickupCompatible(double? a, double? b) {
+    if (a == null || b == null) return true;
+    return (a - b).abs() <= pickupToleranceKm + 1e-9;
+  }
+
   @override
   Future<bool> insertIfNew(
     RideOffer offer, {
@@ -29,14 +39,23 @@ class SqliteRideOfferRepository implements RideOfferRepository {
     return _db.transaction((txn) async {
       final since = offer.detectedAt.subtract(window).millisecondsSinceEpoch;
       if (offer.dedupeKey.isNotEmpty) {
-        final duplicate = await txn.query(
+        final sameKey = await txn.query(
           'offers',
-          columns: ['id'],
+          columns: ['id', 'pickup_distance_km'],
           where: "dedupe_key = ? AND detected_at >= ? AND validity = 'genuine'",
           whereArgs: [offer.dedupeKey, since],
-          limit: 1,
         );
-        if (duplicate.isNotEmpty) return false;
+        // D1 (2026-12-12): same rule as native OfferDedupePolicy. The key
+        // holds platform, fare and action label; two offers with the same
+        // fare but clearly different pickups are different offers.
+        final pickup = offer.evidence.pickupDistanceKm;
+        final duplicate = sameKey.any(
+          (row) => pickupCompatible(
+            pickup,
+            (row['pickup_distance_km'] as num?)?.toDouble(),
+          ),
+        );
+        if (duplicate) return false;
       } else if (offer.fingerprint.isNotEmpty) {
         final duplicate = await txn.query(
           'offers',
@@ -141,20 +160,47 @@ class SqliteRideOfferRepository implements RideOfferRepository {
     final state = confirmation == DriverConfirmation.confirmed
         ? AcceptanceState.acceptanceUnverified
         : (acceptanceState ?? AcceptanceState.dismissed);
-    await _db.update(
-      'offers',
-      {
-        'driver_confirmation': confirmation.name,
-        'acceptance_result': acceptanceResult.name,
-        'acceptance_state': state.storageValue,
-        'acceptance_method': 'driver-reported',
-        'confirmation_at': DateTime.now().millisecondsSinceEpoch,
-        if (state == AcceptanceState.dismissed)
-          'failure_reason': 'Driver reported the offer was not accepted',
-      },
-      where: 'id = ?',
-      whereArgs: [id],
-    );
+    await _db.transaction((txn) async {
+      final rows = await txn.query(
+        'offers',
+        columns: ['acceptance_state', 'eligibility'],
+        where: 'id = ?',
+        whereArgs: [id],
+        limit: 1,
+      );
+      if (rows.isEmpty) return;
+      final current = AcceptanceStateX.fromStorage(
+        rows.first['acceptance_state'] as String?,
+        eligible: rows.first['eligibility'] == 'eligible',
+      );
+      // S1: a driver report records what the driver said; it must not
+      // overwrite what native code already recorded (a verified acceptance,
+      // a delivered tap, a blocked or failed dispatch). Those rows keep their
+      // native state and method; the report is stored beside them.
+      final nativeOwned = preservesNativeState(current);
+      await txn.update(
+        'offers',
+        {
+          'driver_confirmation': confirmation.name,
+          'acceptance_result': acceptanceResult.name,
+          if (!nativeOwned) ...{
+            'acceptance_state': state.storageValue,
+            'acceptance_method': 'driver-reported',
+            'confirmation_at': DateTime.now().millisecondsSinceEpoch,
+            if (state == AcceptanceState.dismissed)
+              'failure_reason': 'Driver reported the offer was not accepted',
+          },
+        },
+        where: 'id = ?',
+        whereArgs: [id],
+      );
+    });
+  }
+
+  /// Native lifecycle states past "pending" are owned by native evidence.
+  static bool preservesNativeState(AcceptanceState current) {
+    final rank = current.lifecycleRank;
+    return rank != null && rank > AcceptanceState.acceptancePending.lifecycleRank!;
   }
 
   @override
@@ -191,6 +237,7 @@ class SqliteRideOfferRepository implements RideOfferRepository {
   Future<NativeStateApplyResult> applyNativeState({
     required String id,
     required AcceptanceState state,
+    OutcomeEvidence? detail,
   }) async {
     return _db.transaction((txn) async {
       final rows = await txn.query(
@@ -218,6 +265,15 @@ class SqliteRideOfferRepository implements RideOfferRepository {
             'confirmation_at': now,
           if (state == AcceptanceState.acceptedConfirmed)
             'acceptance_method': 'native-verified',
+          // Phase 2: only reported fields are written, so a later
+          // verification event does not erase the earlier action method.
+          if (detail != null)
+            for (final entry in detail.toColumns().entries)
+              if (entry.value != null && _eventColumns.contains(entry.key))
+                entry.key: entry.value,
+          if (state == AcceptanceState.acceptanceFailed &&
+              detail?.outcomeReason != null)
+            'failure_reason': detail!.outcomeReason,
         },
         where: 'id = ?',
         whereArgs: [id],
@@ -225,6 +281,15 @@ class SqliteRideOfferRepository implements RideOfferRepository {
       return NativeStateApplyResult.applied;
     });
   }
+
+  static const _eventColumns = {
+    'action_method',
+    'outcome_stage',
+    'outcome_reason',
+    'verification_source',
+    'verification_result',
+    'verification_evidence',
+  };
 
   @override
   Future<void> clear() async {

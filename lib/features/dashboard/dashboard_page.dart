@@ -5,6 +5,7 @@ import '../../core/providers.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/widgets/shy_widgets.dart';
 import '../../domain/entities/dashboard_stats.dart';
+import '../../domain/entities/offer_outcome.dart';
 import '../../domain/entities/monitoring_state.dart';
 import '../../domain/entities/permissions_state.dart';
 import '../../domain/entities/ride_platform.dart';
@@ -64,6 +65,7 @@ class DashboardPage extends ConsumerWidget {
                 minimumFare: minimumFare,
                 platforms: platforms,
                 monitoringStatus: monitoring.status,
+                capability: monitoring.capability,
                 message: monitoring.message,
               ),
               if (monitoring.upiProtectionActive) ...[
@@ -264,16 +266,21 @@ class _StatusHero extends StatelessWidget {
     required this.platforms,
     required this.monitoringStatus,
     required this.message,
+    this.capability = MonitoringCapability.unknown,
   });
 
   final double minimumFare;
   final Set<RidePlatform> platforms;
   final MonitoringStatus monitoringStatus;
+  final MonitoringCapability capability;
   final String message;
 
   @override
   Widget build(BuildContext context) {
-    final running = monitoringStatus.isActive;
+    final running = MonitoringState(
+      status: monitoringStatus,
+      capability: capability,
+    ).isFullyActive;
     return ShyCard(
       padding: const EdgeInsets.all(20),
       gradient: const LinearGradient(
@@ -289,7 +296,7 @@ class _StatusHero extends StatelessWidget {
         children: [
           Row(
             children: [
-              StatusPill(status: monitoringStatus),
+              StatusPill(status: monitoringStatus, capability: capability),
               const Spacer(),
               const Icon(
                 Icons.lock_outline_rounded,
@@ -384,28 +391,34 @@ class _StatsGrid extends StatelessWidget {
           value: '${stats.detected}',
           icon: Icons.radar_rounded,
           accent: AppColors.info,
-          caption: '${stats.rejected} rejected',
+          caption:
+              '${stats.ignored} below minimum • ${stats.rejected} rejected',
         ),
         StatCard(
           label: 'Eligible',
           value: '${stats.eligible}',
           icon: Icons.check_circle_outline_rounded,
           accent: AppColors.neon,
-          caption: 'At or above minimum',
+          // Phase 1: eligible means the fare checks passed, nothing more.
+          caption: 'Passed fare checks — not acceptance',
         ),
         StatCard(
-          label: 'Ignored',
-          value: '${stats.ignored}',
-          icon: Icons.visibility_off_outlined,
+          label: 'Tap sent',
+          value: '${stats.tapSent}',
+          icon: Icons.touch_app_outlined,
           accent: AppColors.textSecondary,
-          caption: 'Below minimum',
+          caption:
+              '${stats.count(OfferOutcome.actionBlocked)} blocked • '
+              '${stats.count(OfferOutcome.verificationUnknown)} result unknown',
         ),
         StatCard(
           label: 'Accepted',
           value: '${stats.accepted}',
           icon: Icons.task_alt_rounded,
           accent: AppColors.warning,
-          caption: 'Verified by Uber',
+          // L7: no platform-branded verification claim; only the ride
+          // app's own screen, read by native verification, counts here.
+          caption: 'Confirmed by the ride app',
         ),
       ],
     );

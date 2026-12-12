@@ -1,0 +1,19 @@
+2026-12-12T03:06:49Z
+== pre-install state
+package:com.shyblack.finance
+== uninstall evidence (phone-side UI, not adb)
+12-12 08:36:10.979 28481 28481 I UninstallRepository: Uninstalling extras = Bundle[{com.android.packageinstaller.extra.EXTRA_PACKAGE_NAME=com.shyblack.shyblack_smart_ride_accepter, EXTRA_TARGET_USER_I
+12-12 08:36:11.153 28481 28481 D EventResultPersister: Received event with status 0, action = com.android.packageinstaller.ACTION_UNINSTALL_COMMIT
+12-12 08:36:12.398 22149 22149 D PersistedStoragePackageUninstalledReceiver: Received android.intent.action.PACKAGE_FULLY_REMOVED for com.shyblack.shyblack_smart_ride_accepter for u0
+== APK
+2ecb0663659488aa3dddca25b0de744d1f1575b06fb59b95f7ca7dd463d7e48b *build/app/outputs/flutter-apk/app-debug.apk
+== install
+Performing Streamed Install
+Success
+== post-install
+    versionCode=16 minSdk=28 targetSdk=36
+    versionName=1.0.14
+    lastUpdateTime=2026-12-12 08:36:59
+    pkgFlags=[ DEBUGGABLE HAS_CODE ALLOW_CLEAR_USER_DATA ]
+Starting: Intent { cmp=com.shyblack.shyblack_smart_ride_accepter/.MainActivity }
+pid=29679

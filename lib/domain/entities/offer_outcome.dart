@@ -1,0 +1,214 @@
+import 'fare_decision.dart';
+import 'ride_offer.dart';
+
+/// Phase 1: the one canonical, user-facing outcome of an offer.
+///
+/// Dashboard totals, history rows, the detail sheet and the diagnostics
+/// export all call [OfferOutcomeX.of], so they cannot disagree. The stored
+/// native lifecycle state stays the source; this only names it truthfully.
+///
+/// Mission states: detected … verificationUnknown. Documented extras:
+/// actionAuthorized, actionSimulated, actionFailed, duplicate,
+/// driverReportedAccepted, driverDismissed (see STATE_MODEL.md).
+enum OfferOutcome {
+  detected,
+  parsed,
+  eligible,
+  ineligible,
+  actionAuthorized,
+  actionBlocked,
+  actionSimulated,
+  actionDispatched,
+  actionFailed,
+  platformResponsePending,
+  acceptedConfirmed,
+  notAccepted,
+  offerExpired,
+  verificationUnknown,
+  duplicate,
+  driverReportedAccepted,
+  driverDismissed,
+}
+
+extension OfferOutcomeX on OfferOutcome {
+  /// How long a sent tap may wait for platform evidence before the outcome
+  /// is reported as unknown rather than pending.
+  static const Duration responseWindow = RideOffer.driverActionWindow;
+
+  /// Wire/diagnostics name, e.g. `ACTION_DISPATCHED`.
+  String get code => name
+      .replaceAllMapped(RegExp('[A-Z]'), (m) => '_${m[0]}')
+      .toUpperCase();
+
+  String get label => switch (this) {
+    OfferOutcome.detected => 'Detected',
+    OfferOutcome.parsed => 'Fare read',
+    OfferOutcome.eligible => 'Eligible — no tap sent',
+    OfferOutcome.ineligible => 'Not eligible',
+    OfferOutcome.actionAuthorized => 'Approved — tap not yet sent',
+    OfferOutcome.actionBlocked => 'Tap blocked by safety check',
+    OfferOutcome.actionSimulated => 'Simulated — no tap sent',
+    OfferOutcome.actionDispatched => 'Tap sent',
+    OfferOutcome.actionFailed => 'Tap could not be delivered',
+    OfferOutcome.platformResponsePending => 'Tap delivered — awaiting app',
+    OfferOutcome.acceptedConfirmed => 'Accepted (app confirmed)',
+    OfferOutcome.notAccepted => 'Not accepted',
+    OfferOutcome.offerExpired => 'Offer expired',
+    OfferOutcome.verificationUnknown => 'Tap delivered — result unknown',
+    OfferOutcome.duplicate => 'Duplicate',
+    OfferOutcome.driverReportedAccepted => 'You reported accepting',
+    OfferOutcome.driverDismissed => 'You dismissed',
+  };
+
+  /// True only when native code reports a tap reached the platform app.
+  /// "Eligible" never implies this.
+  bool get tapSent => switch (this) {
+    OfferOutcome.actionDispatched ||
+    OfferOutcome.platformResponsePending ||
+    OfferOutcome.acceptedConfirmed ||
+    OfferOutcome.verificationUnknown => true,
+    _ => false,
+  };
+
+  /// The only outcome counted as "Accepted".
+  bool get isPlatformVerified => this == OfferOutcome.acceptedConfirmed;
+
+  static OfferOutcome of(RideOffer offer, {DateTime? now}) {
+    final clock = now ?? DateTime.now();
+    final evidence = offer.evidence;
+    final state = offer.acceptanceState;
+    // Since when a dispatched tap has waited for platform evidence.
+    final waitedSince = offer.acceptanceAttemptedAt ?? offer.detectedAt;
+    final waitedTooLong = clock.difference(waitedSince) > responseWindow;
+
+    switch (state) {
+      case AcceptanceState.acceptedConfirmed:
+        // Only native platform verification writes this state.
+        return OfferOutcome.acceptedConfirmed;
+      case AcceptanceState.actionBlocked:
+        return OfferOutcome.actionBlocked;
+      case AcceptanceState.actionSimulated:
+        return OfferOutcome.actionSimulated;
+      case AcceptanceState.acceptanceFailed:
+        return switch (evidence.outcomeStage) {
+          'dispatch_blocked' => OfferOutcome.actionBlocked,
+          'dispatch' => OfferOutcome.actionFailed,
+          // Verification saw the offer stay or a failure; or a legacy row
+          // with no stage: in every case the offer was not accepted.
+          _ => OfferOutcome.notAccepted,
+        };
+      case AcceptanceState.actionExecuted:
+        return waitedTooLong
+            ? OfferOutcome.verificationUnknown
+            : OfferOutcome.platformResponsePending;
+      case AcceptanceState.actionAttempted:
+        return waitedTooLong
+            ? OfferOutcome.verificationUnknown
+            : OfferOutcome.actionDispatched;
+      case AcceptanceState.acceptanceUnverified:
+        final nativeVerification =
+            evidence.outcomeStage == 'verification' ||
+            (offer.acceptanceMethod != 'driver-reported' &&
+                offer.driverConfirmation != DriverConfirmation.confirmed);
+        return nativeVerification
+            ? OfferOutcome.verificationUnknown
+            : OfferOutcome.driverReportedAccepted;
+      case AcceptanceState.acceptanceAuthorized:
+        return waitedTooLong
+            ? OfferOutcome.offerExpired
+            : OfferOutcome.actionAuthorized;
+      case AcceptanceState.dismissed:
+        return OfferOutcome.driverDismissed;
+      case AcceptanceState.duplicate:
+        return OfferOutcome.duplicate;
+      case AcceptanceState.expired:
+        return OfferOutcome.offerExpired;
+      case AcceptanceState.idle:
+      case AcceptanceState.offerDetected:
+      case AcceptanceState.unknown:
+        return offer.fare == null ? OfferOutcome.detected : OfferOutcome.parsed;
+      case AcceptanceState.fareExtracted:
+      case AcceptanceState.fareValidated:
+        return OfferOutcome.parsed;
+      case AcceptanceState.rejected:
+      case AcceptanceState.ineligible:
+        return OfferOutcome.ineligible;
+      case AcceptanceState.eligible:
+      case AcceptanceState.driverActionRequired:
+      case AcceptanceState.acceptancePending:
+        if (offer.driverConfirmation == DriverConfirmation.confirmed) {
+          return OfferOutcome.driverReportedAccepted;
+        }
+        if (offer.driverConfirmation == DriverConfirmation.dismissed) {
+          return OfferOutcome.driverDismissed;
+        }
+        if (offer.eligibility != Eligibility.eligible) {
+          return OfferOutcome.ineligible;
+        }
+        if (offer.isExpiredAt(clock)) return OfferOutcome.offerExpired;
+        return OfferOutcome.eligible;
+    }
+  }
+}
+
+/// Plain-language text for native reason codes. Unknown codes are shown
+/// verbatim rather than guessed at.
+abstract final class OutcomeReasonText {
+  static const Map<String, String> _decision = {
+    'approved': 'Approved for automatic tap',
+    'approved_on_reevaluation': 'Approved after the offer was re-read',
+    'fare_below_minimum': 'Fare below your minimum',
+    'fare_ambiguous': 'Fare unclear — needs a manual look',
+    'fare_unreadable_or_low_confidence': 'Fare could not be read reliably',
+    'offer_expired': 'Offer had already expired',
+    'pickup_over_limit': 'Pickup farther than your limit',
+    'pickup_unreadable': 'Pickup distance not readable — no tap (fail closed)',
+    'duplicate': 'Same offer already handled',
+    'test_mode': 'Test mode — real taps disabled',
+    'platform_manual_only': 'This platform is manual-only',
+    'auto_accept_off': 'Auto-accept is off',
+    'not_approved': 'Not approved for automatic tap',
+  };
+
+  static const Map<String, String> _action = {
+    'failed_dispatch_not_authorized': 'Safety check: dispatch not authorised',
+    'failed_phone_call_active': 'Blocked: phone call or audio active',
+    'failed_stale_action_node': 'Blocked: the button went stale',
+    'failed_node_not_actionable': 'Blocked: the button was not tappable',
+    'failed_action_label_stale': 'Blocked: button label changed',
+    'failed_stale_offer_window': 'Blocked: offer screen changed',
+    'failed_duplicate_dispatch_suppressed': 'Blocked: tap already sent',
+    'failed_target_changed_before_dispatch': 'Blocked: offer changed before tap',
+    'no_action_target': 'No Accept/Confirm button found',
+    'blocked_by_safety_gate': 'Blocked by safety gate',
+    'click_started': 'Tap started',
+    'click_executed': 'Tap delivered (button click)',
+    'failed_click_returned_false': 'Button click was refused',
+    'failed_exception': 'Tap failed with an error',
+    'gesture_dispatched': 'Tap gesture sent',
+    'gesture_completed': 'Tap gesture delivered',
+    'gesture_cancelled': 'Tap gesture was cancelled',
+    'failed_gesture_not_dispatched': 'Tap gesture could not be sent',
+    'verify_confirmed': 'App screen changed to an accepted state',
+    'verify_failed': 'App showed a failure — not accepted',
+    'verify_unverified': 'No clear evidence either way',
+    'verify_still_offering': 'Offer still showing after the tap',
+    'failed_action_node_package': 'Blocked: button belonged to another app',
+    'failed_confirmation_stale': 'Blocked: confirmation screen went stale',
+    'failed_final_capture': 'Blocked: final screen check failed',
+    'failed_offer_not_stable_or_gone': 'Blocked: offer moved or disappeared',
+    'failed_target_bounds_unknown': 'Blocked: button position unknown',
+    'failed_target_not_revalidated': 'Blocked: button could not be re-checked',
+  };
+
+  static String? describe(String? code) {
+    if (code == null || code.isEmpty) return null;
+    final exact = _decision[code] ?? _action[code];
+    if (exact != null) return exact;
+    final prefix = code.split(':').first;
+    if (prefix == 'failed_foreground_platform_conflict') {
+      return 'Blocked: another ride app was in front';
+    }
+    return _decision[prefix] ?? _action[prefix] ?? code;
+  }
+}

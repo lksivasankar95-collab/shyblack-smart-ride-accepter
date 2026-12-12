@@ -1,0 +1,4 @@
+12-12 09:55:14.979 28702 28702 I ShyBlackDiag: screen-state screen=off trigger=SCREEN_OFF monitoring=running
+12-12 09:55:17.624 28702 28702 I ShyBlackDiag: screen-state screen=locked trigger=SCREEN_ON monitoring=running
+12-12 09:56:17.346 28702 29730 I ShyBlackDiag: detect offerId=84b5723f platform=rapido ocr=false farePaise=9600 pickupKm=0.2 pickupStatus=KNOWN_DISTANCE pickupSource=pair_order eligibility=eligible testMode=true expired=false actionTarget=true duplicate=false action=CONFIRM decision=true gate=blocked dispatch=blocked_by_safety_gate state=acceptanceAuthorized mode=manual screen=locked
+12-12 09:56:17.348 28702 29730 I ShyBlackTiming: accept-simulated offerId=84b5723f state=actionBlocked reason=blocked_by_safety_gate target=node:CONFIRM

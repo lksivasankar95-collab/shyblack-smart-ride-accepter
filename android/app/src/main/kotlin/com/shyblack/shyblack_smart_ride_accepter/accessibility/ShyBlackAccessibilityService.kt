@@ -3,7 +3,10 @@ package com.shyblack.shyblack_smart_ride_accepter.accessibility
 import android.accessibilityservice.AccessibilityService
 import android.accessibilityservice.AccessibilityServiceInfo
 import android.accessibilityservice.GestureDescription
+import android.app.KeyguardManager
+import android.content.BroadcastReceiver
 import android.content.Intent
+import android.content.IntentFilter
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
@@ -15,6 +18,7 @@ import android.media.AudioManager
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
+import android.os.PowerManager
 import android.os.SystemClock
 import android.util.Log
 import android.view.Display
@@ -51,6 +55,9 @@ class ShyBlackAccessibilityService : AccessibilityService() {
     private val worker = Executors.newSingleThreadExecutor()
     private val store by lazy { DetectionStore.get(this) }
     private val guard = OfferIntakeGuard()
+
+    /** D1: at most one physical action per offer (platform + fare). */
+    private val actionGuard by lazy { ActionSingleFlightGuard(store.actionClaimStore) }
     private val cadence = DetectionCadence(
         tickIntervalMs = PERIODIC_INSPECTION_MS,
         ocrMinIntervalMs = OCR_MIN_INTERVAL_MS,
@@ -65,6 +72,7 @@ class ShyBlackAccessibilityService : AccessibilityService() {
     // H1: package identity of root-less windows, from AccessibilityEvent.
     private val windowPackages = WindowPackageRegistry()
     private var scheduled: Runnable? = null
+    private var screenReceiver: BroadcastReceiver? = null
     private var secureExit: Runnable? = null
     // H5: read from the worker thread and written on the main thread.
     @Volatile
@@ -165,6 +173,7 @@ class ShyBlackAccessibilityService : AccessibilityService() {
             }
         }
         cadence.start(SystemClock.elapsedRealtime())
+        startScreenTracking()
         ensureMonitoringService()
         handler.removeCallbacks(periodicInspection)
         handler.postDelayed(periodicInspection, PERIODIC_INSPECTION_MS)
@@ -230,6 +239,7 @@ class ShyBlackAccessibilityService : AccessibilityService() {
             lastRidePlatform = eventPlatform
             lastRideEventElapsed = SystemClock.elapsedRealtime()
             store.recordRideContext(packageName, System.currentTimeMillis())
+            screenContext.count(ScreenContextTracker.Signal.RIDE_EVENT)
         }
 
         if (store.isManualUpiProtectionActive()) {
@@ -335,6 +345,7 @@ class ShyBlackAccessibilityService : AccessibilityService() {
         ocrTracker.cancel()
         windowPackages.clear()
         store.flushDiagnostics(force = true)
+        stopScreenTracking()
         store.recordAccessibilityConnected(false)
         // H5: drop every pending runnable (retries, verification, secure exit,
         // periodic tick) so nothing runs against a destroyed service.
@@ -344,6 +355,59 @@ class ShyBlackAccessibilityService : AccessibilityService() {
         textRecognizer = null
         worker.shutdownNow()
         super.onDestroy()
+    }
+
+    /**
+     * Screen-off/lock instrumentation only: records screen transitions and
+     * counts ride events/detections per screen state. Changes no detection or
+     * action behaviour.
+     */
+    private fun startScreenTracking() {
+        if (!screenContextRestored) {
+            screenContextRestored = true
+            store.loadScreenContext()?.let { screenContext.restore(it) }
+        }
+        updateScreenState("connected")
+        if (screenReceiver != null) return
+        val receiver = object : BroadcastReceiver() {
+            override fun onReceive(context: android.content.Context?, intent: Intent?) {
+                updateScreenState(intent?.action?.substringAfterLast('.') ?: "unknown")
+            }
+        }
+        val filter = IntentFilter().apply {
+            addAction(Intent.ACTION_SCREEN_OFF)
+            addAction(Intent.ACTION_SCREEN_ON)
+            addAction(Intent.ACTION_USER_PRESENT)
+        }
+        try {
+            ContextCompat.registerReceiver(this, receiver, filter, ContextCompat.RECEIVER_NOT_EXPORTED)
+            screenReceiver = receiver
+        } catch (error: Exception) {
+            store.recordError("screen receiver: ${error.message}")
+        }
+    }
+
+    private fun stopScreenTracking() {
+        screenReceiver?.let { runCatching { unregisterReceiver(it) } }
+        screenReceiver = null
+        store.saveScreenContext(screenContext.snapshot())
+    }
+
+    private fun updateScreenState(trigger: String) {
+        val interactive = runCatching {
+            (getSystemService(POWER_SERVICE) as PowerManager).isInteractive
+        }.getOrDefault(true)
+        val locked = runCatching {
+            (getSystemService(KEYGUARD_SERVICE) as KeyguardManager).isKeyguardLocked
+        }.getOrDefault(false)
+        if (screenContext.onScreen(interactive, locked, System.currentTimeMillis())) {
+            store.saveScreenContext(screenContext.snapshot())
+            Log.i(
+                DIAG_TAG,
+                "screen-state screen=${screenContext.screen().wire} trigger=$trigger " +
+                    "monitoring=${store.status()}",
+            )
+        }
     }
 
     private fun enterSecureApp(packageName: String) {
@@ -491,7 +555,7 @@ class ShyBlackAccessibilityService : AccessibilityService() {
                 rootSnapshot.actionNode?.recycle()
                 continue
             }
-            val eligible = WindowInspectionPolicy.shouldInspect(
+            val verdict = WindowInspectionPolicy.decide(
                 packageName = sourcePackage,
                 platform = rootSnapshot.platform,
                 activePackage = activePackage,
@@ -501,8 +565,9 @@ class ShyBlackAccessibilityService : AccessibilityService() {
                 bounds = rootSnapshot.bounds?.toWindowRect(),
                 display = display,
             )
-            if (!eligible) {
-                logNodeSkip(rootSnapshot, "not-visible-ride-window")
+            if (!verdict.inspect) {
+                // Precise reason (was always "not-visible-ride-window").
+                logNodeSkip(rootSnapshot, verdict.wire)
                 rootSnapshot.actionNode?.recycle()
                 continue
             }
@@ -1049,6 +1114,7 @@ class ShyBlackAccessibilityService : AccessibilityService() {
                         ocrTracker.finish(job)
                         store.recordOcrCompletion(false, 0, "screenshot-failure:$errorCode")
                         store.recordOcrRejection("screenshot-failure")
+                        screenContext.count(ScreenContextTracker.Signal.OCR_CAPTURE_FAILED)
                         store.recordError("Screenshot failed: code=$errorCode")
                         Log.w(DIAG_TAG, "Screenshot failed code=$errorCode")
                         noOffer()
@@ -1437,29 +1503,36 @@ class ShyBlackAccessibilityService : AccessibilityService() {
             productionEnabled = platformProductionEnabled,
         )
         val fingerprint = TextNormalizer.fingerprint(platform, reading.farePaise, text)
+        val resolvedActionLabel = actionLabel ?: uberDetails?.actionLabel
         // Privacy: only a one-way digest of the identity (which contains
         // addresses) is persisted, logged or sent to Flutter.
-        val dedupeKey = OfferIdentity.digest(OfferIdentity.create(
+        // D1: Rapido/Ola have no uberDetails, so their key used to be "" and
+        // dedupe fell back to the text fingerprint (a re-rendered frame became
+        // a new offer). They now use the same inputs Dart's OfferIdentity uses
+        // (the record's action label), and dedupe additionally requires a
+        // compatible pickup distance (OfferDedupePolicy.pickupCompatible).
+        val dedupeKey = OfferIdentity.forDetection(
             platform = platform.wireName,
             farePaise = reading.farePaise,
-            category = uberDetails?.category,
-            paymentType = uberDetails?.paymentType,
-            pickupAddress = uberDetails?.pickupAddress,
-            dropAddress = uberDetails?.dropAddress,
-            earningPerKm = uberDetails?.earningPerKm,
-            actionLabel = uberDetails?.actionLabel,
-            premiumAmount = uberDetails?.premiumAmount,
-        ))
-        val resolvedActionLabel = actionLabel ?: uberDetails?.actionLabel
+            uber = uberDetails,
+            resolvedActionLabel = resolvedActionLabel,
+        )
         val hasActionTarget = actionNode != null || gestureTarget != null
         val duplicate = if (testMode) {
-            store.isDuplicateTestOffer(platform.wireName, fingerprint, now)
+            store.isDuplicateTestOffer(
+                platform = platform.wireName,
+                fingerprint = fingerprint,
+                detectedAt = now,
+                dedupeKey = dedupeKey,
+                pickupKm = pickupDistanceKm,
+            )
         } else {
             store.isDuplicateRecentOffer(
                 platform = platform.wireName,
                 fingerprint = fingerprint,
                 dedupeKey = dedupeKey,
                 detectedAt = now,
+                pickupKm = pickupDistanceKm,
             )
         }
         val realActionsAuthorized = AutoAcceptPolicy.realActionsAuthorized(
@@ -1495,6 +1568,17 @@ class ShyBlackAccessibilityService : AccessibilityService() {
         )
         val gateResult = AutoAcceptPolicy.safetyGateResult(autoAccept)
         val dispatchResult = AutoAcceptPolicy.dispatchResult(autoAccept, hasActionTarget)
+        // Phase 2: report why the decision came out this way (reporting only;
+        // reads the decision above, changes nothing).
+        val decisionCode = DecisionReason.code(
+            eligibility = eligibility,
+            decision = autoAccept,
+            offerExpired = offerExpired,
+            pickupExceeds = pickupExceeds,
+            testMode = testMode,
+            platformAutoSupported = PlatformInteractionPolicy.autoSupported(platform),
+            productionEnabled = settings.automaticAcceptanceEnabled,
+        )
         // H3: the persisted state reflects only what is known before any
         // dispatch. Attempt/execution/blocked states are recorded afterwards.
         val acceptanceState = AcceptancePipeline.initialState(eligibility, autoAccept)
@@ -1519,6 +1603,14 @@ class ShyBlackAccessibilityService : AccessibilityService() {
             dedupeKey = dedupeKey,
             pickupAddress = uberDetails?.pickupAddress,
             dropAddress = uberDetails?.dropAddress,
+            pickupDistanceKm = pickupDistanceKm,
+            pickupStatus = pickupResult.status.wireName,
+            pickupSource = StateEventDetail.sanitize(pickupResult.source),
+            decisionCode = decisionCode,
+            autoDecision = autoAccept.autoAcceptDecision,
+            safetyResult = gateResult,
+            dispatchResult = dispatchResult,
+            interactionMode = interactionMode.wireName,
         )
 
         // Latency: a real accept is dispatched before any disk write (pending
@@ -1550,6 +1642,7 @@ class ShyBlackAccessibilityService : AccessibilityService() {
                     fingerprint = fingerprint,
                     dedupeKey = dedupeKey,
                     now = now,
+                    pickupKm = pickupDistanceKm,
                 )
                 Log.i(
                     DIAG_TAG,
@@ -1563,6 +1656,10 @@ class ShyBlackAccessibilityService : AccessibilityService() {
                     store.updatePendingAcceptanceState(
                         originalId,
                         AcceptanceLifecycle.ACCEPTANCE_AUTHORIZED.wireName,
+                        StateEventDetail(
+                            stage = OutcomeStage.DECISION,
+                            reason = "approved_on_reevaluation",
+                        ),
                     )
                     nodeHandedOff = true
                     dispatchRealAccept(
@@ -1604,6 +1701,7 @@ class ShyBlackAccessibilityService : AccessibilityService() {
                         fingerprint = fingerprint,
                         dedupeKey = dedupeKey,
                         now = now,
+                        pickupKm = pickupDistanceKm,
                     )
                     Log.i(
                         DIAG_TAG,
@@ -1665,17 +1763,23 @@ class ShyBlackAccessibilityService : AccessibilityService() {
                 fingerprint = fingerprint,
                 dedupeKey = dedupeKey,
                 detectedAt = now,
+                pickupKm = pickupDistanceKm,
             )
         }
 
-        val accepted = when {
-            testMode -> true
+        // O1: test-mode decisions also go to history (they used to reach only
+        // the test-result log), so the safety-locked pipeline can be validated
+        // end to end. Their state is the gate's real result (actionBlocked),
+        // which is never counted as a tap or an acceptance.
+        val persisted = when {
             duplicate -> {
                 store.recordDuplicatePrevented()
                 false
             }
             else -> store.addPending(record)
         }
+        // Test mode keeps logging every frame, duplicates included.
+        val accepted = testMode || persisted
         // Privacy: no screen text, addresses or identity keys in logcat.
         // Info level so every release-build decision (including fail-closed
         // non-dispatches) is auditable; only numbers, flags and enums.
@@ -1691,7 +1795,11 @@ class ShyBlackAccessibilityService : AccessibilityService() {
                 "expired=$offerExpired actionTarget=$hasActionTarget " +
                 "duplicate=${!accepted || duplicate} action=${record.actionLabel} " +
                 "decision=${autoAccept.autoAcceptDecision} gate=$gateResult " +
-                "dispatch=$dispatchResult state=$acceptanceState mode=${interactionMode.wireName}",
+                "dispatch=$dispatchResult state=$acceptanceState mode=${interactionMode.wireName} " +
+                "screen=${screenContext.screen().wire}",
+        )
+        screenContext.count(
+            if (ocrSource) ScreenContextTracker.Signal.DETECTION_OCR else ScreenContextTracker.Signal.DETECTION_NODE,
         )
         if (!accepted) {
             abandon()
@@ -1703,6 +1811,7 @@ class ShyBlackAccessibilityService : AccessibilityService() {
                 fingerprint = fingerprint,
                 dedupeKey = dedupeKey,
                 detectedAt = now,
+                pickupKm = pickupDistanceKm,
                 recordId = record.id,
                 reevaluable = OfferReevaluationPolicy.markReevaluable(
                     testMode = testMode,
@@ -1800,8 +1909,19 @@ class ShyBlackAccessibilityService : AccessibilityService() {
                     attemptedAt = System.currentTimeMillis(),
                     verification = "${outcome.reason} target=$target",
                 )
-                if (!testMode) {
-                    store.updatePendingAcceptanceState(record.id, outcome.state.wireName)
+                if (persisted) {
+                    store.updatePendingAcceptanceState(
+                        record.id,
+                        outcome.state.wireName,
+                        StateEventDetail(
+                            stage = if (outcome.state == AcceptanceLifecycle.ACTION_BLOCKED) {
+                                OutcomeStage.DISPATCH_BLOCKED
+                            } else {
+                                OutcomeStage.DECISION
+                            },
+                            reason = StateEventDetail.sanitize(outcome.reason),
+                        ),
+                    )
                 }
                 Log.i(
                     TIMING_TAG,
@@ -1859,6 +1979,8 @@ class ShyBlackAccessibilityService : AccessibilityService() {
                     fingerprint = record.fingerprint,
                     reason = decisionReason,
                     actionLabel = resolvedActionLabel,
+                    dedupeKey = dedupeKey,
+                    pickupDistanceKm = pickupDistanceKm,
                 ),
             )
             Log.i(
@@ -1911,6 +2033,30 @@ class ShyBlackAccessibilityService : AccessibilityService() {
         expectedFarePaise: Long? = null,
         confidence: Double? = null,
     ) {
+        // D1: claim the offer before anything else. A refused claim means this
+        // offer (same platform and fare, seen within the hold window) already
+        // had an action attempt; the attempt is recorded, never repeated.
+        val claim = actionGuard.tryClaim(
+            OfferActionKey.of(platform, expectedFarePaise),
+            SystemClock.elapsedRealtime(),
+        )
+        if (claim is ActionSingleFlightGuard.Result.Refused) {
+            actionNode?.recycle()
+            store.recordDuplicatePrevented()
+            Log.w(
+                TIMING_TAG,
+                "accept-single-flight-refused offerId=$recordId platform=${platform.wireName} " +
+                    "farePaise=$expectedFarePaise heldBy=${claim.heldBy} " +
+                    "heldStatus=${claim.heldStatus} actionEventId=${claim.actionEventId}",
+            )
+            recordDispatchBlocked(recordId, SINGLE_FLIGHT_REFUSED_REASON)
+            return
+        }
+        Log.i(
+            TIMING_TAG,
+            "accept-single-flight-granted offerId=$recordId platform=${platform.wireName} " +
+                "farePaise=$expectedFarePaise actionEventId=${claim.actionEventId}",
+        )
         if (phoneCallBlocks()) {
             actionNode?.recycle()
             recordDispatchBlocked(recordId, CallSafetyPolicy.BLOCK_REASON)
@@ -2625,7 +2771,19 @@ class ShyBlackAccessibilityService : AccessibilityService() {
         // it twice doubles the work, so it is added only when missing.
         if (activeRoot != null) {
             if (rootEntries.none { it.windowId == activeRoot.windowId }) {
-                rootEntries.add(RootEntry(activeRoot, null, activeRoot.windowId, 0))
+                // The active window appeared after getWindows() was read (a
+                // window-change race). It used to be added with null bounds, so
+                // on a periodic tick it could only pass inspection through a
+                // separately re-read active package and was otherwise skipped
+                // (device: 2 Rapido windows, 108/512 chars, bounds=null). Its
+                // root node's own screen bounds are used instead.
+                val rootBounds = try {
+                    Rect().also { activeRoot.getBoundsInScreen(it) }
+                        .takeIf { it.width() > 0 && it.height() > 0 }
+                } catch (_: Exception) {
+                    null
+                }
+                rootEntries.add(RootEntry(activeRoot, rootBounds, activeRoot.windowId, 0))
             } else {
                 activeRoot.recycle()
             }
@@ -2879,7 +3037,11 @@ class ShyBlackAccessibilityService : AccessibilityService() {
             attemptedAt = System.currentTimeMillis(),
             verification = reason,
         )
-        store.updatePendingAcceptanceState(recordId, "acceptanceFailed")
+        store.updatePendingAcceptanceState(
+            recordId,
+            "acceptanceFailed",
+            StateEventDetail.blocked(reason),
+        )
         Log.w(
             TIMING_TAG,
             "accept-dispatch-blocked offerId=$recordId reason=$reason",
@@ -2999,9 +3161,10 @@ class ShyBlackAccessibilityService : AccessibilityService() {
                 }
                 // The label may sit on a child of the clickable control (see
                 // collectText); the detection-time label is authoritative then.
-                val refreshedLabel = actionLabelFor(
-                    "${actionNode.text ?: ""} " +
-                        "${actionNode.contentDescription ?: ""}".lowercase(),
+                val refreshedLabel = ActionLabelPolicy.labelForNode(
+                    actionNode.text?.toString(),
+                    actionNode.contentDescription?.toString(),
+                    MAX_ACTION_LABEL_LENGTH,
                 ) ?: actionLabel?.takeIf { clickableAncestorStillLabelled(actionNode) }
                 if (refreshedLabel == null) {
                     recordDispatchBlocked(recordId, "failed_action_label_stale")
@@ -3039,6 +3202,7 @@ class ShyBlackAccessibilityService : AccessibilityService() {
                     store.updatePendingAcceptanceState(
                         recordId,
                         AcceptanceLifecycle.ACTION_ATTEMPTED.wireName,
+                        StateEventDetail.dispatch(ActionMethod.NODE, "click_started"),
                     )
                     store.updatePendingAcceptanceState(
                         recordId,
@@ -3047,6 +3211,10 @@ class ShyBlackAccessibilityService : AccessibilityService() {
                         } else {
                             "acceptanceFailed"
                         },
+                        StateEventDetail.dispatch(
+                            ActionMethod.NODE,
+                            if (clicked) "click_executed" else "failed_click_returned_false",
+                        ),
                     )
                 }
                 if (!clicked) {
@@ -3065,7 +3233,11 @@ class ShyBlackAccessibilityService : AccessibilityService() {
                         attemptedAt = System.currentTimeMillis(),
                         verification = "failed_exception:${error.message}",
                     )
-                    store.updatePendingAcceptanceState(recordId, "acceptanceFailed")
+                    store.updatePendingAcceptanceState(
+                        recordId,
+                        "acceptanceFailed",
+                        StateEventDetail.dispatch(ActionMethod.NODE, "failed_exception"),
+                    )
                 }
                 actionNode.recycle()
                 Log.w(TIMING_TAG, "Accept action execution failed", error)
@@ -3085,8 +3257,10 @@ class ShyBlackAccessibilityService : AccessibilityService() {
                 val child = current.getChild(index) ?: continue
                 try {
                     if (child.isVisibleToUser &&
-                        actionLabelFor(
-                            "${child.text ?: ""} ${child.contentDescription ?: ""}".lowercase(),
+                        ActionLabelPolicy.labelForNode(
+                            child.text?.toString(),
+                            child.contentDescription?.toString(),
+                            MAX_ACTION_LABEL_LENGTH,
                         ) != null
                     ) {
                         return true
@@ -3213,6 +3387,7 @@ class ShyBlackAccessibilityService : AccessibilityService() {
                             store.updatePendingAcceptanceState(
                                 recordId,
                                 AcceptanceLifecycle.ACTION_EXECUTED.wireName,
+                                StateEventDetail.dispatch(ActionMethod.GESTURE, "gesture_completed"),
                             )
                         }
                         handler.postDelayed(
@@ -3233,7 +3408,11 @@ class ShyBlackAccessibilityService : AccessibilityService() {
                                 attemptedAt = System.currentTimeMillis(),
                                 verification = "gesture_cancelled:$action",
                             )
-                            store.updatePendingAcceptanceState(recordId, "acceptanceFailed")
+                            store.updatePendingAcceptanceState(
+                                recordId,
+                                "acceptanceFailed",
+                                StateEventDetail.dispatch(ActionMethod.GESTURE, "gesture_cancelled"),
+                            )
                         }
                     }
                 },
@@ -3259,6 +3438,10 @@ class ShyBlackAccessibilityService : AccessibilityService() {
             store.updatePendingAcceptanceState(
                 recordId,
                 AcceptanceLifecycle.ACTION_ATTEMPTED.wireName,
+                StateEventDetail.dispatch(
+                    ActionMethod.GESTURE,
+                    if (dispatched) "gesture_dispatched" else "failed_gesture_not_dispatched",
+                ),
             )
             store.recordAcceptanceAttempt(
                 attemptedAt = System.currentTimeMillis(),
@@ -3269,7 +3452,11 @@ class ShyBlackAccessibilityService : AccessibilityService() {
                 },
             )
             if (!dispatched) {
-                store.updatePendingAcceptanceState(recordId, "acceptanceFailed")
+                store.updatePendingAcceptanceState(
+                    recordId,
+                    "acceptanceFailed",
+                    StateEventDetail.dispatch(ActionMethod.GESTURE, "failed_gesture_not_dispatched"),
+                )
             }
         }
     }
@@ -3407,7 +3594,18 @@ class ShyBlackAccessibilityService : AccessibilityService() {
         }
         worker.execute {
             val state = AcceptancePipeline.verificationState(outcome)
-            store.updatePendingAcceptanceState(recordId, state.wireName)
+            store.updatePendingAcceptanceState(
+                recordId,
+                state.wireName,
+                StateEventDetail(
+                    stage = OutcomeStage.VERIFICATION,
+                    reason = "verify_${outcome.name.lowercase()}",
+                    verificationSource = StateEventDetail.sanitize(source),
+                    verificationResult = outcome.name,
+                    evidence = "attempt=$attempt executedToObservedMs=$executedToObservedMs " +
+                        "windows=$windowCount",
+                ),
+            )
             store.recordAcceptanceAttempt(
                 attemptedAt = System.currentTimeMillis(),
                 verification = "verify:${outcome.name.lowercase()}:$action:" +
@@ -3454,8 +3652,7 @@ class ShyBlackAccessibilityService : AccessibilityService() {
 
         val text = node.text?.toString().orEmpty()
         val description = node.contentDescription?.toString().orEmpty()
-        val combined = "$text $description".lowercase()
-        val label = actionLabelFor(combined)
+        val label = ActionLabelPolicy.labelForNode(text, description, MAX_ACTION_LABEL_LENGTH)
         // Only a real, clickable, enabled control counts as the Confirm/Match
         // button. Long sentences that happen to contain "confirm" must not
         // qualify, and disabled controls must never be tapped.
@@ -3522,6 +3719,15 @@ class ShyBlackAccessibilityService : AccessibilityService() {
         @Volatile
         private var instance: ShyBlackAccessibilityService? = null
 
+        /** Process-wide screen-state instrumentation (see ScreenContextTracker). */
+        val screenContext = ScreenContextTracker()
+
+        @Volatile
+        private var screenContextRestored = false
+
+        /** True only while a live service instance is bound in this process. */
+        fun isBound(): Boolean = instance != null
+
         private val ACCESSIBILITY_EVENT_TYPES =
             AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED or
                 AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED or
@@ -3556,6 +3762,9 @@ class ShyBlackAccessibilityService : AccessibilityService() {
         // Latency: 0 = deliver events as they happen. Non-ride apps are still
         // throttled in onAccessibilityEvent (EVENT_CAPTURE_MIN_INTERVAL_MS).
         private const val NOTIFICATION_TIMEOUT_MS = 0L
+
+        /** D1: dispatch refused because this offer already had an action. */
+        const val SINGLE_FLIGHT_REFUSED_REASON = "blocked_duplicate_action"
         private const val SIGNATURE_DEDUPE_MS = 20_000L
         private const val PERIODIC_INSPECTION_MS = 800L
         private const val EVENT_CAPTURE_MIN_INTERVAL_MS = 800L

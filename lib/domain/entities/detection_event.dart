@@ -1,5 +1,6 @@
 import 'fare_decision.dart';
 import 'offer_identity.dart';
+import 'outcome_evidence.dart';
 import 'ride_offer.dart';
 import 'ride_platform.dart';
 
@@ -26,6 +27,7 @@ class NativeDetection {
     this.dedupeKey = '',
     this.pickupAddress,
     this.dropAddress,
+    this.evidence = OutcomeEvidence.empty,
   });
 
   final String id;
@@ -49,6 +51,7 @@ class NativeDetection {
   final String dedupeKey;
   final String? pickupAddress;
   final String? dropAddress;
+  final OutcomeEvidence evidence;
 
   factory NativeDetection.fromMap(Map<Object?, Object?> map) {
     final platformName = (map['platform'] as String?) ?? 'rapido';
@@ -89,6 +92,7 @@ class NativeDetection {
       dedupeKey: (map['dedupeKey'] as String?) ?? '',
       pickupAddress: map['pickupAddress'] as String?,
       dropAddress: map['dropAddress'] as String?,
+      evidence: OutcomeEvidence.fromNativeDetection(map),
     );
   }
 
@@ -134,6 +138,7 @@ class NativeDetection {
       dedupeKey: resolvedDedupeKey,
       pickupAddress: pickupAddress,
       dropAddress: dropAddress,
+      evidence: evidence,
     );
   }
 }

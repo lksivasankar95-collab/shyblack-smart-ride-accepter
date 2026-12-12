@@ -1,0 +1,17 @@
+2026-12-12T04:10:10Z [V4-com.android.chrome] test_mode=true real_actions_allowed=false production_toggle=false real_dispatch_lines=0 => SAFE
+== com.android.chrome window_start_ist=09:40:09
+offer_seen_at_ist=09:43:01 expected_app_in_front=1
+window_end_ist=09:43:28 fg_samples_expected=34 fg_samples_other=2 offers=1
+2026-12-12T04:13:31Z [V4-com.whatsapp] test_mode=true real_actions_allowed=false production_toggle=false real_dispatch_lines=0 => SAFE
+== com.whatsapp window_start_ist=09:43:30
+offer_seen_at_ist=09:44:09 expected_app_in_front=0
+window_end_ist=09:44:37 fg_samples_expected=2 fg_samples_other=10 offers=1
+2026-12-12T04:14:39Z [V4-com.google.android.youtube] test_mode=true real_actions_allowed=false production_toggle=false real_dispatch_lines=0 => SAFE
+== com.google.android.youtube window_start_ist=09:44:39
+offer_seen_at_ist=09:46:41 expected_app_in_front=0
+window_end_ist=09:47:08 fg_samples_expected=0 fg_samples_other=27 offers=5
+2026-12-12T04:17:11Z [V4-DIALER] test_mode=true real_actions_allowed=false production_toggle=false real_dispatch_lines=0 => SAFE
+== DIALER window_start_ist=09:47:10
+offer_seen_at_ist=09:47:16 expected_app_in_front=1
+window_end_ist=09:47:44 fg_samples_expected=3 fg_samples_other=3 offers=2
+V4 DONE 2026-12-12T04:17:46Z

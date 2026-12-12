@@ -126,11 +126,28 @@ class BrandLockup extends StatelessWidget {
 }
 
 class StatusPill extends StatelessWidget {
-  const StatusPill({super.key, required this.status});
+  const StatusPill({
+    super.key,
+    required this.status,
+    this.capability = MonitoringCapability.unknown,
+  });
 
   final MonitoringStatus status;
 
-  Color get _color => switch (status) {
+  /// When monitoring is RUNNING but the native state is not ACTIVE, the pill
+  /// shows the real state instead of "Monitoring".
+  final MonitoringCapability capability;
+
+  bool get _degraded =>
+      status == MonitoringStatus.running &&
+      capability != MonitoringCapability.unknown &&
+      !capability.isActive;
+
+  String get _label => _degraded ? capability.label : status.label;
+
+  Color get _color => _degraded ? AppColors.warning : _statusColor;
+
+  Color get _statusColor => switch (status) {
     MonitoringStatus.running => AppColors.neon,
     MonitoringStatus.paused => AppColors.warning,
     MonitoringStatus.starting => AppColors.info,
@@ -163,7 +180,7 @@ class StatusPill extends StatelessWidget {
           ),
           const SizedBox(width: 7),
           Text(
-            status.label.toUpperCase(),
+            _label.toUpperCase(),
             style: TextStyle(
               fontSize: 10,
               fontWeight: FontWeight.w800,

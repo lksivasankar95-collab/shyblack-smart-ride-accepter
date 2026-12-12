@@ -1,3 +1,4 @@
+import '../entities/outcome_evidence.dart';
 import '../entities/ride_offer.dart';
 import '../entities/ride_platform.dart';
 
@@ -14,9 +15,12 @@ abstract class RideOfferRepository {
 
   /// Applies a native lifecycle state in one transaction. Forward-only:
   /// replayed or older states are [NativeStateApplyResult.ignored].
+  /// [detail] (Phase 2) carries the event's stage, reason, action method and
+  /// verification evidence; only its non-null fields are written.
   Future<NativeStateApplyResult> applyNativeState({
     required String id,
     required AcceptanceState state,
+    OutcomeEvidence? detail,
   });
 
   Future<List<RideOffer>> query({

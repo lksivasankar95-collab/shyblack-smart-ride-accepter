@@ -58,6 +58,33 @@ object OfferIdentity {
     }
 
     /**
+     * The identity the accessibility service gives one detected offer.
+     * Uber: the fields the Uber engine extracted (unchanged). Other platforms
+     * (no Uber details): the record's resolved action label, which is the same
+     * input Dart's OfferIdentity uses when native sends no key. Before the
+     * 2026-12-12 recovery native passed only Uber fields, so every Rapido/Ola
+     * key was "" (duplicate-tap incident D1).
+     */
+    fun forDetection(
+        platform: String,
+        farePaise: Long?,
+        uber: com.shyblack.shyblack_smart_ride_accepter.accessibility.UberOrderDetails?,
+        resolvedActionLabel: String?,
+    ): String = digest(
+        create(
+            platform = platform,
+            farePaise = farePaise,
+            category = uber?.category,
+            paymentType = uber?.paymentType,
+            pickupAddress = uber?.pickupAddress,
+            dropAddress = uber?.dropAddress,
+            earningPerKm = uber?.earningPerKm,
+            actionLabel = if (uber != null) uber.actionLabel else resolvedActionLabel,
+            premiumAmount = uber?.premiumAmount,
+        ),
+    )
+
+    /**
      * One-way digest of an identity key (privacy): the raw key contains
      * pickup/drop addresses and must not be persisted or logged. Equal keys
      * produce equal digests, so dedupe behaviour is unchanged.

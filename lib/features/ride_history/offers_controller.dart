@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/dependencies.dart';
 import '../../core/services/native_bridge.dart';
 import '../../domain/entities/detection_event.dart';
+import '../../domain/entities/outcome_evidence.dart';
 import '../../domain/entities/ride_offer.dart';
 import '../../domain/repositories/ride_offer_repository.dart';
 
@@ -63,6 +64,7 @@ class OffersController extends AsyncNotifier<List<RideOffer>> {
       final result = await repository.applyNativeState(
         id: event.recordId,
         state: state,
+        detail: eventDetail(event),
       );
       switch (result) {
         case NativeStateApplyResult.applied:
@@ -81,6 +83,20 @@ class OffersController extends AsyncNotifier<List<RideOffer>> {
     }
     if (changed) await refresh();
     return acknowledged;
+  }
+
+  /// Phase 2: the native event's detail, or null for events from builds
+  /// that did not report one.
+  static OutcomeEvidence? eventDetail(NativeStateEvent event) {
+    final detail = OutcomeEvidence(
+      actionMethod: event.actionMethod,
+      outcomeStage: event.stage,
+      outcomeReason: event.reason,
+      verificationSource: event.verificationSource,
+      verificationResult: event.verificationResult,
+      verificationEvidence: event.evidence,
+    );
+    return detail.isEmpty ? null : detail;
   }
 
   Future<void> setDriverConfirmation(

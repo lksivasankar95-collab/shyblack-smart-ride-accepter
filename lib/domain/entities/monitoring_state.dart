@@ -1,4 +1,7 @@
+import 'monitoring_capability.dart';
 import 'ride_platform.dart';
+
+export 'monitoring_capability.dart';
 
 enum MonitoringStatus { stopped, starting, running, paused, error }
 
@@ -42,6 +45,8 @@ class MonitoringState {
     this.nativeAutoAcceptEnabled = false,
     this.complianceAuthorized = false,
     this.bridgeError,
+    this.capability = MonitoringCapability.unknown,
+    this.capabilityReason,
   });
 
   final MonitoringStatus status;
@@ -62,6 +67,16 @@ class MonitoringState {
   /// Last safety-relevant bridge failure, surfaced to the driver (M6).
   final String? bridgeError;
 
+  /// Explicit native monitoring state (all-app/background project).
+  final MonitoringCapability capability;
+  final String? capabilityReason;
+
+  /// Running and, when the native build reports it, every component active.
+  /// The UI must not show "Monitoring" otherwise.
+  bool get isFullyActive =>
+      status == MonitoringStatus.running &&
+      (capability.isActive || capability == MonitoringCapability.unknown);
+
   bool get isRunning => status == MonitoringStatus.running;
   bool get isPaused => status == MonitoringStatus.paused;
 
@@ -78,6 +93,8 @@ class MonitoringState {
     bool? complianceAuthorized,
     String? bridgeError,
     bool clearBridgeError = false,
+    MonitoringCapability? capability,
+    String? capabilityReason,
   }) {
     return MonitoringState(
       status: status ?? this.status,
@@ -92,6 +109,8 @@ class MonitoringState {
           nativeAutoAcceptEnabled ?? this.nativeAutoAcceptEnabled,
       complianceAuthorized: complianceAuthorized ?? this.complianceAuthorized,
       bridgeError: clearBridgeError ? null : (bridgeError ?? this.bridgeError),
+      capability: capability ?? this.capability,
+      capabilityReason: capabilityReason ?? this.capabilityReason,
     );
   }
 }

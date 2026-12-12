@@ -1,0 +1,18 @@
+# post-install 2026-12-12 18:30:01 +0530
+    versionCode=16 minSdk=28 targetSdk=36
+    versionName=1.0.14
+    lastUpdateTime=2026-12-12 18:29:46
+a11y enabled: com.shyblack.shyblack_smart_ride_accepter/com.shyblack.shyblack_smart_ride_accepter.accessibility.ShyBlackAccessibilityService
+ShyBlackAccessibilityService}}
+  * ServiceRecord{4270528 u0 com.shyblack.shyblack_smart_ride_accepter/.accessibility.ShyBlackAccessibilityService c:android}
+  * ServiceRecord{cf8ca96 u0 com.shyblack.shyblack_smart_ride_accepter/.service.MonitoringForegroundService c:com.shyblack.shyblack_smart_ride_accepter}
+    isForeground=true foregroundId=1001 types=0x40000000 
+pid: 6132
+    <boolean name="real_platform_actions_allowed" value="false" />
+    <boolean name="auto_accept_test_mode" value="true" />
+    <string name="monitoring_status">running</string>
+    <boolean name="protected_mode_enabled" value="true" />
+    <boolean name="automatic_acceptance_enabled" value="false" />
+    <boolean name="auto_accept_decision_enabled" value="true" />
+    <float name="max_pickup_distance_km" value="2.0" />
+    <long name="minimum_fare_paise" value="4200" />

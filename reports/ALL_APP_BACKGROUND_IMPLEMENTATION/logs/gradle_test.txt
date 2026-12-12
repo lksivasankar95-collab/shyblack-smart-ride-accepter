@@ -1,0 +1,2 @@
+gradle exit 0
+kotlin tests=379 skipped=0 failures=0 errors=0

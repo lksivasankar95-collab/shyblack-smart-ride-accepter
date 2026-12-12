@@ -1,0 +1,2 @@
+00:10 +277: E:/Shy Black/shyblack_smart_ride_accepter/test/secure_app_policy_test.dart: Secure app package rules known payment apps are protected by default
+00:10 +278: All tests passed!

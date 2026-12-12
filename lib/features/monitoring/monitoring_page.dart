@@ -13,6 +13,7 @@ import '../permissions/permissions_page.dart';
 import '../ride_history/ride_history_page.dart';
 import 'monitoring_controls.dart';
 import '../../core/compliance.dart';
+import '../../domain/entities/offer_outcome.dart';
 
 class MonitoringPage extends ConsumerWidget {
   const MonitoringPage({super.key});
@@ -64,7 +65,10 @@ class MonitoringPage extends ConsumerWidget {
                   children: [
                     Row(
                       children: [
-                        StatusPill(status: monitoring.status),
+                        StatusPill(
+                          status: monitoring.status,
+                          capability: monitoring.capability,
+                        ),
                         const Spacer(),
                         if (monitoring.overlayVisible) ...[
                           const Icon(
@@ -310,7 +314,7 @@ class _RecentOffer extends StatelessWidget {
                 ),
                 const SizedBox(height: 3),
                 Text(
-                  '${(offer.confidence * 100).round()}% confidence • ${offer.driverConfirmation.label}',
+                  '${(offer.confidence * 100).round()}% confidence • ${OfferOutcomeX.of(offer).label}',
                   style: const TextStyle(
                     fontSize: 9,
                     color: AppColors.textMuted,

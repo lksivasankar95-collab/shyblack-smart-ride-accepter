@@ -1,0 +1,10 @@
+2026-12-12T03:29:24Z
+Starting: Intent { cmp=com.shyblack.shyblack_smart_ride_accepter/.MainActivity (has extras) }
+Warning: Activity not started, its current task has been brought to the front
+    <boolean name="real_platform_actions_allowed" value="false" />
+    <boolean name="auto_accept_test_mode" value="true" />
+    <string name="monitoring_status">running</string>
+    <string name="auto_accept_test_scenario">duplicate_tap_incident_no_real_taps</string>
+    <boolean name="automatic_acceptance_enabled" value="true" />
+--------- beginning of main
+12-12 08:59:23.205 29679 29679 I ShyBlackAutoAcceptTest: CONFIG {testMode=true, decisionEnabled=true, realPlatformActionsAllowed=false, scenario=duplicate_tap_incident_no_real_taps, productionAutoAcceptEnabled=true}

@@ -1,0 +1,3 @@
+Running Gradle task 'assembleDebug'...                            124.0s
+√ Built build\app\outputs\flutter-apk\app-debug.apk
+f598e7688c0f46cb2265227adf7c32b5e50e85501a745a8e8f4191e3f2dccc53

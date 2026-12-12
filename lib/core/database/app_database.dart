@@ -1,11 +1,13 @@
 import 'package:path/path.dart' as path;
 import 'package:sqflite/sqflite.dart';
 
+import '../../domain/entities/outcome_evidence.dart';
+
 class AppDatabase {
   const AppDatabase._();
 
   static const String fileName = 'shyblack_smart_ride.db';
-  static const int version = 5;
+  static const int version = 6;
 
   static Future<Database> open({
     String? databasePath,
@@ -66,6 +68,7 @@ class AppDatabase {
         validity TEXT NOT NULL DEFAULT 'genuine'
       )
     ''');
+    await addOutcomeEvidenceColumns(db);
     await db.execute(
       'CREATE INDEX idx_offers_detected_at ON offers (detected_at DESC)',
     );
@@ -160,6 +163,20 @@ class AppDatabase {
       await db.execute(
         'CREATE INDEX IF NOT EXISTS idx_offers_dedupe_key '
         'ON offers (dedupe_key, detected_at DESC)',
+      );
+    }
+    if (oldVersion < 6) {
+      // v6 (Phase 2): additive, nullable evidence columns only. No existing
+      // row or column is rewritten, so no backup table is needed; old rows
+      // read back with null evidence ("not reported").
+      await addOutcomeEvidenceColumns(db);
+    }
+  }
+
+  static Future<void> addOutcomeEvidenceColumns(Database db) async {
+    for (final entry in OutcomeEvidence.columns.entries) {
+      await db.execute(
+        'ALTER TABLE offers ADD COLUMN ${entry.key} ${entry.value}',
       );
     }
   }

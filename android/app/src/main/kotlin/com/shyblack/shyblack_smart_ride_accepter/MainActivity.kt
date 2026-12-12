@@ -2,6 +2,9 @@ package com.shyblack.shyblack_smart_ride_accepter
 
 import android.Manifest
 import android.accessibilityservice.AccessibilityServiceInfo
+import android.app.ActivityManager
+import android.app.KeyguardManager
+import android.app.usage.UsageStatsManager
 import android.content.Context
 import android.content.Intent
 import android.content.pm.ApplicationInfo
@@ -19,6 +22,8 @@ import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
 import com.shyblack.shyblack_smart_ride_accepter.accessibility.AutoAcceptPolicy
 import com.shyblack.shyblack_smart_ride_accepter.accessibility.OfferEvaluator
+import com.shyblack.shyblack_smart_ride_accepter.accessibility.PlatformInteractionPolicy
+import com.shyblack.shyblack_smart_ride_accepter.accessibility.PlatformReadiness
 import com.shyblack.shyblack_smart_ride_accepter.accessibility.ShyBlackAccessibilityService
 import com.shyblack.shyblack_smart_ride_accepter.database.DetectionStore
 import com.shyblack.shyblack_smart_ride_accepter.platform.ComplianceGate
@@ -26,6 +31,7 @@ import com.shyblack.shyblack_smart_ride_accepter.platform.RidePlatform
 import com.shyblack.shyblack_smart_ride_accepter.platform.OperatorControlPolicy
 import com.shyblack.shyblack_smart_ride_accepter.platform.SecureAppPolicy
 import com.shyblack.shyblack_smart_ride_accepter.service.MonitoringActions
+import com.shyblack.shyblack_smart_ride_accepter.service.MonitoringCapabilityPolicy
 import com.shyblack.shyblack_smart_ride_accepter.service.MonitoringForegroundService
 import com.shyblack.shyblack_smart_ride_accepter.service.MonitoringStatusPolicy
 import com.shyblack.shyblack_smart_ride_accepter.service.NotificationHelper
@@ -236,11 +242,31 @@ class MainActivity : FlutterActivity() {
                         "complianceAuthorized" to ComplianceGate.PLATFORM_ACCEPTANCE_AUTHORIZED,
                         "complianceStatus" to ComplianceGate.STATUS_LABEL,
                         "accessibilityConnected" to isAccessibilityServiceEnabled(),
-                    ),
+                    ) + capabilityMap(),
                 )
             }
 
             "getDiagnostics" -> result.success(diagnosticsForUi())
+
+            // Phase 3: device compatibility report. No serial, ANDROID_ID,
+            // account, phone number or screen content is read.
+            "getDeviceReport" -> result.success(deviceReport())
+
+            // Phase 3: user-initiated share of the (already redacted) export.
+            "shareText" -> {
+                val text = call.argument<String>("text").orEmpty()
+                val subject = call.argument<String>("subject").orEmpty()
+                if (text.isEmpty()) {
+                    result.error("empty", "Nothing to share", null)
+                } else {
+                    val send = Intent(Intent.ACTION_SEND)
+                        .setType("text/plain")
+                        .putExtra(Intent.EXTRA_SUBJECT, subject)
+                        .putExtra(Intent.EXTRA_TEXT, text)
+                    startActivity(Intent.createChooser(send, subject.ifEmpty { "Share" }))
+                    result.success(true)
+                }
+            }
 
             "getPendingDetections" -> result.success(store.peekPending())
 
@@ -520,6 +546,113 @@ class MainActivity : FlutterActivity() {
         } finally {
             database?.close()
         }
+    }
+
+    private fun deviceReport(): Map<String, Any?> {
+        val powerManager = getSystemService(Context.POWER_SERVICE) as PowerManager
+        val activityManager = getSystemService(Context.ACTIVITY_SERVICE) as ActivityManager
+        val usageStats = getSystemService(Context.USAGE_STATS_SERVICE) as? UsageStatsManager
+        val metrics = resources.displayMetrics
+        val settings = store.loadSettings()
+        val (a11yConnected, a11yChangedAt) = store.accessibilityBinding()
+        val appInfo = runCatching { packageManager.getPackageInfo(packageName, 0) }.getOrNull()
+        val platforms = RidePlatform.entries.map { platform ->
+            val installed = platform.packageNames.firstNotNullOfOrNull { pkg ->
+                runCatching { packageManager.getPackageInfo(pkg, 0) }.getOrNull()
+            }
+            mapOf(
+                "platform" to platform.wireName,
+                "enabled" to (platform in settings.platforms),
+                "installed" to (installed != null),
+                "packageName" to installed?.packageName,
+                "appVersion" to installed?.versionName,
+                "interactionMode" to if (PlatformInteractionPolicy.autoSupported(platform)) {
+                    "auto_capable"
+                } else {
+                    "manual_only"
+                },
+                "evidence" to PlatformReadiness.evidence(platform.wireName),
+            )
+        }
+        return mapOf(
+            "manufacturer" to Build.MANUFACTURER,
+            "brand" to Build.BRAND,
+            "model" to Build.MODEL,
+            "androidRelease" to Build.VERSION.RELEASE,
+            "sdkInt" to Build.VERSION.SDK_INT,
+            "appVersionName" to appInfo?.versionName,
+            "appVersionCode" to appInfo?.longVersionCode,
+            "screenWidthPx" to metrics.widthPixels,
+            "screenHeightPx" to metrics.heightPixels,
+            "densityDpi" to metrics.densityDpi,
+            "fontScale" to resources.configuration.fontScale.toDouble(),
+            "accessibilityEnabled" to isAccessibilityServiceEnabled(),
+            "accessibilityConnected" to a11yConnected,
+            "accessibilityChangedAt" to a11yChangedAt,
+            "overlayGranted" to Settings.canDrawOverlays(this),
+            "notificationsEnabled" to
+                NotificationManagerCompat.from(this).areNotificationsEnabled(),
+            "batteryOptimizationIgnored" to
+                powerManager.isIgnoringBatteryOptimizations(packageName),
+            "backgroundRestricted" to activityManager.isBackgroundRestricted,
+            "standbyBucket" to usageStats?.appStandbyBucket,
+            "screenshotApiAvailable" to (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R),
+            "gestureApiAvailable" to true,
+            "monitoringStatus" to store.status(),
+            "productionAutoAcceptEnabled" to settings.automaticAcceptanceEnabled,
+            "complianceAuthorized" to ComplianceGate.PLATFORM_ACCEPTANCE_AUTHORIZED,
+            "debuggableBuild" to
+                ((applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE) != 0),
+            "platforms" to platforms,
+            "accessibilityBound" to ShyBlackAccessibilityService.isBound(),
+            "screenContext" to screenContextMap(),
+        ) + capabilityMap()
+    }
+
+    /** Explicit monitoring state: ACTIVE only when every required component runs. */
+    private fun monitoringCapability(): MonitoringCapabilityPolicy.Result {
+        val powerManager = getSystemService(Context.POWER_SERVICE) as PowerManager
+        val activityManager = getSystemService(Context.ACTIVITY_SERVICE) as ActivityManager
+        val keyguard = getSystemService(Context.KEYGUARD_SERVICE) as KeyguardManager
+        return MonitoringCapabilityPolicy.resolve(
+            MonitoringCapabilityPolicy.Inputs(
+                intentStatus = store.status(),
+                effectiveStatus = store.effectiveStatus(),
+                accessibilityEnabledInSettings = isAccessibilityServiceEnabled(),
+                accessibilityBound = ShyBlackAccessibilityService.isBound(),
+                foregroundServiceAlive = store.isServiceAlive(),
+                paymentProtectionActive = store.isUpiProtectionActive(),
+                notificationsEnabled =
+                    NotificationManagerCompat.from(this).areNotificationsEnabled(),
+                screenInteractive = powerManager.isInteractive,
+                keyguardLocked = keyguard.isKeyguardLocked,
+                batteryOptimizationIgnored =
+                    powerManager.isIgnoringBatteryOptimizations(packageName),
+                backgroundRestricted = activityManager.isBackgroundRestricted,
+                ocrSupported = Build.VERSION.SDK_INT >= Build.VERSION_CODES.R,
+                enabledPlatformCount = store.loadSettings().platforms.size,
+            ),
+        )
+    }
+
+    private fun capabilityMap(): Map<String, Any?> {
+        val result = monitoringCapability()
+        return mapOf(
+            "monitoringState" to result.state.name,
+            "monitoringStateReason" to result.reason,
+            "monitoringIssues" to result.issues,
+        )
+    }
+
+    private fun screenContextMap(): Map<String, Any?> {
+        val snapshot = ShyBlackAccessibilityService.screenContext.snapshot()
+        return mapOf(
+            "screen" to snapshot.screen.wire,
+            "counts" to snapshot.counts,
+            "transitions" to snapshot.transitions.map {
+                mapOf("at" to it.at, "screen" to it.screen.wire)
+            },
+        )
     }
 
     private fun permissionMap(): Map<String, Boolean> {

@@ -1,0 +1,11 @@
+2026-12-12T04:18:34Z [V4retry-com.whatsapp] test_mode=true real_actions_allowed=false production_toggle=false real_dispatch_lines=0 => SAFE
+== com.whatsapp start_ist=09:48:36 launched_front=expected
+offer_count_now=1 ist=09:48:41 front=expected
+offer_count_now=1 ist=09:48:50 front=expected
+offer_count_now=1 ist=09:48:59 front=expected
+end_ist=09:49:04 front_samples: expected=6 
+2026-12-12T04:19:06Z [V4retry-com.google.android.youtube] test_mode=true real_actions_allowed=false production_toggle=false real_dispatch_lines=0 => SAFE
+== com.google.android.youtube start_ist=09:49:09 launched_front=expected
+offer_count_now=1 ist=09:49:14 front=expected
+end_ist=09:49:36 front_samples: expected=6 
+V4retry DONE 2026-12-12T04:19:38Z

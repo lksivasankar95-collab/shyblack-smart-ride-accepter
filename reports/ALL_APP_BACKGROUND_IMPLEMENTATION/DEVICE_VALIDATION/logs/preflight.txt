@@ -1,0 +1,25 @@
+captured_utc=2026-12-12T04:05:34Z
+ZN5224DQ2V	device
+
+pid=10429
+a11y_setting=1 (other entries not recorded)
+accessibility_enabled=1
+a11y_bound=1
+ isForeground=true foregroundId=1001 types=0x40000000 foregr
+ mWakefulness=Awake
+ isKeyguardShowing=false
+lock_disabled=false
+screen_off_timeout=600000
+stay_on=0
+ AC powered: false
+ USB powered: true
+ level: 53
+ Capacity level: -1
+notif_perm=POST_NOTIFICATIONS: granted=true
+installed com.android.chrome=6
+installed com.whatsapp=14
+installed com.google.android.youtube=4
+installed com.instagram.android=0
+installed com.google.android.dialer=1
+installed com.android.dialer=1
+installed com.motorola.dialer=0

@@ -1,0 +1,5 @@
+# install 2026-12-12 18:29:37 +0530
+pre:     <boolean name="real_platform_actions_allowed" value="false" />    <boolean name="auto_accept_test_mode" value="true" />
+Performing Streamed Install
+Success
+installed at 18:29:48

@@ -1,0 +1,42 @@
+2026-12-12T03:23:52Z
+List of devices attached
+ZN5224DQ2V             device product:mumba_gp model:moto_g57_power device:mumba transport_id:1
+
+ro.product.manufacturer=motorola
+ro.product.model=moto g57 power
+ro.build.version.release=17
+ro.build.version.sdk=37
+== package
+    versionCode=16 minSdk=28 targetSdk=36
+    versionName=1.0.14
+    lastUpdateTime=2026-12-12 08:36:59
+    pkgFlags=[ DEBUGGABLE HAS_CODE ALLOW_CLEAR_USER_DATA ]
+installed base.apk sha256: 2ecb0663659488aa3dddca25b0de744d1f1575b06fb59b95f7ca7dd463d7e48b
+local app-debug.apk sha256: 2ecb0663659488aa3dddca25b0de744d1f1575b06fb59b95f7ca7dd463d7e48b
+== permissions
+a11y: com.shyblack.shyblack_smart_ride_accepter/com.shyblack.shyblack_smart_ride_accepter.accessibility.ShyBlackAccessibilityService
+Bound services:{Service[label=ShyBlack Smart Ride Accepter
+SYSTEM_ALERT_WINDOW: allow; time=+5m6s213ms ago; duration=+2s290ms
+        android.permission.POST_NOTIFICATIONS: granted=true, flags=[ USER_SET|USER_SENSITIVE_WHEN_GRANTED|USER_SENSITIVE_WHEN_DENIED]
+battery whitelist: user,com.shyblack.shyblack_smart_ride_accepter,10505
+bucket: 5
+== services
+  * ServiceRecord{a641a32 u0 com.shyblack.shyblack_smart_ride_accepter/.accessibility.ShyBlackAccessibilityService c:android}
+  * ServiceRecord{6776c96 u0 com.shyblack.shyblack_smart_ride_accepter/.service.MonitoringForegroundService c:com.shyblack.shyblack_smart_ride_accepter}
+    isForeground=true foregroundId=1001 types=0x40000000 foregroundNoti=Notification(channel=shyblack_monitoring shortcut=null contentView=null vibrate=null sound=null defaults=0 flags=ONGOING_EVENT|ONLY_ALERT_ONCE|NO_CLEAR|FOREGROUND_SERVICE color=0xff3bff8f category=service actions=2 vis=PRIVATE)
+== native settings/status
+    <string name="monitoring_status">running</string>
+    <float name="minimum_fare" value="50.0" />
+    <long name="monitoring_status_changed_at" value="1797045491858" />
+    <boolean name="automatic_acceptance_enabled" value="true" />
+    <float name="max_pickup_distance_km" value="2.0" />
+    <long name="minimum_fare_paise" value="5000" />
+    <string name="enabled_platforms">rapido,uber,ola</string>
+== db
+user_version 6 offers 4
+== ride apps
+com.rapido.rider versionName=5.103.0
+com.ubercab.driver versionName=4.608.10001
+com.olacabs.oladriver versionName=9.9.2.7.2
+== focus
+u0 com.rapido.rider

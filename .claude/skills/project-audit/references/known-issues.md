@@ -117,3 +117,51 @@ B3 update 2026-12-11: first REAL DEVICE genuine-offer detection on a release bui
 - **N19: OCR assist re-runs on Rapido in-ride screens (OPEN, minor).** A screen showing a fare with no usable pickup triggers repeated `ocr-assist-fallback` lines. There is no tap risk, only battery.
 - **N19 update (measured, deferred).** Across all in-ride periods, OCR assist actually ran 11 times. The 79 other `ocr-assist-fallback` lines were idle-gate skips with no OCR. The cost is negligible. A planned skip when a11y text already shows in-ride phrases is deferred until the driver is off shift, because installing resets auto-accept.
 - **N20: verification could be fooled by a previous ride's in-order screen (FIXED in 1.0.14, installed 23:13:57; not observed live).** Only the offer window or a window first seen after the action may confirm.
+
+## Universal compatibility audit (2026-12-12), see `reports/UNIVERSAL_COMPATIBILITY/`
+Other user's phone: Rapido 2 detected / 2 eligible / 0 accepted, rows "Awaiting driver". Cause on that phone NOT determined (no device evidence yet). Candidates in `RAPIDO_EXECUTION_ROOT_CAUSE.md` §5.
+- **U1 (FIXED 2026-12-12, UNIT; see `reports/PHASE_0_3_REMEDIATION/`):** status line now shows `OfferOutcome`; pending report reads "No report from you". Was: "Awaiting driver" = `DriverConfirmation.pending`, written only by the manual sheet; even a verified native accept shows it. `ride_offer.dart:9`.
+- **U2 (FIXED 2026-12-12, UNIT):** canonical `OfferOutcome` keeps these distinct in the UI (`resolvedAcceptanceState` itself unchanged). Was: `resolvedAcceptanceState()` collapses acceptanceAuthorized/driverActionRequired/actionBlocked/actionSimulated/actionExecuted to "Action pending".
+- **U3 (FIXED 2026-12-12, UNIT; labelling only):** captions say "Passed fare checks — not acceptance"; `decisionCode` shows why no tap (e.g. pickup_unreadable). Was: Dashboard "Eligible" is fare-only; an unreadable pickup stays ELIGIBLE but never auto-accepts (correct fail-closed).
+- **U4 (OPEN, needs UNIT test):** accept label is checked on `text + " " + contentDescription`; a node with both set ("Accept"/"Accept") is not allowlisted. svc `collectText`, `executeAcceptAction` label recheck.
+- **U5 (OPEN):** accept labels / confirmation phrases are English (+1 Tamil token) only.
+- **U6 (FIXED 2026-12-12, UNIT; not run on device):** `getDeviceReport` + redacted export on the Diagnostics screen. Was: no device identity (`Build.MANUFACTURER/MODEL/SDK_INT`) in any diagnostic; no export.
+- **U7 (NOTE):** Rapido has only ever been dispatched via `path=node` (9/9 unique) and verified via OCR (3/3 CONFIRMED). The Rapido gesture path is unexercised; on API 28–29 there is no OCR assist or OCR verify at all.
+
+## Master engineering audit (2026-12-12), see `reports/MASTER_ENGINEERING_AUDIT/`
+- **S1 (FIXED 2026-12-12, UNIT):** `updateDriverConfirmation` keeps native states with rank > 30; the sheet hides confirm after a verified accept. Was: the History manual sheet (`canConfirm`, `ride_history_page.dart:312`) ignores the native state, and `updateDriverConfirmation` overwrites `acceptance_state`. A verified accept can be downgraded to `acceptanceUnverified` (Accepted counter −1) or `dismissed`.
+- **S2 (PARTIAL 2026-12-12):** Dart outcome shows stale authorized as OFFER_EXPIRED and stale delivered as VERIFICATION_UNKNOWN; native still has no EXPIRED. Was: no native EXPIRED/timeout. Records left in `acceptanceAuthorized`/`actionAttempted` show "Action pending" forever.
+- **S3 (OPEN):** verification FAILED scans all platform windows (CONFIRMED is restricted by N20). A stale "missed the order" text can mark a new success FAILED (terminal).
+- **L7 (FIXED 2026-12-12, UNIT, guarded by a test scanning lib/):** Was: dashboard Accepted caption is hard-coded "Verified by Uber" (`dashboard_page.dart:408`).
+- **L3 (FIXED 2026-12-12, UNIT):** events carry stage/reason/actionMethod/verification*; schema v6 stores them (L1/L2/L4 also propagated). Was: state events carry `{recordId, state, at}` only; every block/failure reason is lost at the bridge.
+- **Evidence (de-duplicated):** Rapido 9 taps → 5 accepted by Rapido, 3 software-verified, 0 false CONFIRMED. Uber 0/17. Ola 0 observations. Only device: moto g57 power, Android 17.
+- **External:** Google Play prohibits autonomous Accessibility actions by non-accessibility tools; Android 16+ `accessibilityDataSensitive` can deny non-tool services (likely Uber's mechanism; unproven).
+
+## D1 — Duplicate physical tap per offer (OPEN, CRITICAL, 2026-12-12)
+Native `OfferIdentity` key is "" for Rapido/Ola (only uberDetails fields are passed,
+svc ~1442), so dedupe falls back to the text fingerprint; a re-rendered frame becomes a new
+record and the node dispatch path has no per-offer single-flight guard. Dart recomputes the key
+with `actionLabel`, so history hides the second record and its action events.
+Proposed fix (unwired): `accessibility/ActionSingleFlightGuard.kt`. Evidence and tests:
+`reports/DUPLICATE_TAP_INCIDENT/`. Auto-accept must stay disabled until fixed.
+
+## O1 — Test-mode decisions are not in Flutter history (OPEN, 2026-12-12)
+With `auto_accept_test_mode=true` (the current safety lock), `evaluateAndRecord` sets
+`accepted = true` without `addPending`, so offers appear only in auto-accept test results and
+logcat. Real-device validation under the lock cannot use the History screen. Evidence:
+`reports/ALL_APP_BACKGROUND_IMPLEMENTATION/CURRENT_ARCHITECTURE.md`.
+
+## Engineering recovery (2026-12-12 evening), see `reports/ENGINEERING_RECOVERY/`
+- **D1 update: FIXED (UNIT; installed 18:29:46 debug `ed137d41…`; real-tap refusal NOT VERIFIED, no taps authorized).**
+  - `ActionSingleFlightGuard` is wired into `dispatchRealAccept`: key platform + fare, claims committed to prefs `action_single_flight_claims`, 60 s hold. A refusal records `blocked_duplicate_action`.
+  - Native identity is `OfferIdentity.forDetection` (Rapido/Ola use the action label, as Dart does).
+  - Dedupe needs a compatible pickup (unknown, or ≤ 0.3 km) natively and in Flutter `insertIfNew`.
+  - `markDispatched` is not wired (status informational only).
+- **O1: FIXED.** Test-mode non-duplicates are `addPending`'d with their real gate state (`actionBlocked`).
+- **DR1: FIXED.** `not-visible-ride-window` was 99.97 % Uber/Rapido floating bubbles (131/210 px, no text). `WindowInspectionPolicy.decide` now gives precise reasons (`small-ride-window`, `no-bounds`, …).
+- **DR2: FIXED.** An active root missing from `getWindows()` (race) now uses its own node bounds instead of null.
+- **DR5: FIXED.** Flutter merged distinct same-fare offers (key = fare + label) within 30 s.
+- **U4: FIXED (UNIT).** `ActionLabelPolicy.labelForNode`.
+- **S3: still OPEN, deliberately.** A change was tried and reverted: the existing test `oldScreenStillReportsFailure` encodes the intended behaviour, and the device instance is unproven.
+- **Platform authorization:** no evidence of Rapido/Uber/Ola permission for automated acceptance. Classified BLOCKED in the matrix. `ComplianceGate` is still true (owner decision of 2026-12-11); changing it is the owner's call.
+- **Settings change observed 18:19 (not by Claude):** someone turned on production auto-accept and set the minimum to ₹42 on the phone. The update at 18:29 forced auto-accept OFF (M6), with the owner's approval. The ₹42 minimum was kept.

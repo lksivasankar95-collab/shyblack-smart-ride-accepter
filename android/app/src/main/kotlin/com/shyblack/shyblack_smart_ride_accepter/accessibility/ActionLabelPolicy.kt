@@ -54,6 +54,24 @@ object ActionLabelPolicy {
         return null
     }
 
+    /**
+     * U4 (2026-12-12): label of one node from its text and content description.
+     * The combined "text description" string is tried first (old behaviour).
+     * A node that repeats its label in both fields ("Accept" / "Accept") made
+     * that string "accept accept", which the strict allowlist rejects; such a
+     * node is accepted only when every non-blank field maps to the same label.
+     * A field that is not a label ("button") or is negative keeps it rejected.
+     */
+    fun labelForNode(text: String?, description: String?, maxLength: Int = 24): String? {
+        val parts = listOfNotNull(text, description).map { it.trim() }.filter { it.isNotEmpty() }
+        if (parts.isEmpty()) return null
+        labelFor(parts.joinToString(" "), maxLength)?.let { return it }
+        if (parts.size < 2) return null
+        val labels = parts.map { labelFor(it, maxLength) }
+        if (labels.any { it == null }) return null
+        return labels.distinct().singleOrNull()
+    }
+
     /** Free-text detection: is an action control mentioned anywhere on the card? */
     fun labelInText(text: String): String? = labelIn(text)
 

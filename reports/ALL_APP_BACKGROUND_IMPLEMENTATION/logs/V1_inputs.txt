@@ -1,0 +1,12 @@
+captured_utc=2026-12-12T03:59:09Z
+heartbeat_age_ms_approx=3669 (stale limit 90000)
+a11y_enabled=1
+a11y_bound=1
+ mWakefulness=Awake
+ isKeyguardShowing=false
+notif=1
+idle_whitelist=1
+RUN_ANY_IN_BACKGROUND: allow
+ <boolean name="manual_upi_protection" value="false" />
+ <string name="monitoring_status">running</string>
+ <string name="enabled_platforms">rapido,uber,ola</string>

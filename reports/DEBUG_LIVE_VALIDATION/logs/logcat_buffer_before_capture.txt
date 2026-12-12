@@ -1,0 +1,323 @@
+--------- beginning of main
+12-12 08:53:48.937 29679 29679 D ShyBlackDiag: win-summary windows=5 roots=5 ride=2 ocrCandidates=0 self=0 failure=none
+12-12 08:53:48.937 29679 29679 D ShyBlackDiag: win#2 id=5528 type=3 pkg=com.ubercab.driver bounds=Rect(0, 386 - 131, 517) root=true len=0 platform=uber skip=short-text
+12-12 08:53:48.937 29679 29679 D ShyBlackDiag: win#3 id=5478 type=3 pkg=com.rapido.rider bounds=Rect(870, 344 - 1080, 554) root=true len=0 platform=rapido skip=short-text
+12-12 08:53:48.941 29679 29679 D ShyBlackDiag: node-skip win=5528 pkg=com.ubercab.driver platform=uber len=0 bounds=Rect(0, 386 - 131, 517) reason=not-visible-ride-window
+12-12 08:53:48.941 29679 29679 D ShyBlackDiag: node-skip win=5478 pkg=com.rapido.rider platform=rapido len=0 bounds=Rect(870, 344 - 1080, 554) reason=not-visible-ride-window
+12-12 08:53:49.019 29679 29679 D ShyBlackDiag: node-skip win=5528 pkg=com.ubercab.driver platform=uber len=0 bounds=Rect(0, 386 - 131, 517) reason=not-visible-ride-window
+12-12 08:53:49.019 29679 29679 D ShyBlackDiag: node-skip win=5478 pkg=com.rapido.rider platform=rapido len=0 bounds=Rect(870, 344 - 1080, 554) reason=not-visible-ride-window
+12-12 08:53:49.122 29679 29679 D ShyBlackDiag: node-skip win=5528 pkg=com.ubercab.driver platform=uber len=0 bounds=Rect(0, 386 - 131, 517) reason=not-visible-ride-window
+12-12 08:53:49.122 29679 29679 D ShyBlackDiag: node-skip win=5478 pkg=com.rapido.rider platform=rapido len=0 bounds=Rect(870, 344 - 1080, 554) reason=not-visible-ride-window
+12-12 08:53:49.223 29679 29679 D ShyBlackDiag: node-skip win=5528 pkg=com.ubercab.driver platform=uber len=0 bounds=Rect(0, 386 - 131, 517) reason=not-visible-ride-window
+12-12 08:53:49.223 29679 29679 D ShyBlackDiag: node-skip win=5478 pkg=com.rapido.rider platform=rapido len=0 bounds=Rect(870, 344 - 1080, 554) reason=not-visible-ride-window
+12-12 08:53:50.984 29679 29679 D ShyBlackDiag: win-summary windows=5 roots=5 ride=2 ocrCandidates=0 self=0 failure=none
+12-12 08:53:50.984 29679 29679 D ShyBlackDiag: win#2 id=5528 type=3 pkg=com.ubercab.driver bounds=Rect(0, 386 - 131, 517) root=true len=0 platform=uber skip=short-text
+12-12 08:53:50.985 29679 29679 D ShyBlackDiag: win#3 id=5478 type=3 pkg=com.rapido.rider bounds=Rect(870, 344 - 1080, 554) root=true len=0 platform=rapido skip=short-text
+12-12 08:53:50.987 29679 29679 D ShyBlackDiag: node-skip win=5528 pkg=com.ubercab.driver platform=uber len=0 bounds=Rect(0, 386 - 131, 517) reason=not-visible-ride-window
+12-12 08:53:50.987 29679 29679 D ShyBlackDiag: node-skip win=5478 pkg=com.rapido.rider platform=rapido len=0 bounds=Rect(870, 344 - 1080, 554) reason=not-visible-ride-window
+12-12 08:53:52.022 29679 29679 D ShyBlackDiag: node-skip win=5528 pkg=com.ubercab.driver platform=uber len=0 bounds=Rect(0, 386 - 131, 517) reason=not-visible-ride-window
+12-12 08:53:52.022 29679 29679 D ShyBlackDiag: node-skip win=5478 pkg=com.rapido.rider platform=rapido len=0 bounds=Rect(870, 344 - 1080, 554) reason=not-visible-ride-window
+12-12 08:53:52.133 29679 29679 D ShyBlackDiag: node-skip win=5528 pkg=com.ubercab.driver platform=uber len=0 bounds=Rect(0, 386 - 131, 517) reason=not-visible-ride-window
+12-12 08:53:52.133 29679 29679 D ShyBlackDiag: node-skip win=5478 pkg=com.rapido.rider platform=rapido len=0 bounds=Rect(870, 344 - 1080, 554) reason=not-visible-ride-window
+12-12 08:53:52.253 29679 29679 D ShyBlackDiag: node-skip win=5528 pkg=com.ubercab.driver platform=uber len=0 bounds=Rect(0, 386 - 131, 517) reason=not-visible-ride-window
+12-12 08:53:52.253 29679 29679 D ShyBlackDiag: node-skip win=5478 pkg=com.rapido.rider platform=rapido len=0 bounds=Rect(870, 344 - 1080, 554) reason=not-visible-ride-window
+12-12 08:53:53.027 29679 29679 D ShyBlackDiag: win-summary windows=5 roots=5 ride=2 ocrCandidates=0 self=0 failure=none
+12-12 08:53:53.027 29679 29679 D ShyBlackDiag: win#2 id=5528 type=3 pkg=com.ubercab.driver bounds=Rect(0, 386 - 131, 517) root=true len=0 platform=uber skip=short-text
+12-12 08:53:53.027 29679 29679 D ShyBlackDiag: win#3 id=5478 type=3 pkg=com.rapido.rider bounds=Rect(870, 344 - 1080, 554) root=true len=0 platform=rapido skip=short-text
+12-12 08:53:53.034 29679 29679 D ShyBlackDiag: node-skip win=5528 pkg=com.ubercab.driver platform=uber len=0 bounds=Rect(0, 386 - 131, 517) reason=not-visible-ride-window
+12-12 08:53:53.034 29679 29679 D ShyBlackDiag: node-skip win=5478 pkg=com.rapido.rider platform=rapido len=0 bounds=Rect(870, 344 - 1080, 554) reason=not-visible-ride-window
+12-12 08:53:55.335 29679 29679 D ShyBlackDiag: win-summary windows=4 roots=4 ride=2 ocrCandidates=1 self=0 failure=none
+12-12 08:53:55.335 29679 29679 D ShyBlackDiag: win#2 id=5528 type=3 pkg=com.ubercab.driver bounds=Rect(0, 386 - 131, 517) root=true len=0 platform=uber skip=short-text
+12-12 08:53:55.335 29679 29679 D ShyBlackDiag: win#3 id=5532 type=1 pkg=com.rapido.rider bounds=Rect(0, 0 - 1080, 2400) root=true len=11 platform=rapido skip=root
+12-12 08:53:55.335 29679 29679 D ShyBlackDiag: ocr-target#0 id=5532 type=1 pkg=com.rapido.rider platform=rapido bounds=WindowRect(left=0, top=0, right=1080, bottom=2400) root=true textLen=11 self=false
+12-12 08:53:55.338 29679 29679 D ShyBlackDiag: node-skip win=5528 pkg=com.ubercab.driver platform=uber len=0 bounds=Rect(0, 386 - 131, 517) reason=not-visible-ride-window
+12-12 08:53:55.344 29679 29679 D ShyBlackDiag: node-skip win=5532 pkg=com.rapido.rider platform=rapido len=11 bounds=Rect(0, 0 - 1080, 2400) reason=not-offer
+12-12 08:53:55.347 29679 29679 D ShyBlackDiag: ocr-start pkg=com.rapido.rider platform=rapido source=large-window crop=Rect(0, 1080 - 1080, 2400) masks=0
+12-12 08:53:55.351 29679 29679 D ShyBlackDiag: ocr-trigger trigger=periodic source=large-window window=5532 root=true crop=WindowRect(left=0, top=1080, right=1080, bottom=2400)
+12-12 08:53:55.686 29679 29679 D ShyBlackDiag: node-skip win=5528 pkg=com.ubercab.driver platform=uber len=0 bounds=Rect(0, 386 - 131, 517) reason=not-visible-ride-window
+12-12 08:53:55.687 29679 29679 D ShyBlackDiag: node-skip win=5532 pkg=com.rapido.rider platform=rapido len=11 bounds=Rect(0, 0 - 1080, 2400) reason=not-offer
+12-12 08:53:55.687 29679 29679 D ShyBlackDiag: ocr-trigger trigger=event source=large-window window=5532 root=true crop=WindowRect(left=0, top=1080, right=1080, bottom=2400)
+12-12 08:53:56.234 29679 29679 D ShyBlackDiag: node-skip win=5528 pkg=com.ubercab.driver platform=uber len=0 bounds=Rect(0, 386 - 131, 517) reason=not-visible-ride-window
+12-12 08:53:56.235 29679 29679 D ShyBlackDiag: node-skip win=5534 pkg=com.rapido.rider platform=rapido len=25 bounds=null reason=not-offer
+12-12 08:53:57.386 29679 29679 D ShyBlackDiag: win-summary windows=3 roots=3 ride=1 ocrCandidates=0 self=0 failure=none
+12-12 08:53:57.386 29679 29679 D ShyBlackDiag: win#2 id=5528 type=3 pkg=com.ubercab.driver bounds=Rect(0, 386 - 131, 517) root=true len=0 platform=uber skip=short-text
+12-12 08:53:57.449 29679 29679 D ShyBlackDiag: node-skip win=5528 pkg=com.ubercab.driver platform=uber len=0 bounds=Rect(0, 386 - 131, 517) reason=not-visible-ride-window
+12-12 08:53:57.449 29679 29679 D ShyBlackDiag: node-skip win=5535 pkg=com.rapido.rider platform=rapido len=0 bounds=null reason=short-text
+12-12 08:53:58.356 29679 29679 D ShyBlackDiag: node-skip win=5528 pkg=com.ubercab.driver platform=uber len=0 bounds=Rect(0, 386 - 131, 517) reason=not-visible-ride-window
+12-12 08:53:58.357 29679 29679 D ShyBlackDiag: node-skip win=5535 pkg=com.rapido.rider platform=rapido len=201 bounds=Rect(0, 0 - 1080, 2400) reason=not-offer
+12-12 08:53:58.358 29679 29679 D ShyBlackDiag: ocr-trigger trigger=event source=large-window window=5535 root=true crop=WindowRect(left=0, top=1080, right=1080, bottom=2400)
+12-12 08:53:58.368 29679 29679 D ShyBlackDiag: ocr-text [screen text redacted]
+12-12 08:53:58.370 29679 12200 D ShyBlackDiag: ocr-candidate pkg=com.rapido.rider platform=rapido len=14 confirm=false fare=null label=null offer=false
+12-12 08:53:58.370 29679 12200 D ShyBlackDiag: ocr-no-offer pkg=com.rapido.rider platform=rapido len=14 confirm=false
+12-12 08:53:58.590 29679 29679 D ShyBlackDiag: node-skip win=5528 pkg=com.ubercab.driver platform=uber len=0 bounds=Rect(0, 386 - 131, 517) reason=not-visible-ride-window
+12-12 08:53:58.597 29679 29679 D ShyBlackDiag: node-skip win=5535 pkg=com.rapido.rider platform=rapido len=201 bounds=Rect(0, 0 - 1080, 2400) reason=not-offer
+12-12 08:53:58.601 29679 29679 D ShyBlackDiag: ocr-start pkg=com.rapido.rider platform=rapido source=large-window crop=Rect(0, 1080 - 1080, 2400) masks=0
+12-12 08:53:58.603 29679 29679 D ShyBlackDiag: ocr-trigger trigger=periodic source=large-window window=5535 root=true crop=WindowRect(left=0, top=1080, right=1080, bottom=2400)
+12-12 08:53:58.726 29679 29679 D ShyBlackDiag: node-skip win=5528 pkg=com.ubercab.driver platform=uber len=0 bounds=Rect(0, 386 - 131, 517) reason=not-visible-ride-window
+12-12 08:53:58.734 29679 29679 D ShyBlackDiag: node-skip win=5535 pkg=com.rapido.rider platform=rapido len=201 bounds=Rect(0, 0 - 1080, 2400) reason=not-offer
+12-12 08:53:58.740 29679 29679 D ShyBlackDiag: ocr-trigger trigger=event source=large-window window=5535 root=true crop=WindowRect(left=0, top=1080, right=1080, bottom=2400)
+12-12 08:53:59.244 29679 29679 D ShyBlackDiag: ocr-text [screen text redacted]
+12-12 08:53:59.254 29679 12200 D ShyBlackDiag: ocr-candidate pkg=com.rapido.rider platform=rapido len=386 confirm=false fare=null label=null offer=false
+12-12 08:53:59.254 29679 12200 D ShyBlackDiag: ocr-no-offer pkg=com.rapido.rider platform=rapido len=386 confirm=false
+12-12 08:53:59.355 29679 29679 D ShyBlackDiag: node-skip win=5528 pkg=com.ubercab.driver platform=uber len=0 bounds=Rect(0, 386 - 131, 517) reason=not-visible-ride-window
+12-12 08:53:59.356 29679 29679 D ShyBlackDiag: node-skip win=5535 pkg=com.rapido.rider platform=rapido len=201 bounds=Rect(0, 0 - 1080, 2400) reason=not-offer
+12-12 08:53:59.453 29679 29679 D ShyBlackDiag: win-summary windows=4 roots=4 ride=2 ocrCandidates=1 self=0 failure=none
+12-12 08:53:59.453 29679 29679 D ShyBlackDiag: win#2 id=5528 type=3 pkg=com.ubercab.driver bounds=Rect(0, 386 - 131, 517) root=true len=0 platform=uber skip=short-text
+12-12 08:53:59.453 29679 29679 D ShyBlackDiag: win#3 id=5535 type=1 pkg=com.rapido.rider bounds=Rect(0, 0 - 1080, 2400) root=true len=0 platform=rapido skip=short-text
+12-12 08:53:59.453 29679 29679 D ShyBlackDiag: ocr-target#0 id=5535 type=1 pkg=com.rapido.rider platform=rapido bounds=WindowRect(left=0, top=0, right=1080, bottom=2400) root=true textLen=0 self=false
+12-12 08:53:59.465 29679 29679 D ShyBlackDiag: node-skip win=5528 pkg=com.ubercab.driver platform=uber len=0 bounds=Rect(0, 386 - 131, 517) reason=not-visible-ride-window
+12-12 08:53:59.465 29679 29679 D ShyBlackDiag: node-skip win=5535 pkg=com.rapido.rider platform=rapido len=0 bounds=Rect(0, 0 - 1080, 2400) reason=short-text
+12-12 08:53:59.490 29679 29679 D ShyBlackDiag: node-skip win=5528 pkg=com.ubercab.driver platform=uber len=0 bounds=Rect(0, 386 - 131, 517) reason=not-visible-ride-window
+12-12 08:53:59.490 29679 29679 D ShyBlackDiag: node-skip win=5536 pkg=com.rapido.rider platform=rapido len=0 bounds=null reason=short-text
+12-12 08:53:59.618 29679 29679 D ShyBlackDiag: node-skip win=5528 pkg=com.ubercab.driver platform=uber len=0 bounds=Rect(0, 386 - 131, 517) reason=not-visible-ride-window
+12-12 08:53:59.619 29679 29679 D ShyBlackDiag: node-skip win=5536 pkg=com.rapido.rider platform=rapido len=40 bounds=Rect(106, 0 - 1186, 2400) reason=not-offer
+12-12 08:53:59.773 29679 29679 D ShyBlackDiag: node-skip win=5528 pkg=com.ubercab.driver platform=uber len=0 bounds=Rect(0, 386 - 131, 517) reason=not-visible-ride-window
+12-12 08:53:59.774 29679 29679 D ShyBlackDiag: node-skip win=5536 pkg=com.rapido.rider platform=rapido len=40 bounds=Rect(106, 0 - 1186, 2400) reason=not-offer
+12-12 08:53:59.822 29679 29679 D ShyBlackDiag: node-skip win=5528 pkg=com.ubercab.driver platform=uber len=0 bounds=Rect(0, 386 - 131, 517) reason=not-visible-ride-window
+12-12 08:53:59.825 29679 29679 D ShyBlackDiag: node-skip win=5536 pkg=com.rapido.rider platform=rapido len=725 bounds=Rect(106, 0 - 1186, 2400) reason=not-offer
+12-12 08:53:59.907 29679 29679 D ShyBlackDiag: node-skip win=5528 pkg=com.ubercab.driver platform=uber len=0 bounds=Rect(0, 386 - 131, 517) reason=not-visible-ride-window
+12-12 08:53:59.910 29679 29679 D ShyBlackDiag: node-skip win=5536 pkg=com.rapido.rider platform=rapido len=725 bounds=Rect(106, 0 - 1186, 2400) reason=not-offer
+12-12 08:53:59.984 29679 29679 D ShyBlackDiag: node-skip win=5528 pkg=com.ubercab.driver platform=uber len=0 bounds=Rect(0, 386 - 131, 517) reason=not-visible-ride-window
+12-12 08:53:59.987 29679 29679 D ShyBlackDiag: node-skip win=5536 pkg=com.rapido.rider platform=rapido len=725 bounds=Rect(106, 0 - 1186, 2400) reason=not-offer
+12-12 08:54:00.008 29679 29679 D ShyBlackDiag: node-skip win=5528 pkg=com.ubercab.driver platform=uber len=0 bounds=Rect(0, 386 - 131, 517) reason=not-visible-ride-window
+12-12 08:54:00.011 29679 29679 D ShyBlackDiag: node-skip win=5536 pkg=com.rapido.rider platform=rapido len=725 bounds=Rect(106, 0 - 1186, 2400) reason=not-offer
+12-12 08:54:00.066 29679 29679 D ShyBlackDiag: node-skip win=5528 pkg=com.ubercab.driver platform=uber len=0 bounds=Rect(0, 386 - 131, 517) reason=not-visible-ride-window
+12-12 08:54:00.069 29679 29679 D ShyBlackDiag: node-skip win=5536 pkg=com.rapido.rider platform=rapido len=725 bounds=Rect(0, 0 - 1080, 2400) reason=not-offer
+12-12 08:54:00.181 29679 29679 D ShyBlackDiag: node-skip win=5528 pkg=com.ubercab.driver platform=uber len=0 bounds=Rect(0, 386 - 131, 517) reason=not-visible-ride-window
+12-12 08:54:00.183 29679 29679 D ShyBlackDiag: node-skip win=5536 pkg=com.rapido.rider platform=rapido len=725 bounds=Rect(0, 0 - 1080, 2400) reason=not-offer
+12-12 08:54:00.185 29679 29679 D ShyBlackDiag: ocr-start pkg=com.rapido.rider platform=rapido source=large-window crop=Rect(0, 1080 - 1080, 2400) masks=0
+12-12 08:54:00.186 29679 29679 D ShyBlackDiag: ocr-trigger trigger=retry source=large-window window=5536 root=true crop=WindowRect(left=0, top=1080, right=1080, bottom=2400)
+12-12 08:54:00.335 29679 29679 D ShyBlackDiag: node-skip win=5528 pkg=com.ubercab.driver platform=uber len=0 bounds=Rect(0, 386 - 131, 517) reason=not-visible-ride-window
+12-12 08:54:00.343 29679 29679 D ShyBlackDiag: node-skip win=5536 pkg=com.rapido.rider platform=rapido len=725 bounds=Rect(0, 0 - 1080, 2400) reason=not-offer
+12-12 08:54:00.344 29679 29679 D ShyBlackDiag: ocr-trigger trigger=periodic source=large-window window=5536 root=true crop=WindowRect(left=0, top=1080, right=1080, bottom=2400)
+12-12 08:54:00.564 29679 29679 D ShyBlackDiag: ocr-text [screen text redacted]
+12-12 08:54:00.567 29679 12200 D ShyBlackDiag: ocr-candidate pkg=com.rapido.rider platform=rapido len=189 confirm=false fare=null label=null offer=false
+12-12 08:54:00.567 29679 12200 D ShyBlackDiag: ocr-no-offer pkg=com.rapido.rider platform=rapido len=189 confirm=false
+12-12 08:54:01.073 29679 29679 D ShyBlackDiag: node-skip win=5528 pkg=com.ubercab.driver platform=uber len=0 bounds=Rect(0, 386 - 131, 517) reason=not-visible-ride-window
+12-12 08:54:01.076 29679 29679 D ShyBlackDiag: node-skip win=5536 pkg=com.rapido.rider platform=rapido len=725 bounds=Rect(0, 0 - 1080, 2400) reason=not-offer
+12-12 08:54:01.186 29679 29679 D ShyBlackDiag: node-skip win=5528 pkg=com.ubercab.driver platform=uber len=0 bounds=Rect(0, 386 - 131, 517) reason=not-visible-ride-window
+12-12 08:54:01.189 29679 29679 D ShyBlackDiag: node-skip win=5536 pkg=com.rapido.rider platform=rapido len=725 bounds=Rect(0, 0 - 1080, 2400) reason=not-offer
+12-12 08:54:02.031 29679 29679 D ShyBlackDiag: win-summary windows=4 roots=4 ride=2 ocrCandidates=1 self=0 failure=none
+12-12 08:54:02.031 29679 29679 D ShyBlackDiag: win#2 id=5528 type=3 pkg=com.ubercab.driver bounds=Rect(0, 386 - 131, 517) root=true len=0 platform=uber skip=short-text
+12-12 08:54:02.031 29679 29679 D ShyBlackDiag: win#3 id=5536 type=1 pkg=com.rapido.rider bounds=Rect(0, 0 - 1080, 2400) root=true len=725 platform=rapido skip=root
+12-12 08:54:02.031 29679 29679 D ShyBlackDiag: ocr-target#0 id=5536 type=1 pkg=com.rapido.rider platform=rapido bounds=WindowRect(left=0, top=0, right=1080, bottom=2400) root=true textLen=725 self=false
+12-12 08:54:02.033 29679 29679 D ShyBlackDiag: node-skip win=5528 pkg=com.ubercab.driver platform=uber len=0 bounds=Rect(0, 386 - 131, 517) reason=not-visible-ride-window
+12-12 08:54:02.036 29679 29679 D ShyBlackDiag: node-skip win=5536 pkg=com.rapido.rider platform=rapido len=725 bounds=Rect(0, 0 - 1080, 2400) reason=not-offer
+12-12 08:54:02.864 29679 29679 D ShyBlackDiag: node-skip win=5528 pkg=com.ubercab.driver platform=uber len=0 bounds=Rect(0, 386 - 131, 517) reason=not-visible-ride-window
+12-12 08:54:02.867 29679 29679 D ShyBlackDiag: node-skip win=5536 pkg=com.rapido.rider platform=rapido len=725 bounds=Rect(0, 0 - 1080, 2400) reason=not-offer
+12-12 08:54:03.722 29679 29679 D ShyBlackDiag: node-skip win=5528 pkg=com.ubercab.driver platform=uber len=0 bounds=Rect(0, 386 - 131, 517) reason=not-visible-ride-window
+12-12 08:54:03.725 29679 29679 D ShyBlackDiag: node-skip win=5536 pkg=com.rapido.rider platform=rapido len=725 bounds=Rect(0, 0 - 1080, 2400) reason=not-offer
+12-12 08:54:04.186 29679 29679 D ShyBlackDiag: win-summary windows=4 roots=4 ride=2 ocrCandidates=1 self=0 failure=none
+12-12 08:54:04.186 29679 29679 D ShyBlackDiag: win#2 id=5528 type=3 pkg=com.ubercab.driver bounds=Rect(0, 386 - 131, 517) root=true len=0 platform=uber skip=short-text
+12-12 08:54:04.186 29679 29679 D ShyBlackDiag: win#3 id=5535 type=1 pkg=com.rapido.rider bounds=Rect(0, 0 - 1080, 2400) root=true len=201 platform=rapido skip=root
+12-12 08:54:04.186 29679 29679 D ShyBlackDiag: ocr-target#0 id=5535 type=1 pkg=com.rapido.rider platform=rapido bounds=WindowRect(left=0, top=0, right=1080, bottom=2400) root=true textLen=201 self=false
+12-12 08:54:04.187 29679 29679 D ShyBlackDiag: node-skip win=5528 pkg=com.ubercab.driver platform=uber len=0 bounds=Rect(0, 386 - 131, 517) reason=not-visible-ride-window
+12-12 08:54:04.188 29679 29679 D ShyBlackDiag: node-skip win=5535 pkg=com.rapido.rider platform=rapido len=201 bounds=Rect(0, 0 - 1080, 2400) reason=not-offer
+12-12 08:54:04.391 29679 29679 D ShyBlackDiag: node-skip win=5528 pkg=com.ubercab.driver platform=uber len=0 bounds=Rect(0, 386 - 131, 517) reason=not-visible-ride-window
+12-12 08:54:04.392 29679 29679 D ShyBlackDiag: node-skip win=5535 pkg=com.rapido.rider platform=rapido len=201 bounds=Rect(-7, 0 - 1072, 2400) reason=not-offer
+12-12 08:54:04.393 29679 29679 D ShyBlackDiag: ocr-start pkg=com.rapido.rider platform=rapido source=large-window crop=Rect(0, 1080 - 1072, 2400) masks=0
+12-12 08:54:04.394 29679 29679 D ShyBlackDiag: ocr-trigger trigger=event source=large-window window=5535 root=true crop=WindowRect(left=0, top=1080, right=1072, bottom=2400)
+12-12 08:54:04.669 29679 29679 D ShyBlackDiag: node-skip win=5528 pkg=com.ubercab.driver platform=uber len=0 bounds=Rect(0, 386 - 131, 517) reason=not-visible-ride-window
+12-12 08:54:04.671 29679 29679 D ShyBlackDiag: node-skip win=5535 pkg=com.rapido.rider platform=rapido len=201 bounds=Rect(-7, 0 - 1072, 2400) reason=not-offer
+12-12 08:54:04.672 29679 29679 D ShyBlackDiag: ocr-trigger trigger=periodic source=large-window window=5535 root=true crop=WindowRect(left=0, top=1080, right=1072, bottom=2400)
+12-12 08:54:04.760 29679 29679 D ShyBlackDiag: node-skip win=5528 pkg=com.ubercab.driver platform=uber len=0 bounds=Rect(0, 386 - 131, 517) reason=not-visible-ride-window
+12-12 08:54:04.761 29679 29679 D ShyBlackDiag: node-skip win=5535 pkg=com.rapido.rider platform=rapido len=201 bounds=Rect(0, 0 - 1080, 2400) reason=not-offer
+12-12 08:54:04.781 29679 29679 D ShyBlackDiag: ocr-text [screen text redacted]
+12-12 08:54:04.785 29679 12200 D ShyBlackDiag: ocr-candidate pkg=com.rapido.rider platform=rapido len=377 confirm=false fare=null label=null offer=false
+12-12 08:54:04.786 29679 12200 D ShyBlackDiag: ocr-no-offer pkg=com.rapido.rider platform=rapido len=377 confirm=false
+12-12 08:54:05.518 29679 29679 D ShyBlackDiag: node-skip win=5528 pkg=com.ubercab.driver platform=uber len=0 bounds=Rect(0, 386 - 131, 517) reason=not-visible-ride-window
+12-12 08:54:05.519 29679 29679 D ShyBlackDiag: node-skip win=5535 pkg=com.rapido.rider platform=rapido len=201 bounds=Rect(0, 0 - 1080, 2400) reason=not-offer
+12-12 08:54:06.364 29679 29679 D ShyBlackDiag: win-summary windows=4 roots=4 ride=2 ocrCandidates=1 self=0 failure=none
+12-12 08:54:06.364 29679 29679 D ShyBlackDiag: win#2 id=5528 type=3 pkg=com.ubercab.driver bounds=Rect(0, 386 - 131, 517) root=true len=0 platform=uber skip=short-text
+12-12 08:54:06.364 29679 29679 D ShyBlackDiag: win#3 id=5535 type=1 pkg=com.rapido.rider bounds=Rect(0, 0 - 1080, 2400) root=true len=201 platform=rapido skip=root
+12-12 08:54:06.364 29679 29679 D ShyBlackDiag: ocr-target#0 id=5535 type=1 pkg=com.rapido.rider platform=rapido bounds=WindowRect(left=0, top=0, right=1080, bottom=2400) root=true textLen=201 self=false
+12-12 08:54:06.366 29679 29679 D ShyBlackDiag: node-skip win=5528 pkg=com.ubercab.driver platform=uber len=0 bounds=Rect(0, 386 - 131, 517) reason=not-visible-ride-window
+12-12 08:54:06.368 29679 29679 D ShyBlackDiag: node-skip win=5535 pkg=com.rapido.rider platform=rapido len=201 bounds=Rect(0, 0 - 1080, 2400) reason=not-offer
+12-12 08:54:07.126 29679 29679 D ShyBlackDiag: node-skip win=5528 pkg=com.ubercab.driver platform=uber len=0 bounds=Rect(0, 386 - 131, 517) reason=not-visible-ride-window
+12-12 08:54:07.128 29679 29679 D ShyBlackDiag: node-skip win=5535 pkg=com.rapido.rider platform=rapido len=201 bounds=Rect(0, 0 - 1080, 2400) reason=not-offer
+12-12 08:54:07.213 29679 29679 D ShyBlackDiag: node-skip win=5528 pkg=com.ubercab.driver platform=uber len=0 bounds=Rect(0, 386 - 131, 517) reason=not-visible-ride-window
+12-12 08:54:07.214 29679 29679 D ShyBlackDiag: node-skip win=5535 pkg=com.rapido.rider platform=rapido len=201 bounds=Rect(0, 0 - 1080, 2400) reason=not-offer
+12-12 08:54:08.064 29679 29679 D ShyBlackDiag: node-skip win=5528 pkg=com.ubercab.driver platform=uber len=0 bounds=Rect(0, 386 - 131, 517) reason=not-visible-ride-window
+12-12 08:54:08.065 29679 29679 D ShyBlackDiag: node-skip win=5535 pkg=com.rapido.rider platform=rapido len=201 bounds=Rect(0, 0 - 1080, 2400) reason=not-offer
+12-12 08:54:08.901 29679 29679 D ShyBlackDiag: win-summary windows=4 roots=4 ride=2 ocrCandidates=1 self=0 failure=none
+12-12 08:54:08.901 29679 29679 D ShyBlackDiag: win#2 id=5528 type=3 pkg=com.ubercab.driver bounds=Rect(0, 386 - 131, 517) root=true len=0 platform=uber skip=short-text
+12-12 08:54:08.901 29679 29679 D ShyBlackDiag: win#3 id=5535 type=1 pkg=com.rapido.rider bounds=Rect(0, 0 - 1080, 2400) root=true len=201 platform=rapido skip=root
+12-12 08:54:08.901 29679 29679 D ShyBlackDiag: ocr-target#0 id=5535 type=1 pkg=com.rapido.rider platform=rapido bounds=WindowRect(left=0, top=0, right=1080, bottom=2400) root=true textLen=201 self=false
+12-12 08:54:08.904 29679 29679 D ShyBlackDiag: node-skip win=5528 pkg=com.ubercab.driver platform=uber len=0 bounds=Rect(0, 386 - 131, 517) reason=not-visible-ride-window
+12-12 08:54:08.905 29679 29679 D ShyBlackDiag: node-skip win=5535 pkg=com.rapido.rider platform=rapido len=201 bounds=Rect(0, 0 - 1080, 2400) reason=not-offer
+12-12 08:54:09.312 29679 29679 D ShyBlackDiag: node-skip win=5528 pkg=com.ubercab.driver platform=uber len=0 bounds=Rect(0, 386 - 131, 517) reason=not-visible-ride-window
+12-12 08:54:09.312 29679 29679 D ShyBlackDiag: node-skip win=5537 pkg=com.rapido.rider platform=rapido len=0 bounds=null reason=short-text
+12-12 08:54:09.385 29679 29679 D ShyBlackDiag: node-skip win=5528 pkg=com.ubercab.driver platform=uber len=0 bounds=Rect(0, 386 - 131, 517) reason=not-visible-ride-window
+12-12 08:54:09.386 29679 29679 D ShyBlackDiag: node-skip win=5537 pkg=com.rapido.rider platform=rapido len=40 bounds=null reason=not-offer
+12-12 08:54:09.420 29679 29679 D ShyBlackDiag: node-skip win=5528 pkg=com.ubercab.driver platform=uber len=0 bounds=Rect(0, 386 - 131, 517) reason=not-visible-ride-window
+12-12 08:54:09.421 29679 29679 D ShyBlackDiag: node-skip win=5537 pkg=com.rapido.rider platform=rapido len=40 bounds=Rect(166, 0 - 1246, 2400) reason=not-offer
+12-12 08:54:09.421 29679 29679 D ShyBlackDiag: ocr-start pkg=com.rapido.rider platform=rapido source=large-window crop=Rect(166, 1080 - 1080, 2400) masks=0
+12-12 08:54:09.422 29679 29679 D ShyBlackDiag: ocr-trigger trigger=event source=large-window window=5537 root=true crop=WindowRect(left=166, top=1080, right=1080, bottom=2400)
+12-12 08:54:09.750 29679 29679 D ShyBlackDiag: node-skip win=5528 pkg=com.ubercab.driver platform=uber len=0 bounds=Rect(0, 386 - 131, 517) reason=not-visible-ride-window
+12-12 08:54:09.752 29679 29679 D ShyBlackDiag: node-skip win=5537 pkg=com.rapido.rider platform=rapido len=725 bounds=Rect(166, 0 - 1246, 2400) reason=not-offer
+12-12 08:54:09.753 29679 29679 D ShyBlackDiag: ocr-trigger trigger=event source=large-window window=5537 root=true crop=WindowRect(left=166, top=1080, right=1080, bottom=2400)
+12-12 08:54:09.823 29679 29679 D ShyBlackDiag: node-skip win=5528 pkg=com.ubercab.driver platform=uber len=0 bounds=Rect(0, 386 - 131, 517) reason=not-visible-ride-window
+12-12 08:54:09.825 29679 29679 D ShyBlackDiag: node-skip win=5537 pkg=com.rapido.rider platform=rapido len=725 bounds=Rect(166, 0 - 1246, 2400) reason=not-offer
+12-12 08:54:09.826 29679 29679 D ShyBlackDiag: ocr-trigger trigger=periodic source=large-window window=5537 root=true crop=WindowRect(left=166, top=1080, right=1080, bottom=2400)
+12-12 08:54:09.887 29679 29679 D ShyBlackDiag: node-skip win=5528 pkg=com.ubercab.driver platform=uber len=0 bounds=Rect(0, 386 - 131, 517) reason=not-visible-ride-window
+12-12 08:54:09.890 29679 29679 D ShyBlackDiag: node-skip win=5537 pkg=com.rapido.rider platform=rapido len=725 bounds=Rect(166, 0 - 1246, 2400) reason=not-offer
+12-12 08:54:09.891 29679 29679 D ShyBlackDiag: ocr-trigger trigger=event source=large-window window=5537 root=true crop=WindowRect(left=166, top=1080, right=1080, bottom=2400)
+12-12 08:54:09.913 29679 29679 D ShyBlackDiag: ocr-text [screen text redacted]
+12-12 08:54:09.916 29679 12200 D ShyBlackDiag: ocr-candidate pkg=com.rapido.rider platform=rapido len=269 confirm=false fare=null label=null offer=false
+12-12 08:54:09.916 29679 12200 D ShyBlackDiag: ocr-no-offer pkg=com.rapido.rider platform=rapido len=269 confirm=false
+12-12 08:54:09.953 29679 29679 D ShyBlackDiag: node-skip win=5528 pkg=com.ubercab.driver platform=uber len=0 bounds=Rect(0, 386 - 131, 517) reason=not-visible-ride-window
+12-12 08:54:09.955 29679 29679 D ShyBlackDiag: node-skip win=5537 pkg=com.rapido.rider platform=rapido len=725 bounds=Rect(0, 0 - 1080, 2400) reason=not-offer
+12-12 08:54:10.060 29679 29679 D ShyBlackDiag: node-skip win=5528 pkg=com.ubercab.driver platform=uber len=0 bounds=Rect(0, 386 - 131, 517) reason=not-visible-ride-window
+12-12 08:54:10.062 29679 29679 D ShyBlackDiag: node-skip win=5537 pkg=com.rapido.rider platform=rapido len=725 bounds=Rect(0, 0 - 1080, 2400) reason=not-offer
+12-12 08:54:10.169 29679 29679 D ShyBlackDiag: node-skip win=5528 pkg=com.ubercab.driver platform=uber len=0 bounds=Rect(0, 386 - 131, 517) reason=not-visible-ride-window
+12-12 08:54:10.174 29679 29679 D ShyBlackDiag: node-skip win=5537 pkg=com.rapido.rider platform=rapido len=725 bounds=Rect(0, 0 - 1080, 2400) reason=not-offer
+12-12 08:54:10.584 29679 29679 D ShyBlackDiag: node-skip win=5528 pkg=com.ubercab.driver platform=uber len=0 bounds=Rect(0, 386 - 131, 517) reason=not-visible-ride-window
+12-12 08:54:10.586 29679 29679 D ShyBlackDiag: node-skip win=5537 pkg=com.rapido.rider platform=rapido len=725 bounds=Rect(0, 0 - 1080, 2400) reason=not-offer
+12-12 08:54:10.654 29679 29679 D ShyBlackDiag: node-skip win=5528 pkg=com.ubercab.driver platform=uber len=0 bounds=Rect(0, 386 - 131, 517) reason=not-visible-ride-window
+12-12 08:54:10.657 29679 29679 D ShyBlackDiag: node-skip win=5537 pkg=com.rapido.rider platform=rapido len=725 bounds=Rect(0, 0 - 1080, 2400) reason=not-offer
+12-12 08:54:10.735 29679 29679 D ShyBlackDiag: node-skip win=5528 pkg=com.ubercab.driver platform=uber len=0 bounds=Rect(0, 386 - 131, 517) reason=not-visible-ride-window
+12-12 08:54:10.744 29679 29679 D ShyBlackDiag: node-skip win=5537 pkg=com.rapido.rider platform=rapido len=725 bounds=Rect(0, 0 - 1080, 2400) reason=not-offer
+12-12 08:54:10.849 29679 29679 D ShyBlackDiag: node-skip win=5528 pkg=com.ubercab.driver platform=uber len=0 bounds=Rect(0, 386 - 131, 517) reason=not-visible-ride-window
+12-12 08:54:10.850 29679 29679 D ShyBlackDiag: node-skip win=5537 pkg=com.rapido.rider platform=rapido len=270 bounds=Rect(0, 0 - 1080, 2400) reason=not-offer
+12-12 08:54:10.900 29679 29679 D ShyBlackDiag: node-skip win=5528 pkg=com.ubercab.driver platform=uber len=0 bounds=Rect(0, 386 - 131, 517) reason=not-visible-ride-window
+12-12 08:54:10.902 29679 29679 D ShyBlackDiag: node-skip win=5537 pkg=com.rapido.rider platform=rapido len=270 bounds=Rect(0, 0 - 1080, 2400) reason=not-offer
+12-12 08:54:10.955 29679 29679 D ShyBlackDiag: win-summary windows=5 roots=5 ride=2 ocrCandidates=1 self=0 failure=none
+12-12 08:54:10.955 29679 29679 D ShyBlackDiag: win#2 id=5528 type=3 pkg=com.ubercab.driver bounds=Rect(0, 386 - 131, 517) root=true len=0 platform=uber skip=short-text
+12-12 08:54:10.955 29679 29679 D ShyBlackDiag: win#4 id=5537 type=1 pkg=com.rapido.rider bounds=Rect(0, 0 - 1080, 2400) root=true len=270 platform=rapido skip=root
+12-12 08:54:10.955 29679 29679 D ShyBlackDiag: ocr-target#0 id=5537 type=1 pkg=com.rapido.rider platform=rapido bounds=WindowRect(left=0, top=0, right=1080, bottom=2400) root=true textLen=270 self=false
+12-12 08:54:10.963 29679 29679 D ShyBlackDiag: node-skip win=5528 pkg=com.ubercab.driver platform=uber len=0 bounds=Rect(0, 386 - 131, 517) reason=not-visible-ride-window
+12-12 08:54:10.966 29679 29679 D ShyBlackDiag: node-skip win=5537 pkg=com.rapido.rider platform=rapido len=270 bounds=Rect(0, 0 - 1080, 2400) reason=not-offer
+12-12 08:54:10.967 29679 29679 D ShyBlackDiag: ocr-start pkg=com.rapido.rider platform=rapido source=large-window crop=Rect(0, 1080 - 1080, 2400) masks=0
+12-12 08:54:10.970 29679 29679 D ShyBlackDiag: ocr-trigger trigger=event source=large-window window=5537 root=true crop=WindowRect(left=0, top=1080, right=1080, bottom=2400)
+12-12 08:54:11.199 29679 29679 D ShyBlackDiag: node-skip win=5528 pkg=com.ubercab.driver platform=uber len=0 bounds=Rect(0, 386 - 131, 517) reason=not-visible-ride-window
+12-12 08:54:11.200 29679 29679 D ShyBlackDiag: node-skip win=5537 pkg=com.rapido.rider platform=rapido len=270 bounds=Rect(0, 0 - 1080, 2400) reason=not-offer
+12-12 08:54:11.201 29679 29679 D ShyBlackDiag: ocr-trigger trigger=event source=large-window window=5537 root=true crop=WindowRect(left=0, top=1080, right=1080, bottom=2400)
+12-12 08:54:11.227 29679 29679 D ShyBlackDiag: node-skip win=5528 pkg=com.ubercab.driver platform=uber len=0 bounds=Rect(0, 386 - 131, 517) reason=not-visible-ride-window
+12-12 08:54:11.233 29679 29679 D ShyBlackDiag: node-skip win=5537 pkg=com.rapido.rider platform=rapido len=270 bounds=Rect(0, 0 - 1080, 2400) reason=not-offer
+12-12 08:54:11.234 29679 29679 D ShyBlackDiag: ocr-trigger trigger=event source=large-window window=5537 root=true crop=WindowRect(left=0, top=1080, right=1080, bottom=2400)
+12-12 08:54:11.322 29679 29679 D ShyBlackDiag: ocr-text [screen text redacted]
+12-12 08:54:11.328 29679 12200 D ShyBlackDiag: ocr-candidate pkg=com.rapido.rider platform=rapido len=135 confirm=false fare=null label=null offer=false
+12-12 08:54:11.328 29679 12200 D ShyBlackDiag: ocr-no-offer pkg=com.rapido.rider platform=rapido len=135 confirm=false
+12-12 08:54:11.452 29679 29679 D ShyBlackDiag: node-skip win=5528 pkg=com.ubercab.driver platform=uber len=0 bounds=Rect(0, 386 - 131, 517) reason=not-visible-ride-window
+12-12 08:54:11.453 29679 29679 D ShyBlackDiag: node-skip win=5537 pkg=com.rapido.rider platform=rapido len=238 bounds=Rect(0, 0 - 1080, 2400) reason=not-offer
+12-12 08:54:11.585 29679 29679 D ShyBlackDiag: node-skip win=5528 pkg=com.ubercab.driver platform=uber len=0 bounds=Rect(0, 386 - 131, 517) reason=not-visible-ride-window
+12-12 08:54:11.586 29679 29679 D ShyBlackDiag: node-skip win=5537 pkg=com.rapido.rider platform=rapido len=239 bounds=Rect(0, 0 - 1080, 2400) reason=not-offer
+12-12 08:54:11.659 29679 29679 D ShyBlackDiag: node-skip win=5528 pkg=com.ubercab.driver platform=uber len=0 bounds=Rect(0, 386 - 131, 517) reason=not-visible-ride-window
+12-12 08:54:11.660 29679 29679 D ShyBlackDiag: node-skip win=5537 pkg=com.rapido.rider platform=rapido len=239 bounds=Rect(0, 0 - 1080, 2400) reason=not-offer
+12-12 08:54:11.693 29679 29679 D ShyBlackDiag: node-skip win=5528 pkg=com.ubercab.driver platform=uber len=0 bounds=Rect(0, 386 - 131, 517) reason=not-visible-ride-window
+12-12 08:54:11.695 29679 29679 D ShyBlackDiag: node-skip win=5537 pkg=com.rapido.rider platform=rapido len=239 bounds=Rect(0, 0 - 1080, 2400) reason=not-offer
+12-12 08:54:11.819 29679 29679 D ShyBlackDiag: node-skip win=5528 pkg=com.ubercab.driver platform=uber len=0 bounds=Rect(0, 386 - 131, 517) reason=not-visible-ride-window
+12-12 08:54:11.820 29679 29679 D ShyBlackDiag: node-skip win=5537 pkg=com.rapido.rider platform=rapido len=239 bounds=Rect(0, 0 - 1080, 2400) reason=not-offer
+12-12 08:54:11.966 29679 29679 D ShyBlackDiag: node-skip win=5528 pkg=com.ubercab.driver platform=uber len=0 bounds=Rect(0, 386 - 131, 517) reason=not-visible-ride-window
+12-12 08:54:11.967 29679 29679 D ShyBlackDiag: node-skip win=5537 pkg=com.rapido.rider platform=rapido len=239 bounds=Rect(0, 0 - 1080, 2400) reason=not-offer
+12-12 08:54:12.460 29679 29679 D ShyBlackDiag: node-skip win=5528 pkg=com.ubercab.driver platform=uber len=0 bounds=Rect(0, 386 - 131, 517) reason=not-visible-ride-window
+12-12 08:54:12.464 29679 29679 D ShyBlackDiag: node-skip win=5537 pkg=com.rapido.rider platform=rapido len=240 bounds=Rect(0, 0 - 1080, 2400) reason=not-offer
+12-12 08:54:12.492 29679 29679 D ShyBlackDiag: node-skip win=5528 pkg=com.ubercab.driver platform=uber len=0 bounds=Rect(0, 386 - 131, 517) reason=not-visible-ride-window
+12-12 08:54:12.494 29679 29679 D ShyBlackDiag: node-skip win=5537 pkg=com.rapido.rider platform=rapido len=240 bounds=Rect(0, 0 - 1080, 2400) reason=not-offer
+12-12 08:54:12.494 29679 29679 D ShyBlackDiag: ocr-start pkg=com.rapido.rider platform=rapido source=large-window crop=Rect(0, 1080 - 1080, 2400) masks=0
+12-12 08:54:12.495 29679 29679 D ShyBlackDiag: ocr-trigger trigger=periodic source=large-window window=5537 root=true crop=WindowRect(left=0, top=1080, right=1080, bottom=2400)
+12-12 08:54:12.580 29679 29679 D ShyBlackDiag: node-skip win=5528 pkg=com.ubercab.driver platform=uber len=0 bounds=Rect(0, 386 - 131, 517) reason=not-visible-ride-window
+12-12 08:54:12.587 29679 29679 D ShyBlackDiag: node-skip win=5537 pkg=com.rapido.rider platform=rapido len=240 bounds=Rect(0, 0 - 1080, 2400) reason=not-offer
+12-12 08:54:12.588 29679 29679 D ShyBlackDiag: ocr-trigger trigger=retry source=large-window window=5537 root=true crop=WindowRect(left=0, top=1080, right=1080, bottom=2400)
+12-12 08:54:12.712 29679 29679 D ShyBlackDiag: ocr-text [screen text redacted]
+12-12 08:54:12.717 29679 12200 D ShyBlackDiag: ocr-candidate pkg=com.rapido.rider platform=rapido len=109 confirm=false fare=null label=null offer=false
+12-12 08:54:12.717 29679 12200 D ShyBlackDiag: ocr-no-offer pkg=com.rapido.rider platform=rapido len=109 confirm=false
+12-12 08:54:12.961 29679 29679 D ShyBlackDiag: win-summary windows=5 roots=5 ride=2 ocrCandidates=1 self=0 failure=none
+12-12 08:54:12.961 29679 29679 D ShyBlackDiag: win#2 id=5528 type=3 pkg=com.ubercab.driver bounds=Rect(0, 386 - 131, 517) root=true len=0 platform=uber skip=short-text
+12-12 08:54:12.961 29679 29679 D ShyBlackDiag: win#4 id=5537 type=1 pkg=com.rapido.rider bounds=Rect(0, 0 - 1080, 2400) root=true len=243 platform=rapido skip=root
+12-12 08:54:12.961 29679 29679 D ShyBlackDiag: ocr-target#0 id=5537 type=1 pkg=com.rapido.rider platform=rapido bounds=WindowRect(left=0, top=0, right=1080, bottom=2400) root=true textLen=243 self=false
+12-12 08:54:12.963 29679 29679 D ShyBlackDiag: node-skip win=5528 pkg=com.ubercab.driver platform=uber len=0 bounds=Rect(0, 386 - 131, 517) reason=not-visible-ride-window
+12-12 08:54:12.964 29679 29679 D ShyBlackDiag: node-skip win=5537 pkg=com.rapido.rider platform=rapido len=243 bounds=Rect(0, 0 - 1080, 2400) reason=not-offer
+12-12 08:54:13.084 29679 29679 D ShyBlackDiag: node-skip win=5528 pkg=com.ubercab.driver platform=uber len=0 bounds=Rect(0, 386 - 131, 517) reason=not-visible-ride-window
+12-12 08:54:13.085 29679 29679 D ShyBlackDiag: node-skip win=5537 pkg=com.rapido.rider platform=rapido len=243 bounds=Rect(0, 0 - 1080, 2400) reason=not-offer
+12-12 08:54:13.202 29679 29679 D ShyBlackDiag: node-skip win=5528 pkg=com.ubercab.driver platform=uber len=0 bounds=Rect(0, 386 - 131, 517) reason=not-visible-ride-window
+12-12 08:54:13.203 29679 29679 D ShyBlackDiag: node-skip win=5537 pkg=com.rapido.rider platform=rapido len=243 bounds=Rect(0, 0 - 1080, 2400) reason=not-offer
+12-12 08:54:13.340 29679 29679 D ShyBlackDiag: node-skip win=5528 pkg=com.ubercab.driver platform=uber len=0 bounds=Rect(0, 386 - 131, 517) reason=not-visible-ride-window
+12-12 08:54:13.341 29679 29679 D ShyBlackDiag: node-skip win=5537 pkg=com.rapido.rider platform=rapido len=243 bounds=Rect(0, 0 - 1080, 2400) reason=not-offer
+12-12 08:54:13.602 29679 29679 D ShyBlackDiag: node-skip win=5528 pkg=com.ubercab.driver platform=uber len=0 bounds=Rect(0, 386 - 131, 517) reason=not-visible-ride-window
+12-12 08:54:13.604 29679 29679 D ShyBlackDiag: node-skip win=5537 pkg=com.rapido.rider platform=rapido len=250 bounds=Rect(0, 0 - 1080, 2400) reason=not-offer
+12-12 08:54:13.733 29679 29679 D ShyBlackDiag: node-skip win=5528 pkg=com.ubercab.driver platform=uber len=0 bounds=Rect(0, 386 - 131, 517) reason=not-visible-ride-window
+12-12 08:54:13.734 29679 29679 D ShyBlackDiag: node-skip win=5537 pkg=com.rapido.rider platform=rapido len=250 bounds=Rect(0, 0 - 1080, 2400) reason=not-offer
+12-12 08:54:13.866 29679 29679 D ShyBlackDiag: node-skip win=5528 pkg=com.ubercab.driver platform=uber len=0 bounds=Rect(0, 386 - 131, 517) reason=not-visible-ride-window
+12-12 08:54:13.867 29679 29679 D ShyBlackDiag: node-skip win=5537 pkg=com.rapido.rider platform=rapido len=250 bounds=Rect(0, 0 - 1080, 2400) reason=not-offer
+12-12 08:54:14.204 29679 29679 D ShyBlackDiag: node-skip win=5528 pkg=com.ubercab.driver platform=uber len=0 bounds=Rect(0, 386 - 131, 517) reason=not-visible-ride-window
+12-12 08:54:14.206 29679 29679 D ShyBlackDiag: node-skip win=5537 pkg=com.rapido.rider platform=rapido len=250 bounds=Rect(0, 0 - 1080, 2400) reason=not-offer
+12-12 08:54:14.207 29679 29679 D ShyBlackDiag: ocr-start pkg=com.rapido.rider platform=rapido source=large-window crop=Rect(0, 1080 - 1080, 2400) masks=0
+12-12 08:54:14.208 29679 29679 D ShyBlackDiag: ocr-trigger trigger=periodic source=large-window window=5537 root=true crop=WindowRect(left=0, top=1080, right=1080, bottom=2400)
+12-12 08:54:14.563 29679 29679 D ShyBlackDiag: ocr-text [screen text redacted]
+12-12 08:54:14.567 29679 12200 D ShyBlackDiag: ocr-candidate pkg=com.rapido.rider platform=rapido len=120 confirm=false fare=null label=null offer=false
+12-12 08:54:14.568 29679 12200 D ShyBlackDiag: ocr-no-offer pkg=com.rapido.rider platform=rapido len=120 confirm=false
+12-12 08:54:14.924 29679 29679 D ShyBlackDiag: node-skip win=5528 pkg=com.ubercab.driver platform=uber len=0 bounds=Rect(0, 386 - 131, 517) reason=not-visible-ride-window
+12-12 08:54:14.925 29679 29679 D ShyBlackDiag: node-skip win=5537 pkg=com.rapido.rider platform=rapido len=254 bounds=Rect(0, 0 - 1080, 2400) reason=not-offer
+12-12 08:54:15.050 29679 29679 D ShyBlackDiag: win-summary windows=5 roots=5 ride=2 ocrCandidates=1 self=0 failure=none
+12-12 08:54:15.050 29679 29679 D ShyBlackDiag: win#2 id=5528 type=3 pkg=com.ubercab.driver bounds=Rect(0, 386 - 131, 517) root=true len=0 platform=uber skip=short-text
+12-12 08:54:15.050 29679 29679 D ShyBlackDiag: win#4 id=5537 type=1 pkg=com.rapido.rider bounds=Rect(0, 0 - 1080, 2400) root=true len=254 platform=rapido skip=root
+12-12 08:54:15.050 29679 29679 D ShyBlackDiag: ocr-target#0 id=5537 type=1 pkg=com.rapido.rider platform=rapido bounds=WindowRect(left=0, top=0, right=1080, bottom=2400) root=true textLen=254 self=false
+12-12 08:54:15.053 29679 29679 D ShyBlackDiag: node-skip win=5528 pkg=com.ubercab.driver platform=uber len=0 bounds=Rect(0, 386 - 131, 517) reason=not-visible-ride-window
+12-12 08:54:15.054 29679 29679 D ShyBlackDiag: node-skip win=5537 pkg=com.rapido.rider platform=rapido len=254 bounds=Rect(0, 0 - 1080, 2400) reason=not-offer
+12-12 08:54:15.096 29679 29679 D ShyBlackDiag: node-skip win=5528 pkg=com.ubercab.driver platform=uber len=0 bounds=Rect(0, 386 - 131, 517) reason=not-visible-ride-window
+12-12 08:54:15.098 29679 29679 D ShyBlackDiag: node-skip win=5537 pkg=com.rapido.rider platform=rapido len=254 bounds=Rect(0, 0 - 1080, 2400) reason=not-offer
+12-12 08:54:15.178 29679 29679 D ShyBlackDiag: node-skip win=5528 pkg=com.ubercab.driver platform=uber len=0 bounds=Rect(0, 386 - 131, 517) reason=not-visible-ride-window
+12-12 08:54:15.180 29679 29679 D ShyBlackDiag: node-skip win=5537 pkg=com.rapido.rider platform=rapido len=254 bounds=Rect(0, 0 - 1080, 2400) reason=not-offer
+12-12 08:54:15.756 29679 29679 D ShyBlackDiag: node-skip win=5528 pkg=com.ubercab.driver platform=uber len=0 bounds=Rect(0, 386 - 131, 517) reason=not-visible-ride-window
+12-12 08:54:15.757 29679 29679 D ShyBlackDiag: node-skip win=5537 pkg=com.rapido.rider platform=rapido len=260 bounds=Rect(0, 0 - 1080, 2400) reason=not-offer
+12-12 08:54:15.758 29679 29679 D ShyBlackDiag: ocr-start pkg=com.rapido.rider platform=rapido source=large-window crop=Rect(0, 1080 - 1080, 2400) masks=0
+12-12 08:54:15.759 29679 29679 D ShyBlackDiag: ocr-trigger trigger=event source=large-window window=5537 root=true crop=WindowRect(left=0, top=1080, right=1080, bottom=2400)
+12-12 08:54:15.797 29679 29679 D ShyBlackDiag: node-skip win=5528 pkg=com.ubercab.driver platform=uber len=0 bounds=Rect(0, 386 - 131, 517) reason=not-visible-ride-window
+12-12 08:54:15.798 29679 29679 D ShyBlackDiag: node-skip win=5537 pkg=com.rapido.rider platform=rapido len=260 bounds=Rect(0, 0 - 1080, 2400) reason=not-offer
+12-12 08:54:15.799 29679 29679 D ShyBlackDiag: ocr-trigger trigger=event source=large-window window=5537 root=true crop=WindowRect(left=0, top=1080, right=1080, bottom=2400)
+12-12 08:54:15.945 29679 29679 D ShyBlackDiag: node-skip win=5528 pkg=com.ubercab.driver platform=uber len=0 bounds=Rect(0, 386 - 131, 517) reason=not-visible-ride-window
+12-12 08:54:15.953 29679 29679 D ShyBlackDiag: node-skip win=5537 pkg=com.rapido.rider platform=rapido len=260 bounds=Rect(0, 0 - 1080, 2400) reason=not-offer
+12-12 08:54:15.957 29679 29679 D ShyBlackDiag: ocr-trigger trigger=periodic source=large-window window=5537 root=true crop=WindowRect(left=0, top=1080, right=1080, bottom=2400)
+12-12 08:54:16.030 29679 29679 D ShyBlackDiag: ocr-text [screen text redacted]
+12-12 08:54:16.035 29679 12200 D ShyBlackDiag: ocr-candidate pkg=com.rapido.rider platform=rapido len=132 confirm=false fare=null label=null offer=false
+12-12 08:54:16.035 29679 12200 D ShyBlackDiag: ocr-no-offer pkg=com.rapido.rider platform=rapido len=132 confirm=false
+12-12 08:54:16.372 29679 29679 D ShyBlackDiag: node-skip win=5528 pkg=com.ubercab.driver platform=uber len=0 bounds=Rect(0, 386 - 131, 517) reason=not-visible-ride-window
+12-12 08:54:16.373 29679 29679 D ShyBlackDiag: node-skip win=5537 pkg=com.rapido.rider platform=rapido len=260 bounds=Rect(0, 0 - 1080, 2400) reason=not-offer
+12-12 08:54:16.499 29679 29679 D ShyBlackDiag: node-skip win=5528 pkg=com.ubercab.driver platform=uber len=0 bounds=Rect(0, 386 - 131, 517) reason=not-visible-ride-window
+12-12 08:54:16.500 29679 29679 D ShyBlackDiag: node-skip win=5537 pkg=com.rapido.rider platform=rapido len=355 bounds=Rect(0, 0 - 1080, 2400) reason=not-offer
+12-12 08:54:16.573 29679 29679 D ShyBlackDiag: node-skip win=5528 pkg=com.ubercab.driver platform=uber len=0 bounds=Rect(0, 386 - 131, 517) reason=not-visible-ride-window
+12-12 08:54:16.575 29679 29679 D ShyBlackDiag: node-skip win=5537 pkg=com.rapido.rider platform=rapido len=355 bounds=Rect(0, 0 - 1080, 2400) reason=not-offer
+12-12 08:54:16.704 29679 29679 D ShyBlackDiag: node-skip win=5528 pkg=com.ubercab.driver platform=uber len=0 bounds=Rect(0, 386 - 131, 517) reason=not-visible-ride-window
+12-12 08:54:16.705 29679 29679 D ShyBlackDiag: node-skip win=5537 pkg=com.rapido.rider platform=rapido len=355 bounds=Rect(0, 0 - 1080, 2400) reason=not-offer
+12-12 08:54:16.798 29679 29679 D ShyBlackDiag: node-skip win=5528 pkg=com.ubercab.driver platform=uber len=0 bounds=Rect(0, 386 - 131, 517) reason=not-visible-ride-window
+12-12 08:54:16.799 29679 29679 D ShyBlackDiag: node-skip win=5537 pkg=com.rapido.rider platform=rapido len=355 bounds=Rect(0, 0 - 1080, 2400) reason=not-offer
+12-12 08:54:16.856 29679 29679 D ShyBlackDiag: node-skip win=5528 pkg=com.ubercab.driver platform=uber len=0 bounds=Rect(0, 386 - 131, 517) reason=not-visible-ride-window
+12-12 08:54:16.858 29679 29679 D ShyBlackDiag: node-skip win=5537 pkg=com.rapido.rider platform=rapido len=355 bounds=Rect(0, 0 - 1080, 2400) reason=not-offer
+12-12 08:54:16.973 29679 29679 D ShyBlackDiag: node-skip win=5528 pkg=com.ubercab.driver platform=uber len=0 bounds=Rect(0, 386 - 131, 517) reason=not-visible-ride-window
+12-12 08:54:16.975 29679 29679 D ShyBlackDiag: node-skip win=5537 pkg=com.rapido.rider platform=rapido len=357 bounds=Rect(0, 0 - 1080, 2400) reason=not-offer
+12-12 08:54:17.101 29679 29679 D ShyBlackDiag: win-summary windows=5 roots=5 ride=2 ocrCandidates=1 self=0 failure=none
+12-12 08:54:17.101 29679 29679 D ShyBlackDiag: win#2 id=5528 type=3 pkg=com.ubercab.driver bounds=Rect(0, 386 - 131, 517) root=true len=0 platform=uber skip=short-text
+12-12 08:54:17.101 29679 29679 D ShyBlackDiag: win#4 id=5537 type=1 pkg=com.rapido.rider bounds=Rect(0, 0 - 1080, 2400) root=true len=357 platform=rapido skip=root
+12-12 08:54:17.101 29679 29679 D ShyBlackDiag: ocr-target#0 id=5537 type=1 pkg=com.rapido.rider platform=rapido bounds=WindowRect(left=0, top=0, right=1080, bottom=2400) root=true textLen=357 self=false
+12-12 08:54:17.106 29679 29679 D ShyBlackDiag: node-skip win=5528 pkg=com.ubercab.driver platform=uber len=0 bounds=Rect(0, 386 - 131, 517) reason=not-visible-ride-window
+12-12 08:54:17.117 29679 29679 D ShyBlackDiag: node-skip win=5537 pkg=com.rapido.rider platform=rapido len=357 bounds=Rect(0, 0 - 1080, 2400) reason=not-offer
+12-12 08:54:17.244 29679 29679 D ShyBlackDiag: node-skip win=5528 pkg=com.ubercab.driver platform=uber len=0 bounds=Rect(0, 386 - 131, 517) reason=not-visible-ride-window
+12-12 08:54:17.245 29679 29679 D ShyBlackDiag: node-skip win=5537 pkg=com.rapido.rider platform=rapido len=357 bounds=Rect(0, 0 - 1080, 2400) reason=not-offer
+12-12 08:54:17.594 29679 29679 D ShyBlackDiag: node-skip win=5528 pkg=com.ubercab.driver platform=uber len=0 bounds=Rect(0, 386 - 131, 517) reason=not-visible-ride-window
+12-12 08:54:17.595 29679 29679 D ShyBlackDiag: node-skip win=5537 pkg=com.rapido.rider platform=rapido len=352 bounds=Rect(0, 0 - 1080, 2400) reason=not-offer
+12-12 08:54:17.596 29679 29679 D ShyBlackDiag: ocr-start pkg=com.rapido.rider platform=rapido source=large-window crop=Rect(0, 1080 - 1080, 2400) masks=0
+12-12 08:54:17.597 29679 29679 D ShyBlackDiag: ocr-trigger trigger=event source=large-window window=5537 root=true crop=WindowRect(left=0, top=1080, right=1080, bottom=2400)
+12-12 08:54:17.642 29679 29679 D ShyBlackDiag: node-skip win=5528 pkg=com.ubercab.driver platform=uber len=0 bounds=Rect(0, 386 - 131, 517) reason=not-visible-ride-window
+12-12 08:54:17.644 29679 29679 D ShyBlackDiag: node-skip win=5537 pkg=com.rapido.rider platform=rapido len=352 bounds=Rect(0, 0 - 1080, 2400) reason=not-offer
+12-12 08:54:17.644 29679 29679 D ShyBlackDiag: ocr-trigger trigger=periodic source=large-window window=5537 root=true crop=WindowRect(left=0, top=1080, right=1080, bottom=2400)
+12-12 08:54:18.012 29679 29679 D ShyBlackDiag: node-skip win=5528 pkg=com.ubercab.driver platform=uber len=0 bounds=Rect(0, 386 - 131, 517) reason=not-visible-ride-window
+12-12 08:54:18.013 29679 29679 D ShyBlackDiag: node-skip win=5537 pkg=com.rapido.rider platform=rapido len=352 bounds=Rect(0, 0 - 1080, 2400) reason=not-offer
+12-12 08:54:18.014 29679 29679 D ShyBlackDiag: ocr-trigger trigger=event source=large-window window=5537 root=true crop=WindowRect(left=0, top=1080, right=1080, bottom=2400)
+12-12 08:54:18.108 29679 29679 D ShyBlackDiag: node-skip win=5528 pkg=com.ubercab.driver platform=uber len=0 bounds=Rect(0, 386 - 131, 517) reason=not-visible-ride-window
+12-12 08:54:18.109 29679 29679 D ShyBlackDiag: node-skip win=5537 pkg=com.rapido.rider platform=rapido len=352 bounds=Rect(0, 0 - 1080, 2400) reason=not-offer
+12-12 08:54:18.110 29679 29679 D ShyBlackDiag: ocr-trigger trigger=event source=large-window window=5537 root=true crop=WindowRect(left=0, top=1080, right=1080, bottom=2400)
+12-12 08:54:18.221 29679 29679 D ShyBlackDiag: node-skip win=5528 pkg=com.ubercab.driver platform=uber len=0 bounds=Rect(0, 386 - 131, 517) reason=not-visible-ride-window
+12-12 08:54:18.223 29679 29679 D ShyBlackDiag: node-skip win=5537 pkg=com.rapido.rider platform=rapido len=224 bounds=Rect(0, 0 - 1080, 2400) reason=not-offer
+12-12 08:54:18.225 29679 29679 D ShyBlackDiag: ocr-trigger trigger=event source=large-window window=5537 root=true crop=WindowRect(left=0, top=1080, right=1080, bottom=2400)
+12-12 08:54:18.259 29679 29679 D ShyBlackDiag: ocr-text [screen text redacted]
+12-12 08:54:18.286 29679 12200 D ShyBlackDiag: ocr-candidate pkg=com.rapido.rider platform=rapido len=156 confirm=false fare=null label=null offer=false
+12-12 08:54:18.287 29679 12200 D ShyBlackDiag: ocr-no-offer pkg=com.rapido.rider platform=rapido len=156 confirm=false
+12-12 08:54:18.366 29679 29679 D ShyBlackDiag: node-skip win=5528 pkg=com.ubercab.driver platform=uber len=0 bounds=Rect(0, 386 - 131, 517) reason=not-visible-ride-window
+12-12 08:54:18.367 29679 29679 D ShyBlackDiag: node-skip win=5537 pkg=com.rapido.rider platform=rapido len=98 bounds=Rect(0, 0 - 1080, 2400) reason=not-offer
+12-12 08:54:18.463 29679 29679 D ShyBlackDiag: node-skip win=5528 pkg=com.ubercab.driver platform=uber len=0 bounds=Rect(0, 386 - 131, 517) reason=not-visible-ride-window
+12-12 08:54:18.464 29679 29679 D ShyBlackDiag: node-skip win=5537 pkg=com.rapido.rider platform=rapido len=96 bounds=Rect(0, 0 - 1080, 2400) reason=not-offer
+12-12 08:54:18.612 29679 29679 D ShyBlackDiag: node-skip win=5528 pkg=com.ubercab.driver platform=uber len=0 bounds=Rect(0, 386 - 131, 517) reason=not-visible-ride-window
+12-12 08:54:18.614 29679 29679 D ShyBlackDiag: node-skip win=5537 pkg=com.rapido.rider platform=rapido len=352 bounds=Rect(0, 0 - 1080, 2400) reason=not-offer
+12-12 08:54:18.678 29679 29679 D ShyBlackDiag: node-skip win=5528 pkg=com.ubercab.driver platform=uber len=0 bounds=Rect(0, 386 - 131, 517) reason=not-visible-ride-window
+12-12 08:54:18.679 29679 29679 D ShyBlackDiag: node-skip win=5537 pkg=com.rapido.rider platform=rapido len=352 bounds=Rect(0, 0 - 1080, 2400) reason=not-offer

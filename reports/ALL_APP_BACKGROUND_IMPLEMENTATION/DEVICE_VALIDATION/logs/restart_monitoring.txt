@@ -1,0 +1,4 @@
+## OPERATOR restart monitoring (user-approved) at 2026-12-12T12:30:20.345Z
+2026-12-12T12:30:29Z ist=18:00:27 pid=28702 fgs=1 a11y_bound=1 wake=mWakefulness=Awake keyguard=isKeyguardShowing=false hb_age_ms=5377 batt=91 usb=true screen_ctx=on {"on.detection_node":27,"on.ride_event":2557,"locked.detection_node":1,"on.detection_ocr":2,"locked.ride_event":358}
+monitoring_status=running
+2026-12-12T12:30:33Z [after-restart] test_mode=true real_actions_allowed=false production_toggle=false real_dispatch_lines=0 => SAFE

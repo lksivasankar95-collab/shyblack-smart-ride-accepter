@@ -1,0 +1,40 @@
+captured_utc=2026-12-12T03:42:14Z
+ro.product.manufacturer=motorola
+ro.product.model=moto g57 power
+ro.build.version.release=17
+ro.build.version.sdk=37
+ro.build.display.id=A171WAAH.31-9-17
+    versionCode=16 minSdk=28 targetSdk=36
+    versionName=1.0.14
+    lastUpdateTime=2026-12-12 08:36:59
+    pkgFlags=[ DEBUGGABLE HAS_CODE ALLOW_CLEAR_USER_DATA ]
+enabled_a11y_has_shyblack=1
+a11y_bound_service_listed=1 (other apps' package names removed for privacy)
+fgs:  * ServiceRecord{a641a32 u0 com.shyblack.shyblack_smart_ride_accepter/.accessibility.ShyBlackAccessibilityService c:android}  * ServiceRecord{6776c96 u0 com.shyblack.shyblack_smart_ride_accepter/.service.MonitoringForegroundService c:com.shyblack.shyblack_smart_ride_accepter}  isForeground=true foregroundId=1001 types=0x40000000 foregroundNoti=Notification(channel=shyblack_monitoring shortcut=null contentView=null vibrate=null sound=null defaults=0 flags=ONGOING_EVENT|ONLY_ALERT_ONCE|NO_CLEAR|FOREGROUND_SERVICE color=0xff3bff8f category=service actions=2 vis=PRIVATE) 
+pid=29679
+ AC powered: false
+ USB powered: true
+ status: 2
+ level: 53
+ Capacity level: -1
+ status property: 2
+idle_whitelist=1
+appops_run_any_bg=RUN_ANY_IN_BACKGROUND: allow
+standby_bucket=5
+stay_on_while_plugged_in=0
+ mWakefulness=Awake
+ mHalInteractiveModeEnabled=true
+ mLightDeviceIdleMode=false
+ mDeviceIdleMode=false
+mWakefulness=1
+ mShowingDream=false mDreamingLockscreen=false
+ isKeyguardShowing=false
+foreground=other_app (not recorded)
+notif_perm= android.permission.POST_NOTIFICATIONS: granted=true, flags=[ USER_SET|USER_SENSITIVE_WHEN_GRANTED|USER_SENSITIVE_WHEN_DENIED]
+overlay=SYSTEM_ALERT_WINDOW: allow; time=+23m21s325ms ago; duration=+2s290ms
+ <boolean name="health_accessibility_connected" value="true" />
+ <boolean name="real_platform_actions_allowed" value="false" />
+ <boolean name="auto_accept_test_mode" value="true" />
+ <string name="monitoring_status">running</string>
+ <long name="service_heartbeat" value="1797046937974" />
+ <boolean name="automatic_acceptance_enabled" value="true" />

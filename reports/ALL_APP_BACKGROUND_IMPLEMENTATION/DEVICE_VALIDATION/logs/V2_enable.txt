@@ -1,0 +1,4 @@
+V2 enable_at=2026-12-12T04:08:29.400Z
+bound_at=2026-12-12T04:08:32Z after_poll=1
+setting_restored_exactly=yes
+pid=10429 fgs=1

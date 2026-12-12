@@ -7,6 +7,7 @@ import '../../core/providers.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/widgets/shy_widgets.dart';
 import '../../domain/entities/fare_decision.dart';
+import '../../domain/entities/offer_outcome.dart';
 import '../../domain/entities/ride_offer.dart';
 import '../../domain/entities/ride_platform.dart';
 import '../../core/compliance.dart';
@@ -195,6 +196,7 @@ class _HistoryCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final time = DateFormat('dd MMM • hh:mm a').format(offer.detectedAt);
+    final outcome = OfferOutcomeX.of(offer);
     return ShyCard(
       padding: const EdgeInsets.all(14),
       onTap: onTap,
@@ -260,26 +262,27 @@ class _HistoryCard extends StatelessWidget {
           Row(
             children: [
               Icon(
-                offer.driverConfirmation == DriverConfirmation.confirmed
-                    ? Icons.check_circle_rounded
-                    : offer.driverConfirmation == DriverConfirmation.dismissed
-                    ? Icons.remove_circle_outline_rounded
-                    : Icons.schedule_rounded,
+                outcomeIcon(outcome),
                 size: 13,
-                color: offer.driverConfirmation == DriverConfirmation.confirmed
+                color: outcome.isPlatformVerified
                     ? AppColors.neon
                     : AppColors.textMuted,
               ),
               const SizedBox(width: 5),
-              Text(
-                offer.driverConfirmation.label,
-                style: const TextStyle(
-                  fontSize: 9.5,
-                  color: AppColors.textMuted,
-                  fontWeight: FontWeight.w600,
+              Flexible(
+                child: Text(
+                  // Phase 1: what actually happened, from the canonical
+                  // outcome; never the driver-report placeholder.
+                  outcome.label,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    fontSize: 9.5,
+                    color: AppColors.textMuted,
+                    fontWeight: FontWeight.w600,
+                  ),
                 ),
               ),
-              const Spacer(),
+              const SizedBox(width: 6),
               Text(
                 '${(offer.confidence * 100).round()}% confidence',
                 style: const TextStyle(
@@ -309,10 +312,17 @@ class _OfferDetailsSheet extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final now = DateTime.now();
+    final outcome = OfferOutcomeX.of(offer, now: now);
+    final evidence = offer.evidence;
+    // S1: a platform-verified acceptance cannot be re-reported by hand.
     final canConfirm =
         offer.isEligible &&
+        !outcome.isPlatformVerified &&
         offer.driverConfirmation == DriverConfirmation.pending &&
-        !offer.isExpiredAt(DateTime.now());
+        !offer.isExpiredAt(now);
+    final decisionText = OutcomeReasonText.describe(evidence.decisionCode);
+    final actionText = OutcomeReasonText.describe(evidence.outcomeReason);
     return Container(
       decoration: const BoxDecoration(
         color: AppColors.surface,
@@ -369,7 +379,39 @@ class _OfferDetailsSheet extends StatelessWidget {
                 'dd MMM yyyy • hh:mm:ss a',
               ).format(offer.detectedAt),
             ),
-            _DetailRow(label: 'Eligibility', value: offer.eligibility.label),
+            _DetailRow(label: 'Outcome', value: outcome.label),
+            if (actionText != null)
+              _DetailRow(label: 'What happened', value: actionText),
+            _DetailRow(
+              label: 'Eligibility',
+              value: offer.isEligible
+                  ? 'Eligible (fare checks passed — not an acceptance)'
+                  : offer.eligibility.label,
+            ),
+            if (decisionText != null)
+              _DetailRow(label: 'Auto-accept decision', value: decisionText),
+            _DetailRow(
+              label: 'Pickup distance',
+              value: evidence.pickupDistanceKm != null
+                  ? '${evidence.pickupDistanceKm!.toStringAsFixed(1)} km'
+                  : (evidence.pickupStatus == null
+                        ? 'Not reported'
+                        : 'Not read (${evidence.pickupStatus})'),
+            ),
+            if (evidence.actionMethod != null)
+              _DetailRow(
+                label: 'Tap method',
+                value: evidence.actionMethod == 'node'
+                    ? 'Button click'
+                    : 'Screen gesture',
+              ),
+            if (evidence.verificationResult != null)
+              _DetailRow(
+                label: 'Verification',
+                value:
+                    '${evidence.verificationResult}'
+                    '${evidence.verificationSource == null ? '' : ' via ${evidence.verificationSource}'}',
+              ),
             _DetailRow(
               label: 'Detection confidence',
               value: '${(offer.confidence * 100).round()}%',
@@ -401,8 +443,8 @@ class _OfferDetailsSheet extends StatelessWidget {
                 value: offer.decisionReason!,
               ),
             _DetailRow(
-              label: 'Acceptance state',
-              value: offer.resolvedAcceptanceState().label,
+              label: 'Native state',
+              value: offer.acceptanceState.label,
             ),
             _DetailRow(
               label: 'Acceptance method',
@@ -413,7 +455,7 @@ class _OfferDetailsSheet extends StatelessWidget {
                       : 'None'),
             ),
             _DetailRow(
-              label: 'Driver confirmation',
+              label: 'Your report',
               value: offer.driverConfirmation.label,
             ),
             _DetailRow(
@@ -574,3 +616,16 @@ class _RangeChip extends StatelessWidget {
     );
   }
 }
+
+IconData outcomeIcon(OfferOutcome outcome) => switch (outcome) {
+  OfferOutcome.acceptedConfirmed => Icons.check_circle_rounded,
+  OfferOutcome.actionBlocked ||
+  OfferOutcome.actionFailed ||
+  OfferOutcome.notAccepted => Icons.block_rounded,
+  OfferOutcome.actionDispatched ||
+  OfferOutcome.platformResponsePending => Icons.touch_app_outlined,
+  OfferOutcome.verificationUnknown => Icons.help_outline_rounded,
+  OfferOutcome.driverDismissed => Icons.remove_circle_outline_rounded,
+  OfferOutcome.driverReportedAccepted => Icons.person_outline_rounded,
+  _ => Icons.schedule_rounded,
+};

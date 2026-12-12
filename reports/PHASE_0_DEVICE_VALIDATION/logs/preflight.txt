@@ -1,0 +1,49 @@
+2026-12-12T03:05:42Z
+List of devices attached
+ZN5224DQ2V             device product:mumba_gp model:moto_g57_power device:mumba transport_id:1
+
+ro.product.manufacturer=motorola
+ro.product.model=moto g57 power
+ro.build.version.release=17
+ro.build.version.sdk=37
+ro.build.fingerprint=motorola/mumba_gp/mumba:17/A171WAAH.31-9-17/933d2-e0dc5d:user/release-keys
+--- package
+    flags=0x0
+    versionCode=16 minSdk=28 targetSdk=36
+    versionName=1.0.14
+    flags=[ HAS_CODE ALLOW_CLEAR_USER_DATA ]
+    lastUpdateTime=2026-12-12 07:04:03
+      android.permission.SYSTEM_ALERT_WINDOW: granted=false, flags=[ USER_SET]
+--- a11y
+com.shyblack.shyblack_smart_ride_accepter/com.shyblack.shyblack_smart_ride_accepter.accessibility.ShyBlackAccessibilityService
+1
+     Bound services:{Service[label=ShyBlack Smart Ride Accepter, feedbackType[FEEDBACK_GENERIC], capabilities=161, eventTypes=[TYPE_VIEW_CLICKED, TYPE_WINDOW_STATE_CHANGED, TYPE_WINDOW_CONTENT_CHANGED, TYPE_VIEW_SCROLLED, TYPE_WINDOWS_CHANGED], notificationTimeout=0, requestA11yBtn=false]}
+     Enabled services:{{com.shyblack.shyblack_smart_ride_accepter/com.shyblack.shyblack_smart_ride_accepter.accessibility.ShyBlackAccessibilityService}}
+[installed accessibility-visible package list removed for privacy]
+--- appops
+SYSTEM_ALERT_WINDOW: allow; time=+1h26m17s36ms ago; duration=+88ms
+No operations.
+Default mode: allow
+--- perms
+      android.permission.POST_NOTIFICATIONS
+      android.permission.FOREGROUND_SERVICE
+      android.permission.RECEIVE_BOOT_COMPLETED
+      android.permission.FOREGROUND_SERVICE_SPECIAL_USE
+      android.permission.FOREGROUND_SERVICE: granted=true
+      android.permission.RECEIVE_BOOT_COMPLETED: granted=true
+      android.permission.FOREGROUND_SERVICE_SPECIAL_USE: granted=true
+      com.shyblack.shyblack_smart_ride_accepter.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION: granted=true
+      android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS: granted=true
+      android.permission.INTERNET: granted=true
+      android.permission.ACCESS_NETWORK_STATE: granted=true
+        android.permission.POST_NOTIFICATIONS: granted=true, flags=[ USER_SET|USER_SENSITIVE_WHEN_GRANTED|USER_SENSITIVE_WHEN_DENIED]
+--- battery
+user,com.shyblack.shyblack_smart_ride_accepter,10504
+RUN_ANY_IN_BACKGROUND: allow
+5
+--- services
+  * ServiceRecord{8c7ea76 u0 com.shyblack.shyblack_smart_ride_accepter/.accessibility.ShyBlackAccessibilityService c:android}
+--- ride apps
+com.rapido.rider     versionName=5.103.0
+com.ubercab.driver     versionName=4.608.10001
+com.olacabs.oladriver     versionName=9.9.2.7.2

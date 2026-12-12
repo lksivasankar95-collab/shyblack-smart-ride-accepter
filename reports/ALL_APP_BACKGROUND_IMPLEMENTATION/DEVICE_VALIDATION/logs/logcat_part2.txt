@@ -1,0 +1,16 @@
+--------- beginning of main
+12-12 18:00:18.621 28702 28702 I ShyBlackService: service-created status=starting restart=false
+12-12 18:01:00.063 28702 28702 I ShyBlackService: service-created status=starting restart=false
+12-12 18:01:01.650 28702 28702 I ShyBlackDiag: screen-state screen=off trigger=SCREEN_OFF monitoring=running
+12-12 18:01:52.114 28702 28702 I ShyBlackDiag: screen-state screen=locked trigger=SCREEN_ON monitoring=running
+12-12 18:02:50.095 28702 29730 I ShyBlackDiag: detect offerId=94022df2-3b06-47f3-88cd-fcbdfde9231f platform=rapido ocr=false farePaise=3100 minimumPaise=5000 pickupKm=0.7 pickupStatus=KNOWN_DISTANCE pickupSource=pair_order maxPickupKm=2.0 eligibility=ignored testMode=true expired=false actionTarget=true duplicate=false action=CONFIRM decision=false gate=not_reached dispatch=not_reached state=ineligible mode=manual screen=locked
+12-12 18:02:50.096 28702 29730 D ShyBlackTiming: platform=rapido eventToIdentifiedMs=91 identifiedToExtractedMs=10 extractedToDecidedMs=0 decidedToPersistedMs=11 totalMs=112
+12-12 18:02:50.109 28702 29730 I ShyBlackAutoAcceptTest: RESULT scenario=duplicate_tap_incident_no_real_taps platform=rapido farePaise=3100 confidence=0.7 eligibility=ignored decision=false dispatch=false gate=not_reached blocked=false duplicate=false recordId=94022df2-3b06-47f3-88cd-fcbdfde9231f
+12-12 18:02:53.271 28702 28702 I ShyBlackDiag: screen-state screen=off trigger=SCREEN_OFF monitoring=running
+12-12 18:02:55.519 28702 28702 I ShyBlackDiag: screen-state screen=on trigger=SCREEN_ON monitoring=running
+12-12 18:03:10.161 28702 29730 I ShyBlackDiag: detect offerId=732c69c7-c853-46fd-a460-366c5aa91661 platform=rapido ocr=false farePaise=3100 minimumPaise=5000 pickupKm=0.7 pickupStatus=KNOWN_DISTANCE pickupSource=pair_order maxPickupKm=2.0 eligibility=ignored testMode=true expired=false actionTarget=true duplicate=true action=CONFIRM decision=false gate=not_reached dispatch=not_reached state=ineligible mode=manual screen=on
+12-12 18:03:10.162 28702 29730 D ShyBlackTiming: platform=rapido eventToIdentifiedMs=35 identifiedToExtractedMs=13 extractedToDecidedMs=0 decidedToPersistedMs=9 totalMs=57
+12-12 18:03:10.174 28702 29730 I ShyBlackAutoAcceptTest: RESULT scenario=duplicate_tap_incident_no_real_taps platform=rapido farePaise=3100 confidence=0.7 eligibility=ignored decision=false dispatch=false gate=not_reached blocked=false duplicate=true recordId=732c69c7-c853-46fd-a460-366c5aa91661
+12-12 18:03:34.824 28702 29730 I ShyBlackDiag: detect offerId=5d47f9ce-88b4-4bb0-b4c5-e73a4d178c74 platform=rapido ocr=false farePaise=3100 minimumPaise=5000 pickupKm=0.6 pickupStatus=KNOWN_DISTANCE pickupSource=pair_order maxPickupKm=2.0 eligibility=ignored testMode=true expired=false actionTarget=true duplicate=true action=CONFIRM decision=false gate=not_reached dispatch=not_reached state=ineligible mode=manual screen=on
+12-12 18:03:34.825 28702 29730 D ShyBlackTiming: platform=rapido eventToIdentifiedMs=77 identifiedToExtractedMs=4 extractedToDecidedMs=0 decidedToPersistedMs=7 totalMs=88
+12-12 18:03:34.836 28702 29730 I ShyBlackAutoAcceptTest: RESULT scenario=duplicate_tap_incident_no_real_taps platform=rapido farePaise=3100 confidence=0.7 eligibility=ignored decision=false dispatch=false gate=not_reached blocked=false duplicate=true recordId=5d47f9ce-88b4-4bb0-b4c5-e73a4d178c74

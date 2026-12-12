@@ -1,14 +1,17 @@
 import '../../core/money.dart';
 import 'fare_decision.dart';
 import 'ride_platform.dart';
+import 'outcome_evidence.dart';
 
 enum DriverConfirmation { pending, confirmed, dismissed }
 
 extension DriverConfirmationX on DriverConfirmation {
   String get label => switch (this) {
-    DriverConfirmation.pending => 'Awaiting driver',
-    DriverConfirmation.confirmed => 'Driver accepted',
-    DriverConfirmation.dismissed => 'Driver dismissed',
+    // U1: this is only the driver's own report. It never describes what
+    // the app did; that is OfferOutcome.
+    DriverConfirmation.pending => 'No report from you',
+    DriverConfirmation.confirmed => 'You reported accepting',
+    DriverConfirmation.dismissed => 'You dismissed',
   };
 }
 
@@ -165,6 +168,7 @@ class RideOffer {
     this.dedupeKey = '',
     this.pickupAddress,
     this.dropAddress,
+    this.evidence = OutcomeEvidence.empty,
   });
 
   final String id;
@@ -194,6 +198,9 @@ class RideOffer {
   final String dedupeKey;
   final String? pickupAddress;
   final String? dropAddress;
+
+  /// Phase 2: native decision / dispatch / verification evidence (nullable).
+  final OutcomeEvidence evidence;
 
   static const Duration driverActionWindow = Duration(minutes: 2);
 
@@ -272,6 +279,7 @@ class RideOffer {
     String? dedupeKey,
     String? pickupAddress,
     String? dropAddress,
+    OutcomeEvidence? evidence,
   }) {
     return RideOffer(
       id: id ?? this.id,
@@ -302,6 +310,7 @@ class RideOffer {
       dedupeKey: dedupeKey ?? this.dedupeKey,
       pickupAddress: pickupAddress ?? this.pickupAddress,
       dropAddress: dropAddress ?? this.dropAddress,
+      evidence: evidence ?? this.evidence,
     );
   }
 
@@ -334,6 +343,7 @@ class RideOffer {
       'dedupe_key': dedupeKey,
       'pickup_address': pickupAddress,
       'drop_address': dropAddress,
+      ...evidence.toColumns(),
     };
   }
 
@@ -396,6 +406,7 @@ class RideOffer {
       dedupeKey: map['dedupe_key'] as String? ?? '',
       pickupAddress: map['pickup_address'] as String?,
       dropAddress: map['drop_address'] as String?,
+      evidence: OutcomeEvidence.fromColumns(map),
     );
   }
 

@@ -1,0 +1,10 @@
+2026-12-12T03:02:05Z
+Android Debug Bridge version 1.0.41
+List of devices attached
+
+
+=== Re-run after user reported USB debugging enabled ===
+2026-12-12T03:03:29Z
+List of devices attached
+
+Windows: only USB\VID_22B8&PID_2E82 (MTP-only interface) present; no ADB interface.

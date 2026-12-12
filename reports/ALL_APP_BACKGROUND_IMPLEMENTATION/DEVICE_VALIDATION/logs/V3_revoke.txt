@@ -1,0 +1,5 @@
+perm_before= android.permission.POST_NOTIFICATIONS: granted=true, flags=[ USER_SET|USER_SENSITIVE_WHEN_GRANTED|USER_SENSITIVE_WHEN_DENIED]
+pid_before=10429
+revoke_at=2026-12-12T04:09:01.028Z
+perm_after= android.permission.POST_NOTIFICATIONS: granted=false, flags=[ USER_SET|USER_SENSITIVE_WHEN_GRANTED|USER_SENSITIVE_WHEN_DENIED]
+pid_after=19431 fgs=1 a11y_bound=1
