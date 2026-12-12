@@ -57,37 +57,12 @@ class SettingsController extends AsyncNotifier<AppSettings> {
     await _persist(current.copyWith(upiProtectionEnabled: enabled));
   }
 
-  /// Saves the master auto-accept PREFERENCE and publishes the value read
-  /// back from storage, so the switch shows ON only after it persisted.
-  /// Execution stays gated separately (AutoAcceptStatus, native gate).
   Future<void> setAutomaticAcceptanceEnabled(bool enabled) async {
     final current = state.value;
     if (current == null) return;
-    await _persistAndReadBack(
-      current.copyWith(automaticAcceptanceEnabled: enabled),
-    );
-  }
-
-  /// Per-platform preference; never touches the other platforms.
-  Future<void> setPlatformAutoAccept(
-    RidePlatform platform,
-    bool enabled,
-  ) async {
-    final current = state.value;
-    if (current == null) return;
-    final next = {...current.autoAcceptPlatforms};
-    if (enabled) {
-      next.add(platform);
-    } else {
-      next.remove(platform);
-    }
-    await _persistAndReadBack(current.copyWith(autoAcceptPlatforms: next));
-  }
-
-  Future<void> _persistAndReadBack(AppSettings next) async {
-    final repository = await ref.read(settingsRepositoryProvider.future);
-    await repository.save(next);
-    state = AsyncData(await repository.load());
+    // Saves the driver's choice in the original flag. Whether ShyBlack may
+    // execute is decided natively (ComplianceGate), never here.
+    await _persist(current.copyWith(automaticAcceptanceEnabled: enabled));
   }
 
   Future<void> setSecurePackages(Iterable<String> packages) async {

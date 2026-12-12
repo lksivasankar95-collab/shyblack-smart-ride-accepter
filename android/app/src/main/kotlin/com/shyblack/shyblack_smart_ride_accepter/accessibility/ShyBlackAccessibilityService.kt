@@ -1519,18 +1519,13 @@ class ShyBlackAccessibilityService : AccessibilityService() {
 
         val testMode = settings.autoAcceptTestMode
         // Fix 3: Uber is MANUAL-only; Rapido/Ola follow the confirmed switch.
-        val productionFlag = PlatformLimits.productionFlag(
-            globalProductionEnabled = settings.automaticAcceptanceEnabled,
-            platformEnabled = platform in settings.platforms,
-            platformAutoAcceptEnabled = store.isAutoAcceptPreferred(platform),
-        )
         val platformProductionEnabled = PlatformInteractionPolicy.productionEnabledFor(
             platform,
-            productionFlag,
+            settings.automaticAcceptanceEnabled,
         )
         val interactionMode = PlatformInteractionPolicy.mode(
             platform = platform,
-            productionEnabled = productionFlag,
+            productionEnabled = settings.automaticAcceptanceEnabled,
             testMode = testMode,
         )
         val decisionEnabled = AutoAcceptPolicy.decisionEnabled(
@@ -1613,7 +1608,7 @@ class ShyBlackAccessibilityService : AccessibilityService() {
             pickupExceeds = pickupExceeds,
             testMode = testMode,
             platformAutoSupported = PlatformInteractionPolicy.autoSupported(platform),
-            productionEnabled = productionFlag,
+            productionEnabled = settings.automaticAcceptanceEnabled,
         )
         // H3: the persisted state reflects only what is known before any
         // dispatch. Attempt/execution/blocked states are recorded afterwards.
@@ -3088,13 +3083,7 @@ class ShyBlackAccessibilityService : AccessibilityService() {
             testRealActionsAllowed = settings.realPlatformActionsAllowed,
             productionEnabled = PlatformInteractionPolicy.productionEnabledFor(
                 platform,
-                // Re-read at dispatch: switching a platform OFF blocks a
-                // pending action for that platform immediately.
-                PlatformLimits.productionFlag(
-                    globalProductionEnabled = settings.automaticAcceptanceEnabled,
-                    platformEnabled = platform in settings.platforms,
-                    platformAutoAcceptEnabled = store.isAutoAcceptPreferred(platform),
-                ),
+                settings.automaticAcceptanceEnabled,
             ),
         )
 

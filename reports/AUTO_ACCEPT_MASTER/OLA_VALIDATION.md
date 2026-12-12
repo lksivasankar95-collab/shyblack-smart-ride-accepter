@@ -7,3 +7,5 @@
 | Genuine Ola offers on the device in this session | NOT VERIFIED | 0 Ola lines in the 20:34–20:40 capture; the driver was working Rapido. Detection code was not modified by this task |
 | Execution authorization | BLOCKED | ComplianceGate false |
 | Actual acceptance independently confirmed | BLOCKED | No authorized execution path |
+
+> **Superseded 2026-12-12:** per-platform auto-accept flags were removed at the owner's request. See `CORRECTION_ORIGINAL_FLAG.md`.

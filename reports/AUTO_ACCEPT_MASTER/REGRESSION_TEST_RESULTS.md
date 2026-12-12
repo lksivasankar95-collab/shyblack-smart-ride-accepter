@@ -34,3 +34,5 @@ All existing detection, eligibility, fare, pickup, duplicate, notification, Hist
   - preference OFF at dispatch blocks a pending action.
 
 Existing coverage reused (unchanged): duplicate (`OfferDedupePolicyTest`, `DuplicateTapIncidentTest`), stale (`DispatchFreshnessPolicy` tests, `RapidoAcceptanceFixTest`), wrong button (`ActionLabelPolicy` tests), independent confirmation (`AcceptanceConfirmationPolicy` tests, `ConfirmationWindowPolicyTest`).
+
+> **Superseded 2026-12-12:** per-platform auto-accept flags were removed at the owner's request. See `CORRECTION_ORIGINAL_FLAG.md`.

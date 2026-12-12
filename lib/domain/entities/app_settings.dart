@@ -16,7 +16,6 @@ class AppSettings {
     this.securePackages = defaultSecurePackages,
     this.upiProtectionEnabled = true,
     this.automaticAcceptanceEnabled = false,
-    this.autoAcceptPlatforms = const {},
   });
 
   static const double defaultMinimumFare = 50;
@@ -56,17 +55,7 @@ class AppSettings {
   final double confidenceThreshold;
   final Set<String> securePackages;
   final bool upiProtectionEnabled;
-
-  /// The driver's master auto-accept PREFERENCE (confirmed dialog). It is
-  /// not an execution state: execution also needs the platform preference,
-  /// production mode and platform authorization (see auto_accept_status.dart).
   final bool automaticAcceptanceEnabled;
-
-  /// Per-platform auto-accept preferences (independent; default none).
-  final Set<RidePlatform> autoAcceptPlatforms;
-
-  bool isAutoAcceptPreferred(RidePlatform platform) =>
-      autoAcceptPlatforms.contains(platform);
 
   bool isPlatformEnabled(RidePlatform platform) =>
       enabledPlatforms.contains(platform);
@@ -87,7 +76,6 @@ class AppSettings {
     Set<String>? securePackages,
     bool? upiProtectionEnabled,
     bool? automaticAcceptanceEnabled,
-    Set<RidePlatform>? autoAcceptPlatforms,
   }) {
     return AppSettings(
       minimumFare: minimumFare ?? this.minimumFare,
@@ -100,7 +88,6 @@ class AppSettings {
       upiProtectionEnabled: upiProtectionEnabled ?? this.upiProtectionEnabled,
       automaticAcceptanceEnabled:
           automaticAcceptanceEnabled ?? this.automaticAcceptanceEnabled,
-      autoAcceptPlatforms: autoAcceptPlatforms ?? this.autoAcceptPlatforms,
     );
   }
 

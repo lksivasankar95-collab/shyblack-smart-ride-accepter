@@ -55,7 +55,10 @@ void main() {
     tearDown(() => dir.delete(recursive: true));
 
     test(
-      'an existing opt-in is not honoured; history and fare floor are kept',
+      // Changed 2026-12-12 (owner correction): the original flag is the
+      // driver's editable choice again; execution stays blocked natively
+      // (ComplianceHardBlockTest). Previously the choice was discarded.
+      'the original flag keeps the stored choice; history and fare floor are kept',
       () async {
         // A database written by the 2026-12-11 build: opt-in stored as true.
         var db = await AppDatabase.open(
@@ -95,21 +98,28 @@ void main() {
           factory: databaseFactoryFfi,
         );
         final settings = await SqliteSettingsRepository(db).load();
-        expect(settings.automaticAcceptanceEnabled, isFalse);
+        expect(settings.automaticAcceptanceEnabled, isTrue);
         expect(settings.minimumFare, 50);
         expect(settings.maxPickupDistanceKm, 2);
         expect(await SqliteRideOfferRepository(db).query(), hasLength(3));
 
-        // Saving any settings can never write an opt-in back.
-        await SqliteSettingsRepository(
-          db,
-        ).save(settings.copyWith(automaticAcceptanceEnabled: true));
-        final stored = await db.query(
-          'settings',
-          where: 'key = ?',
-          whereArgs: ['automatic_acceptance_enabled'],
-        );
-        expect(stored.single['value'], 'false');
+        // Switching OFF and ON is written to the original key only.
+        for (final value in [false, true]) {
+          await SqliteSettingsRepository(
+            db,
+          ).save(settings.copyWith(automaticAcceptanceEnabled: value));
+          final stored = await db.query(
+            'settings',
+            where: 'key = ?',
+            whereArgs: ['automatic_acceptance_enabled'],
+          );
+          expect(stored.single['value'], value.toString());
+        }
+        // Exactly one auto-accept setting exists.
+        final keys = (await db.query('settings'))
+            .map((row) => row['key'] as String)
+            .where((key) => key.contains('accept'));
+        expect(keys, ['automatic_acceptance_enabled']);
         await db.close();
       },
     );

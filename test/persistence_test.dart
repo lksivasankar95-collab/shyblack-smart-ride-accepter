@@ -79,38 +79,34 @@ void main() {
       expect(settings.automaticAcceptanceEnabled, isFalse);
     });
 
-    // Behaviour change 2026-12-12 (auto-accept master, owner request): the
-    // switch is the driver's PREFERENCE and persists again. Execution is
-    // still blocked by the gate (auto_accept_config_test.dart,
-    // ComplianceHardBlockTest). Earlier the same day it could not persist.
-    test(
-      'production auto accept preference persists independently of the gate',
-      () async {
-        await settingsRepository.save(
-          const AppSettings(automaticAcceptanceEnabled: true),
-        );
-        expect(
-          (await settingsRepository.load()).automaticAcceptanceEnabled,
-          isTrue,
-        );
-        await settingsRepository.save(
-          const AppSettings(automaticAcceptanceEnabled: false),
-        );
-        expect(
-          (await settingsRepository.load()).automaticAcceptanceEnabled,
-          isFalse,
-        );
-      },
-    );
+    // Behaviour change 2026-12-12 (owner correction): the original flag is
+    // editable again and persists ON and OFF. Execution is still blocked by
+    // the native ComplianceGate (ComplianceHardBlockTest).
+    test('production auto accept original flag persists ON and OFF', () async {
+      await settingsRepository.save(
+        const AppSettings(automaticAcceptanceEnabled: true),
+      );
+      expect(
+        (await settingsRepository.load()).automaticAcceptanceEnabled,
+        isTrue,
+      );
+      await settingsRepository.save(
+        const AppSettings(automaticAcceptanceEnabled: false),
+      );
+      expect(
+        (await settingsRepository.load()).automaticAcceptanceEnabled,
+        isFalse,
+      );
+    });
 
-    test('a legacy stored opt-in is never read as a preference', () async {
+    test('a stored choice in the original key is read back as-is', () async {
       await database.insert('settings', {
         'key': 'automatic_acceptance_enabled',
         'value': 'true',
       }, conflictAlgorithm: ConflictAlgorithm.replace);
       expect(
         (await settingsRepository.load()).automaticAcceptanceEnabled,
-        isFalse,
+        isTrue,
       );
     });
 

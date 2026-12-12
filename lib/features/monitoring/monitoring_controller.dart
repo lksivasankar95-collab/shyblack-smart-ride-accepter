@@ -250,8 +250,8 @@ class MonitoringController extends Notifier<MonitoringState> {
     int pushSeqBefore,
   ) async {
     if (snapshot.productionAutoAcceptEnabled) return;
-    // Without platform authorization native execution is always OFF, which
-    // says nothing about the driver's preference: never clear it then.
+    // Without platform authorization native execution is always OFF; that
+    // is the gate, not the driver switching off, so keep the stored choice.
     if (!kPlatformAcceptanceAuthorized) return;
     if (_pushesInFlight > 0 || _pushSeq != pushSeqBefore) return;
     final current = ref.read(settingsProvider).value;
@@ -286,7 +286,6 @@ class MonitoringController extends Notifier<MonitoringState> {
         securePackages: settings.securePackages,
         upiProtectionEnabled: settings.upiProtectionEnabled,
         automaticAcceptanceEnabled: settings.automaticAcceptanceEnabled,
-        autoAcceptPlatforms: settings.autoAcceptPlatforms,
       ),
     );
     await bridge.setOverlayEnabled(settings.overlayEnabled);

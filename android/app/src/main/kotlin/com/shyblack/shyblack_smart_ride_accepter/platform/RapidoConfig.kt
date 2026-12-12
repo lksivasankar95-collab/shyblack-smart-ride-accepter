@@ -8,10 +8,9 @@ package com.shyblack.shyblack_smart_ride_accepter.platform
  * other than [RidePlatform.RAPIDO].
  *
  * - [enabled]: Rapido is in the driver's enabled platforms (existing toggle).
- * - [autoAcceptEnabled]: Rapido's own auto-accept opt-in. Default OFF, and
- *   there is deliberately no UI or intent that sets it. Even if set, real
- *   dispatch still needs the build-level [ComplianceGate] (OFF: no platform
- *   authorization) and the global production switch.
+ * - Auto-accept is NOT configured here: the single original flag
+ *   `automatic_acceptance_enabled` (MonitoringSettings) applies to all
+ *   platforms, behind the build-level [ComplianceGate].
  * - [minimumFarePaise] / [maxPickupDistanceKm]: Rapido's own limits,
  *   default ₹50 and 2.0 km (owner decision); invalid values fall back.
  * - [duplicateProtection] and [acceptanceConfirmationRequired] are always
@@ -19,7 +18,6 @@ package com.shyblack.shyblack_smart_ride_accepter.platform
  */
 data class RapidoConfig(
     val enabled: Boolean,
-    val autoAcceptEnabled: Boolean = false,
     val minimumFarePaise: Long = DEFAULT_MINIMUM_FARE_PAISE,
     val maxPickupDistanceKm: Double = DEFAULT_MAX_PICKUP_KM,
 ) {
@@ -35,12 +33,10 @@ data class RapidoConfig(
         /** Builds a config from stored raw values; invalid values use the defaults. */
         fun fromStored(
             enabled: Boolean,
-            autoAcceptEnabled: Boolean,
             minimumFarePaise: Long?,
             maxPickupDistanceKm: Double?,
         ) = RapidoConfig(
             enabled = enabled,
-            autoAcceptEnabled = autoAcceptEnabled,
             minimumFarePaise = minimumFarePaise
                 ?.takeIf { it in 1L..MAX_MINIMUM_FARE_PAISE }
                 ?: DEFAULT_MINIMUM_FARE_PAISE,
@@ -65,18 +61,4 @@ object PlatformLimits {
     } else {
         Limits(globalMinimumFarePaise, globalMaxPickupDistanceKm)
     }
-
-    /**
-     * The production auto-accept flag as it reaches the platform policies
-     * (2026-12-12, auto-accept master): the master switch AND the platform is
-     * selected AND that platform's own auto-accept preference. Each platform
-     * reads only its own preference, so Rapido, Uber and Ola are independent.
-     * The compliance gate, test mode and dispatch authorization are still
-     * applied downstream by every policy; this flag never grants execution.
-     */
-    fun productionFlag(
-        globalProductionEnabled: Boolean,
-        platformEnabled: Boolean,
-        platformAutoAcceptEnabled: Boolean,
-    ): Boolean = globalProductionEnabled && platformEnabled && platformAutoAcceptEnabled
 }

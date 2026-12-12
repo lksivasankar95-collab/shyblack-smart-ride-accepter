@@ -185,6 +185,6 @@ logcat. Real-device validation under the lock cannot use the History screen. Evi
 - Release APK BLOCKED: signing env vars absent; stale `app-release.apk` (2026-12-11 23:11) in build/ is not current.
 
 ## Auto-accept configuration (2026-12-12)
-- FIXED: the Automatic acceptance switch was read-only (gate applied to the preference). Now the master and the Rapido/Uber/Ola switches are editable preferences, persisted in SQLite (`automatic_acceptance_preference`, `auto_accept_platforms`) and mirrored natively (`<platform>_auto_accept_enabled`). Execution is still blocked by ComplianceGate; the UI shows "Preference ON · Execution BLOCKED".
-- Uber/Ola now need their own per-platform opt-in (previously the master alone).
-- Open: on-device UI toggle/restart check not yet done (owner action); release signing still unconfigured.
+- FIXED: the single original flag `automatic_acceptance_enabled` (Settings → Automatic acceptance) is editable and persists again. Its stored choice is no longer ANDed with the gate. Native execution still receives false while ComplianceGate is off; the UI shows "Execution BLOCKED".
+- Per-platform auto-accept flags (00824f2, and Rapido's from 9db2d1c) were REMOVED at the owner's request. Do not reintroduce them; exactly one auto-accept setting exists.
+- Open: on-device UI toggle/restart check (owner action); release signing unconfigured.

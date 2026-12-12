@@ -15,3 +15,5 @@ REAL DEVICE (ZN5224DQ2V, Rapido Captain live). Build `e0a472fc…` installed wit
 | Rapido auto-accept switch editable on device | NOT VERIFIED | Needs the owner to use the Settings screen. Claude does not tap the live phone (in active use with Rapido). UNIT/widget: PASS |
 | ON/OFF survives app restart on device | NOT VERIFIED | Same reason. UNIT (SQLite reopen): PASS |
 | Actual acceptance independently confirmed | BLOCKED | No authorized execution path |
+
+> **Superseded 2026-12-12:** per-platform auto-accept flags were removed at the owner's request. See `CORRECTION_ORIGINAL_FLAG.md`.

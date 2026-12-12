@@ -187,45 +187,35 @@ class RapidoAcceptanceFixTest {
         val d = RapidoConfig(enabled = true)
         assertEquals(5_000L, d.minimumFarePaise)
         assertEquals(2.0, d.maxPickupDistanceKm, 0.0)
-        assertFalse(d.autoAcceptEnabled)
         assertTrue(d.duplicateProtection)
         assertTrue(d.acceptanceConfirmationRequired)
     }
 
     @Test
     fun invalidStoredRapidoValuesFallBackToDefaults() {
-        val c = RapidoConfig.fromStored(true, false, minimumFarePaise = 0L, maxPickupDistanceKm = Double.NaN)
+        val c = RapidoConfig.fromStored(true, minimumFarePaise = 0L, maxPickupDistanceKm = Double.NaN)
         assertEquals(RapidoConfig.DEFAULT_MINIMUM_FARE_PAISE, c.minimumFarePaise)
         assertEquals(RapidoConfig.DEFAULT_MAX_PICKUP_KM, c.maxPickupDistanceKm, 0.0)
-        val stored = RapidoConfig.fromStored(true, false, 7_500L, 3.5)
+        val stored = RapidoConfig.fromStored(true, 7_500L, 3.5)
         assertEquals(7_500L, stored.minimumFarePaise)
         assertEquals(3.5, stored.maxPickupDistanceKm, 0.0)
     }
 
     @Test
     fun rapidoLimitsNeverReachUberOrOla() {
-        val custom = RapidoConfig(enabled = true, autoAcceptEnabled = true, minimumFarePaise = 9_900L, maxPickupDistanceKm = 0.5)
+        val custom = RapidoConfig(enabled = true, minimumFarePaise = 9_900L, maxPickupDistanceKm = 0.5)
         for (p in listOf(RidePlatform.UBER, RidePlatform.OLA)) {
             assertEquals(PlatformLimits.Limits(4_200L, 2.0), PlatformLimits.forPlatform(p, 4_200L, 2.0, custom))
         }
         assertEquals(PlatformLimits.Limits(9_900L, 0.5), PlatformLimits.forPlatform(RidePlatform.RAPIDO, 4_200L, 2.0, custom))
     }
 
-    @Test
-    fun rapidoNeedsItsOwnOptInAndToBeEnabled() {
-        // master, platform selected, platform preference: all three needed.
-        assertFalse(PlatformLimits.productionFlag(true, true, false))
-        assertFalse(PlatformLimits.productionFlag(true, false, true))
-        assertFalse(PlatformLimits.productionFlag(false, true, true))
-        assertTrue(PlatformLimits.productionFlag(true, true, true))
-    }
-
     // ---- unauthorized dispatch ----
 
     @Test
-    fun everyRapidoOptInStillCannotDispatchWithoutPlatformAuthorization() {
+    fun originalFlagOnStillCannotDispatchRapidoWithoutPlatformAuthorization() {
         assertFalse(ComplianceGate.PLATFORM_ACCEPTANCE_AUTHORIZED)
-        val flag = PlatformLimits.productionFlag(true, true, true)
+        val flag = true // the original automatic_acceptance_enabled switched ON
         assertFalse(PlatformInteractionPolicy.productionEnabledFor(RidePlatform.RAPIDO, flag))
         assertFalse(AutoAcceptPolicy.realActionsAuthorized(testMode = false, testRealActionsAllowed = false, productionEnabled = flag))
         assertFalse(

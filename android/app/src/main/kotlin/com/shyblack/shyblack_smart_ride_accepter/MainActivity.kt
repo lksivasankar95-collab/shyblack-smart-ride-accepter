@@ -179,13 +179,6 @@ class MainActivity : FlutterActivity() {
                     automaticAcceptance,
                     maxPickupDistanceKm,
                 )
-                // Per-platform auto-accept PREFERENCES (independent).
-                store.saveAutoAcceptPlatforms(
-                    (call.argument<List<*>>("autoAcceptPlatforms") ?: emptyList<Any>())
-                        .mapNotNull { it as? String }
-                        .mapNotNull { RidePlatform.fromWireName(it) }
-                        .toSet(),
-                )
                 ShyBlackAccessibilityService.refreshEventFilter()
                 refreshServiceIfRunning()
                 result.success(null)
@@ -508,11 +501,6 @@ class MainActivity : FlutterActivity() {
         }
         val payload = JSONObject()
             .put("productionAutoAcceptEnabled", settings.automaticAcceptanceEnabled)
-            .put("complianceAuthorized", ComplianceGate.PLATFORM_ACCEPTANCE_AUTHORIZED)
-            .put(
-                "autoAcceptPreferences",
-                JSONArray(RidePlatform.entries.filter { store.isAutoAcceptPreferred(it) }.map { it.wireName }),
-            )
             .put("testMode", settings.autoAcceptTestMode)
             .put("testDecisionEnabled", settings.autoAcceptDecisionEnabled)
             .put("realPlatformActionsAllowed", settings.realPlatformActionsAllowed)

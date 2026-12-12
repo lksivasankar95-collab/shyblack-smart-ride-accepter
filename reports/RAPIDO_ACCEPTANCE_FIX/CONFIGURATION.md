@@ -22,3 +22,5 @@ Invalid stored values (≤ 0, NaN, > ₹10,000, > 50 km) fall back to the defaul
 The Rapido minimum is now **₹50**, while the app's global minimum (used by Uber and Ola) is still **₹42** on the test phone. Rapido offers from ₹42.00 to ₹49.99 are now **ignored**. The Flutter "Fare settings" screen still shows the global ₹42 and does not yet show the Rapido values; this is a known UI gap, not fixed here because of scope.
 
 > **Update 2026-12-12 (AUTO_ACCEPT_MASTER):** `rapidoAutoAcceptEnabled` is now set from the in-app Settings switch "Rapido auto-accept" (preference only; execution still blocked by ComplianceGate). See `reports/AUTO_ACCEPT_MASTER/CONFIGURATION_IMPLEMENTATION.md`.
+
+> **Superseded 2026-12-12:** per-platform auto-accept flags were removed at the owner's request. See `CORRECTION_ORIGINAL_FLAG.md`.

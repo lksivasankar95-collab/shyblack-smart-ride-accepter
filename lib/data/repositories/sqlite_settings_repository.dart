@@ -3,15 +3,11 @@ import 'package:sqflite/sqflite.dart';
 import '../../domain/entities/app_settings.dart';
 import '../../domain/entities/ride_platform.dart';
 import '../../domain/repositories/settings_repository.dart';
-import '../../core/compliance.dart';
 
 class SqliteSettingsRepository implements SettingsRepository {
   SqliteSettingsRepository(this._db);
 
   final Database _db;
-
-  static const autoAcceptPreferenceKey = 'automatic_acceptance_preference';
-  static const autoAcceptPlatformsKey = 'auto_accept_platforms';
 
   @override
   Future<AppSettings> load() async {
@@ -52,13 +48,10 @@ class SqliteSettingsRepository implements SettingsRepository {
       overlayEnabled: values['overlay_enabled'] != 'false',
       securePackages: securePackages,
       upiProtectionEnabled: values['upi_protection_enabled'] != 'false',
-      // 2026-12-12 (auto-accept master): the driver's preferences live in
-      // their own keys. The legacy 'automatic_acceptance_enabled' value from
-      // an older build is never read back as a preference.
-      automaticAcceptanceEnabled: values[autoAcceptPreferenceKey] == 'true',
-      autoAcceptPlatforms: PlatformRegistry.fromCsv(
-        values[autoAcceptPlatformsKey],
-      ),
+      // The original flag stores the driver's choice as-is. Execution is
+      // gated separately (native ComplianceGate), not by hiding the choice.
+      automaticAcceptanceEnabled:
+          values['automatic_acceptance_enabled'] == 'true',
     );
   }
 
@@ -85,15 +78,8 @@ class SqliteSettingsRepository implements SettingsRepository {
       );
       put('upi_protection_enabled', settings.upiProtectionEnabled.toString());
       put(
-        autoAcceptPreferenceKey,
-        settings.automaticAcceptanceEnabled.toString(),
-      );
-      put(autoAcceptPlatformsKey, settings.autoAcceptPlatforms.csv);
-      // Legacy execution flag: still gated by the build compliance switch.
-      put(
         'automatic_acceptance_enabled',
-        (kPlatformAcceptanceAuthorized && settings.automaticAcceptanceEnabled)
-            .toString(),
+        settings.automaticAcceptanceEnabled.toString(),
       );
       await batch.commit(noResult: true);
     });

@@ -26,3 +26,5 @@ Effective production flag per platform (native, `PlatformLimits.productionFlag`)
 Dart: `lib/core/auto_accept_status.dart` (new), `lib/domain/entities/app_settings.dart`, `lib/data/repositories/sqlite_settings_repository.dart`, `lib/features/fare_settings/settings_controller.dart`, `lib/features/settings/settings_page.dart`, `lib/features/dashboard/dashboard_page.dart`, `lib/features/monitoring/monitoring_controller.dart`, `lib/core/services/native_bridge.dart`.
 Kotlin: `platform/RapidoConfig.kt` (`PlatformLimits.productionFlag`), `database/DetectionStore.kt` (`isAutoAcceptPreferred`, `saveAutoAcceptPlatforms`), `MainActivity.kt` (sync + debug dump fields), `accessibility/ShyBlackAccessibilityService.kt` (two call sites).
 Tests: `test/auto_accept_config_test.dart` (new, 13), `test/persistence_test.dart` (2 tests updated, see `REGRESSION_TEST_RESULTS.md`), `PlatformAutoAcceptConfigTest.kt` (new, 6), `RapidoAcceptanceFixTest.kt` (productionFlag calls updated).
+
+> **Superseded 2026-12-12:** per-platform auto-accept flags were removed at the owner's request. See `CORRECTION_ORIGINAL_FLAG.md`.

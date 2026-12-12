@@ -16,3 +16,5 @@ Root cause of the read-only switch: the 2026-12-12 hard block was applied to the
 | 10 | Second-device installation readiness documented | **PASS** (`reports/RAPIDO_ACCEPTANCE_FIX/SECOND_DEVICE_TEST_PLAN.md`, still valid; add: Settings → Automatic acceptance + per-platform switches show "Preference ON · Execution BLOCKED") |
 
 Automatic acceptance is **not** working and is not claimed. Turning a switch ON records a preference only.
+
+> **Superseded 2026-12-12:** per-platform auto-accept flags were removed at the owner's request. See `CORRECTION_ORIGINAL_FLAG.md`.
