@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../core/compliance.dart';
 import '../../core/dependencies.dart';
 import '../../core/services/native_bridge.dart';
 import '../../domain/entities/app_settings.dart';
@@ -249,6 +250,9 @@ class MonitoringController extends Notifier<MonitoringState> {
     int pushSeqBefore,
   ) async {
     if (snapshot.productionAutoAcceptEnabled) return;
+    // Without platform authorization native execution is always OFF, which
+    // says nothing about the driver's preference: never clear it then.
+    if (!kPlatformAcceptanceAuthorized) return;
     if (_pushesInFlight > 0 || _pushSeq != pushSeqBefore) return;
     final current = ref.read(settingsProvider).value;
     if (current == null || !current.automaticAcceptanceEnabled) return;
@@ -282,6 +286,7 @@ class MonitoringController extends Notifier<MonitoringState> {
         securePackages: settings.securePackages,
         upiProtectionEnabled: settings.upiProtectionEnabled,
         automaticAcceptanceEnabled: settings.automaticAcceptanceEnabled,
+        autoAcceptPlatforms: settings.autoAcceptPlatforms,
       ),
     );
     await bridge.setOverlayEnabled(settings.overlayEnabled);

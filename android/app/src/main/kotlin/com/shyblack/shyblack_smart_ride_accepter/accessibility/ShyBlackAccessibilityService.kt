@@ -1520,9 +1520,9 @@ class ShyBlackAccessibilityService : AccessibilityService() {
         val testMode = settings.autoAcceptTestMode
         // Fix 3: Uber is MANUAL-only; Rapido/Ola follow the confirmed switch.
         val productionFlag = PlatformLimits.productionFlag(
-            platform = platform,
             globalProductionEnabled = settings.automaticAcceptanceEnabled,
-            rapido = rapidoConfig,
+            platformEnabled = platform in settings.platforms,
+            platformAutoAcceptEnabled = store.isAutoAcceptPreferred(platform),
         )
         val platformProductionEnabled = PlatformInteractionPolicy.productionEnabledFor(
             platform,
@@ -3088,10 +3088,12 @@ class ShyBlackAccessibilityService : AccessibilityService() {
             testRealActionsAllowed = settings.realPlatformActionsAllowed,
             productionEnabled = PlatformInteractionPolicy.productionEnabledFor(
                 platform,
+                // Re-read at dispatch: switching a platform OFF blocks a
+                // pending action for that platform immediately.
                 PlatformLimits.productionFlag(
-                    platform = platform,
                     globalProductionEnabled = settings.automaticAcceptanceEnabled,
-                    rapido = store.loadRapidoConfig(settings),
+                    platformEnabled = platform in settings.platforms,
+                    platformAutoAcceptEnabled = store.isAutoAcceptPreferred(platform),
                 ),
             ),
         )

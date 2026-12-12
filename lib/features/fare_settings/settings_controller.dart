@@ -5,7 +5,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/dependencies.dart';
 import '../../domain/entities/app_settings.dart';
 import '../../domain/entities/ride_platform.dart';
-import '../../core/compliance.dart';
 
 class SettingsController extends AsyncNotifier<AppSettings> {
   @override
@@ -58,16 +57,37 @@ class SettingsController extends AsyncNotifier<AppSettings> {
     await _persist(current.copyWith(upiProtectionEnabled: enabled));
   }
 
+  /// Saves the master auto-accept PREFERENCE and publishes the value read
+  /// back from storage, so the switch shows ON only after it persisted.
+  /// Execution stays gated separately (AutoAcceptStatus, native gate).
   Future<void> setAutomaticAcceptanceEnabled(bool enabled) async {
     final current = state.value;
     if (current == null) return;
-    // Compliance: enabling is impossible while no platform authorization
-    // exists; disabling always works immediately.
-    await _persist(
-      current.copyWith(
-        automaticAcceptanceEnabled: kPlatformAcceptanceAuthorized && enabled,
-      ),
+    await _persistAndReadBack(
+      current.copyWith(automaticAcceptanceEnabled: enabled),
     );
+  }
+
+  /// Per-platform preference; never touches the other platforms.
+  Future<void> setPlatformAutoAccept(
+    RidePlatform platform,
+    bool enabled,
+  ) async {
+    final current = state.value;
+    if (current == null) return;
+    final next = {...current.autoAcceptPlatforms};
+    if (enabled) {
+      next.add(platform);
+    } else {
+      next.remove(platform);
+    }
+    await _persistAndReadBack(current.copyWith(autoAcceptPlatforms: next));
+  }
+
+  Future<void> _persistAndReadBack(AppSettings next) async {
+    final repository = await ref.read(settingsRepositoryProvider.future);
+    await repository.save(next);
+    state = AsyncData(await repository.load());
   }
 
   Future<void> setSecurePackages(Iterable<String> packages) async {

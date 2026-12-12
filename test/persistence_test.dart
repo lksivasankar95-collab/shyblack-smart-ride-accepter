@@ -1,7 +1,6 @@
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:shyblack_smart_ride_accepter/core/compliance.dart';
 import 'package:shyblack_smart_ride_accepter/core/database/app_database.dart';
 import 'package:shyblack_smart_ride_accepter/data/repositories/sqlite_ride_offer_repository.dart';
 import 'package:shyblack_smart_ride_accepter/data/repositories/sqlite_settings_repository.dart';
@@ -80,17 +79,19 @@ void main() {
       expect(settings.automaticAcceptanceEnabled, isFalse);
     });
 
-    // Behaviour change 2026-12-12 (owner decision, gate OFF): an opt-in can
-    // no longer persist. (2026-12-11 to 2026-12-12 it persisted.)
+    // Behaviour change 2026-12-12 (auto-accept master, owner request): the
+    // switch is the driver's PREFERENCE and persists again. Execution is
+    // still blocked by the gate (auto_accept_config_test.dart,
+    // ComplianceHardBlockTest). Earlier the same day it could not persist.
     test(
-      'production auto accept opt-in cannot persist with the gate off',
+      'production auto accept preference persists independently of the gate',
       () async {
         await settingsRepository.save(
           const AppSettings(automaticAcceptanceEnabled: true),
         );
         expect(
           (await settingsRepository.load()).automaticAcceptanceEnabled,
-          isFalse,
+          isTrue,
         );
         await settingsRepository.save(
           const AppSettings(automaticAcceptanceEnabled: false),
@@ -102,14 +103,14 @@ void main() {
       },
     );
 
-    test('a stored opt-in follows the build compliance switch', () async {
+    test('a legacy stored opt-in is never read as a preference', () async {
       await database.insert('settings', {
         'key': 'automatic_acceptance_enabled',
         'value': 'true',
       }, conflictAlgorithm: ConflictAlgorithm.replace);
       expect(
         (await settingsRepository.load()).automaticAcceptanceEnabled,
-        kPlatformAcceptanceAuthorized,
+        isFalse,
       );
     });
 

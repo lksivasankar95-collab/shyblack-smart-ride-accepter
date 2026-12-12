@@ -9,7 +9,9 @@ import '../fare_settings/fare_settings_page.dart';
 import '../permissions/permissions_page.dart';
 import '../pickup_distance/pickup_distance_settings_page.dart';
 import '../upi_safety/upi_safety_page.dart';
+import '../../core/auto_accept_status.dart';
 import '../../core/compliance.dart';
+import '../../domain/entities/ride_platform.dart';
 
 class SettingsPage extends ConsumerWidget {
   const SettingsPage({super.key});
@@ -171,65 +173,90 @@ class SettingsPage extends ConsumerWidget {
                     ),
                     // Production auto accept: OFF by default, enabled only
                     // through this confirmed dialog (safety invariant).
+                    // 2026-12-12 auto-accept master: the switch is the
+                    // driver's PREFERENCE and is always editable. Execution
+                    // is shown separately and stays BLOCKED without
+                    // platform authorization (native ComplianceGate).
                     _SwitchTile(
+                      key: const Key('auto-accept-master'),
                       icon: Icons.bolt_rounded,
                       title: 'Automatic acceptance',
-                      subtitle: Disclosures.autoAcceptDisabled,
-                      value:
-                          kPlatformAcceptanceAuthorized &&
-                          settings.automaticAcceptanceEnabled,
-                      // Build-level hard block (2026-12-12): with no platform
-                      // authorization the switch cannot be turned on at all.
-                      onChanged: !kPlatformAcceptanceAuthorized
-                          ? null
-                          : (value) async {
-                              if (!value) {
-                                await ref
-                                    .read(settingsProvider.notifier)
-                                    .setAutomaticAcceptanceEnabled(false);
-                                return;
-                              }
-                              final confirmed = await showDialog<bool>(
-                                context: context,
-                                builder: (dialogContext) => AlertDialog(
-                                  title: const Text(
-                                    'Enable automatic acceptance?',
-                                  ),
-                                  content: const Text(
-                                    'ShyBlack will tap Accept or Confirm on eligible '
-                                    'Rapido and Ola offers without asking you. Uber '
-                                    'stays manual: ShyBlack highlights Match and you '
-                                    'tap it. Offers below your minimum fare, '
-                                    'beyond your pickup limit, or with an unreadable '
-                                    'pickup distance are never accepted. Ride '
-                                    'platforms may not permit automated acceptance '
-                                    'and could restrict your account. You can turn '
-                                    'this off at any time.',
-                                  ),
-                                  actions: [
-                                    TextButton(
-                                      onPressed: () => Navigator.of(
-                                        dialogContext,
-                                      ).pop(false),
-                                      child: const Text('CANCEL'),
-                                    ),
-                                    FilledButton(
-                                      onPressed: () =>
-                                          Navigator.of(dialogContext).pop(true),
-                                      child: const Text('ENABLE'),
-                                    ),
-                                  ],
-                                ),
-                              );
-                              if (confirmed != true) return;
-                              await ref
-                                  .read(nativeBridgeProvider)
-                                  .armAutomaticAcceptance();
-                              await ref
-                                  .read(settingsProvider.notifier)
-                                  .setAutomaticAcceptanceEnabled(true);
-                            },
+                      subtitle: kPlatformAcceptanceAuthorized
+                          ? 'Master switch for the platforms below'
+                          : 'Preference ${settings.automaticAcceptanceEnabled ? 'ON' : 'OFF'} · '
+                                'Execution BLOCKED: platform authorization required',
+                      value: settings.automaticAcceptanceEnabled,
+                      onChanged: (value) async {
+                        if (!value) {
+                          await ref
+                              .read(settingsProvider.notifier)
+                              .setAutomaticAcceptanceEnabled(false);
+                          return;
+                        }
+                        final confirmed = await showDialog<bool>(
+                          context: context,
+                          builder: (dialogContext) => AlertDialog(
+                            title: const Text('Enable automatic acceptance?'),
+                            content: Text(
+                              kPlatformAcceptanceAuthorized
+                                  ? 'ShyBlack will tap Accept on eligible offers '
+                                        'of the platforms you switch on below. Uber '
+                                        'stays manual. Offers below your minimum '
+                                        'fare, beyond your pickup limit, or with an '
+                                        'unreadable pickup distance are never '
+                                        'accepted. Ride platforms may not permit '
+                                        'automated acceptance and could restrict your '
+                                        'account. You can turn this off at any time.'
+                                  : 'This saves your preference only. No ride '
+                                        'platform has authorized automated acceptance, '
+                                        'so execution stays BLOCKED: ShyBlack will not '
+                                        'tap Accept, Match or Confirm. You keep '
+                                        'accepting offers yourself from the '
+                                        'notification.',
+                            ),
+                            actions: [
+                              TextButton(
+                                onPressed: () =>
+                                    Navigator.of(dialogContext).pop(false),
+                                child: const Text('CANCEL'),
+                              ),
+                              FilledButton(
+                                onPressed: () =>
+                                    Navigator.of(dialogContext).pop(true),
+                                child: const Text('ENABLE'),
+                              ),
+                            ],
+                          ),
+                        );
+                        if (confirmed != true) return;
+                        await ref
+                            .read(nativeBridgeProvider)
+                            .armAutomaticAcceptance();
+                        await ref
+                            .read(settingsProvider.notifier)
+                            .setAutomaticAcceptanceEnabled(true);
+                      },
                     ),
+                    for (final platform in RidePlatform.values) ...[
+                      const Divider(
+                        height: 1,
+                        indent: 62,
+                        color: AppColors.border,
+                      ),
+                      _SwitchTile(
+                        key: Key('auto-accept-${platform.name}'),
+                        icon: Icons.touch_app_outlined,
+                        title: '${platform.label} auto-accept',
+                        subtitle: AutoAcceptStatus.of(
+                          settings,
+                          platform,
+                        ).summary,
+                        value: settings.isAutoAcceptPreferred(platform),
+                        onChanged: (value) => ref
+                            .read(settingsProvider.notifier)
+                            .setPlatformAutoAccept(platform, value),
+                      ),
+                    ],
                   ],
                 ),
               ),
@@ -411,6 +438,7 @@ class SettingsPage extends ConsumerWidget {
 
 class _SwitchTile extends StatelessWidget {
   const _SwitchTile({
+    super.key,
     required this.icon,
     required this.title,
     required this.subtitle,

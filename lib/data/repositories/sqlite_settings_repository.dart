@@ -10,6 +10,9 @@ class SqliteSettingsRepository implements SettingsRepository {
 
   final Database _db;
 
+  static const autoAcceptPreferenceKey = 'automatic_acceptance_preference';
+  static const autoAcceptPlatformsKey = 'auto_accept_platforms';
+
   @override
   Future<AppSettings> load() async {
     final rows = await _db.query('settings');
@@ -49,10 +52,13 @@ class SqliteSettingsRepository implements SettingsRepository {
       overlayEnabled: values['overlay_enabled'] != 'false',
       securePackages: securePackages,
       upiProtectionEnabled: values['upi_protection_enabled'] != 'false',
-      // Compliance: a stored 'true' from an older build is never honoured.
-      automaticAcceptanceEnabled:
-          kPlatformAcceptanceAuthorized &&
-          values['automatic_acceptance_enabled'] == 'true',
+      // 2026-12-12 (auto-accept master): the driver's preferences live in
+      // their own keys. The legacy 'automatic_acceptance_enabled' value from
+      // an older build is never read back as a preference.
+      automaticAcceptanceEnabled: values[autoAcceptPreferenceKey] == 'true',
+      autoAcceptPlatforms: PlatformRegistry.fromCsv(
+        values[autoAcceptPlatformsKey],
+      ),
     );
   }
 
@@ -78,6 +84,12 @@ class SqliteSettingsRepository implements SettingsRepository {
         (settings.securePackages.toList()..sort()).join(','),
       );
       put('upi_protection_enabled', settings.upiProtectionEnabled.toString());
+      put(
+        autoAcceptPreferenceKey,
+        settings.automaticAcceptanceEnabled.toString(),
+      );
+      put(autoAcceptPlatformsKey, settings.autoAcceptPlatforms.csv);
+      // Legacy execution flag: still gated by the build compliance switch.
       put(
         'automatic_acceptance_enabled',
         (kPlatformAcceptanceAuthorized && settings.automaticAcceptanceEnabled)

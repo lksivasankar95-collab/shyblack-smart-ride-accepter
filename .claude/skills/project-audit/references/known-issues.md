@@ -183,3 +183,8 @@ logcat. Real-device validation under the lock cannot use the History screen. Evi
 - FIXED R2: Rapido "₹⏎1.4 km" is no longer read as ₹1.40 (`FareExtractor`, Rapido only).
 - REAL DEVICE: the Rapido Accept target is a clickable `View` with empty text and desc (label from its child), found uniquely. Real dispatch stays BLOCKED (ComplianceGate). No official Rapido acceptance interface exists; Rapido Captain has a native Auto Accept setting.
 - Release APK BLOCKED: signing env vars absent; stale `app-release.apk` (2026-12-11 23:11) in build/ is not current.
+
+## Auto-accept configuration (2026-12-12)
+- FIXED: the Automatic acceptance switch was read-only (gate applied to the preference). Now the master and the Rapido/Uber/Ola switches are editable preferences, persisted in SQLite (`automatic_acceptance_preference`, `auto_accept_platforms`) and mirrored natively (`<platform>_auto_accept_enabled`). Execution is still blocked by ComplianceGate; the UI shows "Preference ON · Execution BLOCKED".
+- Uber/Ola now need their own per-platform opt-in (previously the master alone).
+- Open: on-device UI toggle/restart check not yet done (owner action); release signing still unconfigured.

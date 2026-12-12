@@ -422,6 +422,28 @@ class DetectionStore private constructor(context: Context) {
      * RAPIDO FIRST: Rapido's own limits and opt-in. Absent or invalid stored
      * values fall back to the RapidoConfig defaults (₹50, 2.0 km, auto OFF).
      */
+    /** The driver's own auto-accept preference for [platform] (default OFF). */
+    @Synchronized
+    fun isAutoAcceptPreferred(platform: RidePlatform): Boolean =
+        prefs.getBoolean(autoAcceptKey(platform), false)
+
+    /**
+     * Stores the per-platform preferences pushed by Flutter. Every platform is
+     * written explicitly, so a platform missing from [platforms] is OFF.
+     * Preferences only: execution stays behind ComplianceGate.
+     */
+    @Synchronized
+    fun saveAutoAcceptPlatforms(platforms: Set<RidePlatform>) {
+        val editor = prefs.edit()
+        for (platform in RidePlatform.entries) {
+            editor.putBoolean(autoAcceptKey(platform), platform in platforms)
+        }
+        editor.commit()
+    }
+
+    private fun autoAcceptKey(platform: RidePlatform): String =
+        "${platform.wireName}_auto_accept_enabled"
+
     fun loadRapidoConfig(settings: MonitoringSettings = loadSettings()): RapidoConfig =
         RapidoConfig.fromStored(
             enabled = RidePlatform.RAPIDO in settings.platforms,

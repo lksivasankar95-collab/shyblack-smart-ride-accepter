@@ -174,6 +174,7 @@ class NativeBridge {
     required Set<String> securePackages,
     required bool upiProtectionEnabled,
     bool automaticAcceptanceEnabled = false,
+    Set<RidePlatform> autoAcceptPlatforms = const {},
   }) async {
     if (!_isAndroid) return;
     await _invokeChecked('syncSettings', {
@@ -186,6 +187,9 @@ class NativeBridge {
       'securePackages': securePackages.toList(growable: false),
       'upiProtectionEnabled': upiProtectionEnabled,
       'automaticAcceptanceEnabled': automaticAcceptanceEnabled,
+      'autoAcceptPlatforms': autoAcceptPlatforms
+          .map((platform) => platform.name)
+          .toList(),
     });
   }
 

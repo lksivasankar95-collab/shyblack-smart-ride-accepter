@@ -207,18 +207,17 @@ class RapidoAcceptanceFixTest {
         val custom = RapidoConfig(enabled = true, autoAcceptEnabled = true, minimumFarePaise = 9_900L, maxPickupDistanceKm = 0.5)
         for (p in listOf(RidePlatform.UBER, RidePlatform.OLA)) {
             assertEquals(PlatformLimits.Limits(4_200L, 2.0), PlatformLimits.forPlatform(p, 4_200L, 2.0, custom))
-            assertTrue(PlatformLimits.productionFlag(p, true, RapidoConfig(enabled = false)))
-            assertFalse(PlatformLimits.productionFlag(p, false, custom))
         }
         assertEquals(PlatformLimits.Limits(9_900L, 0.5), PlatformLimits.forPlatform(RidePlatform.RAPIDO, 4_200L, 2.0, custom))
     }
 
     @Test
     fun rapidoNeedsItsOwnOptInAndToBeEnabled() {
-        assertFalse(PlatformLimits.productionFlag(RidePlatform.RAPIDO, true, rapido))
-        assertFalse(PlatformLimits.productionFlag(RidePlatform.RAPIDO, true, RapidoConfig(enabled = false, autoAcceptEnabled = true)))
-        assertFalse(PlatformLimits.productionFlag(RidePlatform.RAPIDO, false, rapido.copy(autoAcceptEnabled = true)))
-        assertTrue(PlatformLimits.productionFlag(RidePlatform.RAPIDO, true, rapido.copy(autoAcceptEnabled = true)))
+        // master, platform selected, platform preference: all three needed.
+        assertFalse(PlatformLimits.productionFlag(true, true, false))
+        assertFalse(PlatformLimits.productionFlag(true, false, true))
+        assertFalse(PlatformLimits.productionFlag(false, true, true))
+        assertTrue(PlatformLimits.productionFlag(true, true, true))
     }
 
     // ---- unauthorized dispatch ----
@@ -226,7 +225,7 @@ class RapidoAcceptanceFixTest {
     @Test
     fun everyRapidoOptInStillCannotDispatchWithoutPlatformAuthorization() {
         assertFalse(ComplianceGate.PLATFORM_ACCEPTANCE_AUTHORIZED)
-        val flag = PlatformLimits.productionFlag(RidePlatform.RAPIDO, true, rapido.copy(autoAcceptEnabled = true))
+        val flag = PlatformLimits.productionFlag(true, true, true)
         assertFalse(PlatformInteractionPolicy.productionEnabledFor(RidePlatform.RAPIDO, flag))
         assertFalse(AutoAcceptPolicy.realActionsAuthorized(testMode = false, testRealActionsAllowed = false, productionEnabled = flag))
         assertFalse(

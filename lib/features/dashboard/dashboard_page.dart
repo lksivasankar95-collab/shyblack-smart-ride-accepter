@@ -19,6 +19,7 @@ import '../platform_selection/platform_selection_page.dart';
 import '../settings/settings_page.dart';
 import '../upi_safety/upi_safety_page.dart';
 import '../../core/compliance.dart';
+import '../../core/auto_accept_status.dart';
 
 class DashboardPage extends ConsumerWidget {
   const DashboardPage({super.key});
@@ -84,8 +85,12 @@ class DashboardPage extends ConsumerWidget {
                 InfoBanner(
                   icon: Icons.bolt_rounded,
                   color: AppColors.danger,
-                  message:
-                      'Production auto accept is ON. Eligible offers will be accepted automatically.',
+                  // Never claim acceptance while execution is blocked.
+                  message: AutoAcceptStatus.anyExecutionAllowed(settings!)
+                      ? 'Production auto accept is ON. Eligible offers will be accepted automatically.'
+                      : 'Auto-accept preference is ON, but execution is BLOCKED: '
+                            'platform authorization required. No offer is accepted '
+                            'automatically.',
                   actionLabel: 'TURN OFF',
                   onAction: () async {
                     await ref

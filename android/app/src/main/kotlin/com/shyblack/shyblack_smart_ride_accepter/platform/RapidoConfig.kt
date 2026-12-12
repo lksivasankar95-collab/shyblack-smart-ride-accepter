@@ -67,17 +67,16 @@ object PlatformLimits {
     }
 
     /**
-     * The production auto-accept flag as it reaches the platform policies.
-     * Rapido additionally needs its own opt-in; other platforms are unchanged.
-     * The compliance gate is still applied downstream by every policy.
+     * The production auto-accept flag as it reaches the platform policies
+     * (2026-12-12, auto-accept master): the master switch AND the platform is
+     * selected AND that platform's own auto-accept preference. Each platform
+     * reads only its own preference, so Rapido, Uber and Ola are independent.
+     * The compliance gate, test mode and dispatch authorization are still
+     * applied downstream by every policy; this flag never grants execution.
      */
     fun productionFlag(
-        platform: RidePlatform,
         globalProductionEnabled: Boolean,
-        rapido: RapidoConfig,
-    ): Boolean = if (platform == RidePlatform.RAPIDO) {
-        globalProductionEnabled && rapido.enabled && rapido.autoAcceptEnabled
-    } else {
-        globalProductionEnabled
-    }
+        platformEnabled: Boolean,
+        platformAutoAcceptEnabled: Boolean,
+    ): Boolean = globalProductionEnabled && platformEnabled && platformAutoAcceptEnabled
 }
