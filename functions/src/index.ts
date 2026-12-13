@@ -10,6 +10,7 @@ import Razorpay from "razorpay";
 import * as autopay from "./core/autopay";
 import type { GatewayPayment } from "./core/common";
 import * as svc from "./core/service";
+import { diagnoseSignatureMismatch } from "./core/signatures";
 import { FirestoreStore } from "./firestoreStore";
 
 initializeApp();
@@ -195,6 +196,34 @@ export const getEntitlement = onCall(callOpts, (req) =>
   guarded(() => svc.getEntitlement(deps(), requireUid(req), req.data?.sessionId)),
 );
 
+/**
+ * Non-sensitive delivery facts for diagnosing signature failures: event name,
+ * Razorpay event id, signature header presence and length, body size. Never
+ * logs the secret, the signature value or the payload.
+ */
+function webhookDiagnostics(
+  req: { rawBody?: Buffer; get(name: string): string | undefined },
+  result: string,
+) {
+  let event = "unparsed";
+  try {
+    const e = JSON.parse((req.rawBody ?? Buffer.alloc(0)).toString()) as { event?: unknown };
+    if (typeof e.event === "string") event = e.event.slice(0, 60);
+  } catch {
+    // keep "unparsed"
+  }
+  const sig = req.get("x-razorpay-signature");
+  return {
+    result,
+    event,
+    eventId: (req.get("x-razorpay-event-id") ?? "").slice(0, 40),
+    signaturePresent: typeof sig === "string" && sig.length > 0,
+    signatureLength: typeof sig === "string" ? sig.length : 0,
+    signatureIsHex: typeof sig === "string" && /^[0-9a-f]+$/.test(sig),
+    bodyBytes: req.rawBody?.length ?? 0,
+  };
+}
+
 export const razorpayWebhook = onRequest(
   { region: REGION, secrets: callableSecrets },
   async (req, res) => {
@@ -203,12 +232,15 @@ export const razorpayWebhook = onRequest(
       return;
     }
     try {
-      const r = await svc.handleWebhook(
-        deps(),
-        req.rawBody,
-        req.get("x-razorpay-signature"),
-        req.get("x-razorpay-event-id"),
-      );
+      const d = deps();
+      const signature = req.get("x-razorpay-signature");
+      const r = await svc.handleWebhook(d, req.rawBody, signature, req.get("x-razorpay-event-id"));
+      const diag: Record<string, unknown> = webhookDiagnostics(req, r.result);
+      if (r.result === "invalid_signature" && typeof signature === "string") {
+        // Label only (e.g. "dashboard_secret_differs"); never secret data.
+        diag.diagnosis = diagnoseSignatureMismatch(req.rawBody, signature, d.webhookSecret, d.keySecret);
+      }
+      logger.info("Webhook delivery", diag);
       res.status(r.httpStatus).json({ result: r.result });
     } catch (e) {
       logger.error("Webhook processing failed", { error: String(e) });

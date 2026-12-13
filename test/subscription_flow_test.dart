@@ -75,6 +75,7 @@ SubscriptionStatus statusOf({
   Map<String, Object?>? renewal,
   bool manualAllowed = true,
   bool debitPending = false,
+  List<Map<String, Object?>> history = const [],
 }) => SubscriptionStatus.fromMap({
   'entitled': entitled,
   'reason': reason,
@@ -91,6 +92,7 @@ SubscriptionStatus statusOf({
   },
   'priceInr': 69,
   'testMode': true,
+  'history': history,
 });
 
 class FakeApi implements SubscriptionApi {
@@ -382,6 +384,77 @@ void main() {
         expect(checkout.opened, isEmpty);
       },
     );
+
+    testWidgets('payment history: verified, failed and unverified are distinct', (
+      tester,
+    ) async {
+      final t = DateTime.now().millisecondsSinceEpoch;
+      api.status = statusOf(
+        entitled: true,
+        sub: 'active',
+        manualAllowed: false,
+        expiresAt: DateTime.now().add(const Duration(hours: 20)),
+        history: [
+          {
+            'kind': 'one_time',
+            'amountInr': 69,
+            'status': 'captured',
+            'verified': true,
+            'updatedAt': t,
+          },
+          {
+            'kind': 'mandate_auth',
+            'amountInr': 69,
+            'status': 'failed',
+            'verified': false,
+            'updatedAt': t - 1000,
+          },
+          {
+            'kind': 'one_time',
+            'amountInr': 69,
+            'status': 'captured',
+            'verified': false,
+            'updatedAt': t - 2000,
+          },
+        ],
+      );
+      await pumpPage(tester);
+      final history = find.byKey(const Key('payment_history'));
+      await tester.scrollUntilVisible(history, 200);
+      expect(
+        find.descendant(
+          of: history,
+          matching: find.textContaining('Verified · 24 h granted'),
+        ),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(of: history, matching: find.textContaining('Failed')),
+        findsOneWidget,
+      );
+      // A captured status without the server's verified flag is never shown as verified.
+      expect(
+        find.descendant(
+          of: history,
+          matching: find.textContaining('not yet verified'),
+        ),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(
+          of: history,
+          matching: find.textContaining('AutoPay set-up · ₹69'),
+        ),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('no payments: empty history, nothing claimed', (tester) async {
+      await pumpPage(tester);
+      final empty = find.byKey(const Key('payment_history_empty'));
+      await tester.scrollUntilVisible(empty, 200);
+      expect(empty, findsOneWidget);
+    });
 
     testWidgets('active: countdown, expiry, manual payment blocked', (
       tester,

@@ -26,7 +26,7 @@ import {
   type Deps,
   type GatewayPayment,
 } from "./common";
-import { verifyCheckoutSignature, verifyWebhookSignature } from "./signatures";
+import { checkWebhookSignature, verifyCheckoutSignature } from "./signatures";
 import type { Tx } from "./store";
 import { signEntitlementToken } from "./token";
 
@@ -427,8 +427,14 @@ export async function handleWebhook(
   signature: unknown,
   eventId: unknown,
 ): Promise<{ httpStatus: number; result: string }> {
-  if (!verifyWebhookSignature(rawBody, signature, d.webhookSecret)) {
-    return { httpStatus: 400, result: "invalid_signature" };
+  const check = checkWebhookSignature(rawBody, signature, d.webhookSecret);
+  if (check !== "ok") {
+    // Distinct results per stage; all are 400 so Razorpay keeps retrying
+    // (an old retry can never prove the current secret, see diagnostics).
+    return {
+      httpStatus: check === "secret_not_configured" ? 500 : 400,
+      result: check === "signature_mismatch" ? "invalid_signature" : check,
+    };
   }
   let event: {
     event?: string;
@@ -493,6 +499,11 @@ export async function handleWebhook(
           ? "pending" : "unknown_order";
       } else if (type === "payment.failed") {
         result = await applyFailedPayment(tx, d, pay.order_id, pay);
+      } else if (type === "refund.failed") {
+        // Access was already removed when the refund was created (fail
+        // closed). A failed refund is recorded for manual review and does
+        // NOT restore access automatically.
+        result = await markRefundFailed(tx, d, pay.order_id, pay.id);
       } else if (
         type === "refund.created" || type === "refund.processed" ||
         type === "payment.dispute.created"
@@ -507,6 +518,19 @@ export async function handleWebhook(
     audit(tx, d, { type: "webhook", event: type, eventId: id, result });
     return { httpStatus: 200, result };
   });
+}
+
+async function markRefundFailed(
+  tx: Tx,
+  d: Deps,
+  orderId: string,
+  paymentId: string,
+): Promise<string> {
+  const doc = await tx.get<PaymentDoc>(C.payments, orderId);
+  if (!doc || doc.paymentId !== paymentId) return "unknown_payment";
+  tx.set(C.payments, orderId, { ...doc, refundFailedAt: d.now(), updatedAt: d.now() });
+  audit(tx, d, { type: "refund_failed_review", uid: doc.uid, orderId, paymentId });
+  return "refund_failed_review";
 }
 
 /**

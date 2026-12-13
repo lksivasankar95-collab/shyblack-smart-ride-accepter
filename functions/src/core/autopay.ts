@@ -562,6 +562,47 @@ export interface SubscriptionStatus {
   priceInr: number;
   /** True while the backend uses Razorpay test keys (no real money). */
   testMode: boolean;
+  /** Most recent payment attempts, newest first (no ids or payment details). */
+  history: PaymentHistoryItem[];
+}
+
+export interface PaymentHistoryItem {
+  kind: "one_time" | "mandate_auth" | "autopay_renewal";
+  amountInr: number;
+  status: PaymentDoc["status"];
+  /** True only when the backend verified the payment and granted a period. */
+  verified: boolean;
+  periodEnd: number | null;
+  updatedAt: number;
+}
+
+export const HISTORY_LIMIT = 10;
+
+async function paymentHistory(d: Deps, uid: string): Promise<PaymentHistoryItem[]> {
+  const ids = await d.store.listIdsWhere(C.payments, "uid", uid);
+  const docs = await d.store.runTransaction(async (tx) => {
+    const out: PaymentDoc[] = [];
+    for (const id of ids) {
+      const doc = await tx.get<PaymentDoc>(C.payments, id);
+      if (doc && doc.uid === uid) out.push(doc);
+    }
+    return out;
+  });
+  return docs
+    // Orders whose checkout never started are not shown as payments.
+    .filter((p) => p.status !== "created")
+    .sort((a, b) => b.updatedAt - a.updatedAt)
+    .slice(0, HISTORY_LIMIT)
+    .map((p) => ({
+      kind: p.kind ?? "one_time",
+      amountInr: p.amount / 100,
+      status: p.status,
+      // Captured and granted by the backend (checkout signature + Razorpay
+      // fetch, or a signature-verified webhook). Client callbacks never count.
+      verified: p.status === "captured" && p.entitlementGranted,
+      periodEnd: p.periodEnd,
+      updatedAt: p.updatedAt,
+    }));
 }
 
 export async function getSubscriptionStatus(
@@ -595,6 +636,7 @@ export async function getSubscriptionStatus(
     manualPayment: { allowed: false, blockedReason: "session", autopayDebitPending: false },
     priceInr: PRICE_PAISE / 100,
     testMode: d.keyId.startsWith("rzp_test_"),
+    history: [],
   };
   // A revoked or foreign session sees nothing about the account.
   if (!sessionOk) return base;
@@ -632,5 +674,6 @@ export async function getSubscriptionStatus(
       blockedReason: active ? "already_active" : null,
       autopayDebitPending: debitPending,
     },
+    history: await paymentHistory(d, uid),
   };
 }

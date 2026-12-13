@@ -37,6 +37,7 @@ class SubscriptionStatus {
     required this.autopayDebitPending,
     required this.priceInr,
     this.testMode = false,
+    this.history = const [],
   });
 
   factory SubscriptionStatus.fromMap(Map<String, Object?> map) {
@@ -79,6 +80,11 @@ class SubscriptionStatus {
       autopayDebitPending: manual['autopayDebitPending'] == true,
       priceInr: _int(map['priceInr']) ?? 69,
       testMode: map['testMode'] == true,
+      history: [
+        for (final h
+            in (map['history'] is List ? map['history'] as List : const []))
+          PaymentHistoryItem.fromMap(asStringMap(h)),
+      ],
     );
   }
 
@@ -112,6 +118,9 @@ class SubscriptionStatus {
   final bool autopayDebitPending;
   final int priceInr;
   final bool testMode;
+
+  /// Recent payment attempts from the server, newest first.
+  final List<PaymentHistoryItem> history;
 
   bool get sessionRevoked => reason == 'session_revoked';
 
@@ -287,3 +296,51 @@ const kVerificationUnavailableMessage =
     'Subscription verification is unavailable right now. Automatic '
     'acceptance stays blocked until your subscription is verified. Check '
     'your connection and tap Retry.';
+
+/// One server-reported payment attempt (no ids or payment details).
+@immutable
+class PaymentHistoryItem {
+  const PaymentHistoryItem({
+    required this.kind,
+    required this.amountInr,
+    required this.status,
+    required this.verified,
+    required this.updatedAt,
+    this.periodEnd,
+  });
+
+  factory PaymentHistoryItem.fromMap(Map<String, Object?> map) =>
+      PaymentHistoryItem(
+        kind: _str(map['kind']) ?? 'one_time',
+        amountInr: _int(map['amountInr']) ?? 0,
+        status: _str(map['status']) ?? 'unknown',
+        // Only the backend's own flag counts; never inferred from status text.
+        verified: map['verified'] == true,
+        updatedAt:
+            _time(map['updatedAt']) ?? DateTime.fromMillisecondsSinceEpoch(0),
+        periodEnd: _time(map['periodEnd']),
+      );
+
+  final String kind;
+  final int amountInr;
+  final String status;
+  final bool verified;
+  final DateTime updatedAt;
+  final DateTime? periodEnd;
+
+  String get kindLabel => switch (kind) {
+    'mandate_auth' => 'AutoPay set-up',
+    'autopay_renewal' => 'AutoPay renewal',
+    _ => 'One-time payment',
+  };
+
+  String get statusLabel => switch (status) {
+    'captured' when verified => 'Verified · 24 h granted',
+    'captured' => 'Received · not yet verified',
+    'pending' => 'Pending · not verified',
+    'failed' => 'Failed',
+    'refunded' => 'Refunded · access removed',
+    'disputed' => 'Disputed · access removed',
+    _ => status,
+  };
+}

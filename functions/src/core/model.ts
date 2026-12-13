@@ -45,6 +45,8 @@ export interface PaymentDoc {
   periodStart: number | null;
   periodEnd: number | null;
   createdAt: number;
+  /** Set when Razorpay reports refund.failed; access is not restored automatically. */
+  refundFailedAt?: number;
   updatedAt: number;
   note: string | null;
 }

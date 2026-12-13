@@ -165,6 +165,7 @@ describe("UPI AutoPay mandate set-up", () => {
     assert.equal(st.entitled, false);
     assert.equal(st.mandate, null);
     assert.equal(st.subscription.expiresAt, null);
+    assert.deepEqual(st.history, []); // nothing about the account leaks
   });
 });
 
@@ -365,6 +366,23 @@ describe("subscription status", () => {
     assert.equal(st.renewal!.status, "notified");
     assert.ok(st.renewal!.earliestDebitAt! >= st.subscription.expiresAt!);
     assert.deepEqual(st.manualPayment, { allowed: false, blockedReason: "already_active", autopayDebitPending: false });
+    // Payment history: the verified ₹69 mandate authorisation, newest first.
+    assert.equal(st.history.length, 1);
+    assert.equal(st.history[0].kind, "mandate_auth");
+    assert.equal(st.history[0].amountInr, 69);
+    assert.equal(st.history[0].status, "captured");
+    assert.equal(st.history[0].verified, true);
+    assert.equal(st.history[0].periodEnd, st.subscription.expiresAt);
+  });
+
+  test("history lists only this user's attempted payments, unverified ones marked", async () => {
+    const { uid, sessionId } = await withActiveMandate();
+    const other = await svc.startSession(d, "uidOther");
+    await svc.createOrder(d, "uidOther", other.sessionId); // never checked out
+    const st = await autopay.getSubscriptionStatus(d, uid, sessionId);
+    assert.equal(st.history.length, 1);
+    const st2 = await autopay.getSubscriptionStatus(d, "uidOther", other.sessionId);
+    assert.deepEqual(st2.history, []); // created-only orders are not payments
   });
 
   test("expired subscription reported as expired and not entitled", async () => {

@@ -133,6 +133,13 @@ class _StatusBody extends ConsumerWidget {
         const SizedBox(height: 10),
         _ManualCard(status: s, busy: flow.busy),
         const SizedBox(height: 18),
+        const SectionHeader(
+          title: 'Payment history',
+          subtitle: 'Verified by the ShyBlack server',
+        ),
+        const SizedBox(height: 10),
+        _HistoryCard(history: s.history),
+        const SizedBox(height: 18),
         const _Notice(
           'Your subscription unlocks ShyBlack features only. It does not give '
           'you permission from Uber, Rapido or Ola: their terms still apply, '
@@ -140,6 +147,50 @@ class _StatusBody extends ConsumerWidget {
           'authorised.',
         ),
       ],
+    );
+  }
+}
+
+class _HistoryCard extends StatelessWidget {
+  const _HistoryCard({required this.history});
+  final List<PaymentHistoryItem> history;
+
+  @override
+  Widget build(BuildContext context) {
+    if (history.isEmpty) {
+      return const ShyCard(
+        key: Key('payment_history_empty'),
+        child: Text('No payments yet.'),
+      );
+    }
+    final fmt = DateFormat('d MMM, h:mm a');
+    return ShyCard(
+      key: const Key('payment_history'),
+      padding: EdgeInsets.zero,
+      child: Column(
+        children: [
+          for (final h in history)
+            ListTile(
+              dense: true,
+              leading: Icon(
+                h.verified
+                    ? Icons.verified_rounded
+                    : h.status == 'failed'
+                    ? Icons.error_outline_rounded
+                    : Icons.schedule_rounded,
+                color: h.verified
+                    ? AppColors.neon
+                    : h.status == 'failed'
+                    ? AppColors.danger
+                    : AppColors.warning,
+              ),
+              title: Text('${h.kindLabel} · ₹${h.amountInr}'),
+              subtitle: Text(
+                '${h.statusLabel} · ${fmt.format(h.updatedAt.toLocal())}',
+              ),
+            ),
+        ],
+      ),
     );
   }
 }

@@ -11,6 +11,7 @@ import type { EntitlementDoc, PaymentDoc, SessionDoc } from "../src/core/model";
 import * as svc from "../src/core/service";
 import { MemoryStore } from "../src/core/store";
 import { verifyEntitlementToken } from "../src/core/token";
+import { checkWebhookSignature, diagnoseSignatureMismatch } from "../src/core/signatures";
 
 const KEY_SECRET = "test_key_secret";
 const WEBHOOK_SECRET = "test_webhook_secret";
@@ -327,5 +328,91 @@ describe("auto-accept entitlement", () => {
     const other = generateKeyPairSync("ec", { namedCurve: "P-256" }).publicKey
       .export({ type: "spki", format: "pem" }).toString();
     assert.equal(verifyEntitlementToken((await svc.getEntitlement(d, uid, sessionId)).token!, other), null);
+  });
+});
+
+describe("webhook verification stages", () => {
+  const body = JSON.stringify({ event: "payment.captured", payload: {} });
+  const sigWith = (secret: string, b = body) => createHmac("sha256", secret).update(b).digest("hex");
+
+  test("valid signature over the exact raw body is accepted", () => {
+    assert.equal(checkWebhookSignature(body, whSig(body), WEBHOOK_SECRET), "ok");
+    assert.equal(checkWebhookSignature(Buffer.from(body), whSig(body), WEBHOOK_SECRET), "ok");
+  });
+
+  test("re-serialised body (one byte different) does not verify", () => {
+    const reformatted = JSON.stringify(JSON.parse(body), null, 1);
+    assert.equal(checkWebhookSignature(reformatted, whSig(body), WEBHOOK_SECRET), "signature_mismatch");
+  });
+
+  test("each failure stage is distinguished", async () => {
+    assert.equal(checkWebhookSignature(body, undefined, WEBHOOK_SECRET), "missing_signature");
+    assert.equal(checkWebhookSignature(body, "", WEBHOOK_SECRET), "missing_signature");
+    assert.equal(checkWebhookSignature(body, "xyz", WEBHOOK_SECRET), "malformed_signature");
+    assert.equal(checkWebhookSignature(body, whSig(body).toUpperCase(), WEBHOOK_SECRET), "malformed_signature");
+    assert.equal(checkWebhookSignature(body, sigWith("other"), WEBHOOK_SECRET), "signature_mismatch");
+    assert.equal(checkWebhookSignature(body, whSig(body), ""), "secret_not_configured");
+
+    assert.deepEqual(await svc.handleWebhook(d, body, undefined, "e1"), { httpStatus: 400, result: "missing_signature" });
+    assert.deepEqual(await svc.handleWebhook(d, body, "nothex", "e2"), { httpStatus: 400, result: "malformed_signature" });
+    assert.deepEqual(await svc.handleWebhook(d, body, sigWith("other"), "e3"), { httpStatus: 400, result: "invalid_signature" });
+    const bad = "{not json";
+    assert.deepEqual(await svc.handleWebhook(d, bad, whSig(bad), "e4"), { httpStatus: 400, result: "invalid_json" });
+    assert.deepEqual(
+      await svc.handleWebhook({ ...d, webhookSecret: "" }, body, whSig(body), "e5"),
+      { httpStatus: 500, result: "secret_not_configured" },
+    );
+  });
+
+  test("a rejected delivery is not recorded, so its valid redelivery is processed once", async () => {
+    const { uid, sessionId, orderId } = await signedInWithOrder();
+    const p = capturedPayment(orderId);
+    const b = webhookBody("payment.captured", p);
+    assert.equal((await svc.handleWebhook(d, b, sigWith("old_secret", b), "evt_retry")).result, "invalid_signature");
+    assert.equal((await svc.getEntitlement(d, uid, sessionId)).entitled, false);
+    assert.equal((await svc.handleWebhook(d, b, whSig(b), "evt_retry")).result, "granted");
+    assert.equal((await svc.handleWebhook(d, b, whSig(b), "evt_retry")).result, "duplicate_event");
+    assert.equal((await svc.getEntitlement(d, uid, sessionId)).entitled, true);
+  });
+
+  test("mismatch diagnosis names common Dashboard mistakes without exposing the secret", () => {
+    const S = WEBHOOK_SECRET;
+    const diag = (dashboardSecret: string) =>
+      diagnoseSignatureMismatch(body, sigWith(dashboardSecret), S, KEY_SECRET);
+    assert.equal(diag(S + "\n"), "dashboard_secret_has_trailing_newline");
+    assert.equal(diag(S + " "), "dashboard_secret_has_trailing_space");
+    assert.equal(diag(" " + S), "dashboard_secret_has_leading_space");
+    assert.equal(diag(S.slice(0, 12)), "dashboard_secret_truncated_to_12");
+    assert.equal(diag(KEY_SECRET), "dashboard_uses_api_key_secret");
+    assert.equal(diag("completely_different"), "dashboard_secret_differs");
+    for (const label of [diag(S + " "), diag("completely_different")]) {
+      assert.ok(!label.includes(S), "diagnosis must not contain the secret");
+    }
+  });
+});
+
+describe("refund lifecycle", () => {
+  test("refund.failed is recorded for review and does not restore access", async () => {
+    const { uid, sessionId, orderId } = await signedInWithOrder();
+    await pay(uid, sessionId, orderId);
+    const p = payments.get(`pay_${orderId}`)!;
+    const created = webhookBody("refund.created", p);
+    assert.equal((await svc.handleWebhook(d, created, whSig(created), "evt_rc")).result, "revoked");
+    const failed = webhookBody("refund.failed", p);
+    assert.equal((await svc.handleWebhook(d, failed, whSig(failed), "evt_rf")).result, "refund_failed_review");
+    const e = await svc.getEntitlement(d, uid, sessionId);
+    assert.equal(e.entitled, false);
+    const doc = store.doc<PaymentDoc>(C.payments, orderId);
+    assert.equal(typeof doc?.refundFailedAt, "number");
+  });
+
+  test("refund.processed after refund.created does not double-revoke", async () => {
+    const { uid, sessionId, orderId } = await signedInWithOrder();
+    await pay(uid, sessionId, orderId);
+    const p = payments.get(`pay_${orderId}`)!;
+    const a = webhookBody("refund.created", p);
+    const b = webhookBody("refund.processed", p);
+    assert.equal((await svc.handleWebhook(d, a, whSig(a), "evt_a")).result, "revoked");
+    assert.equal((await svc.handleWebhook(d, b, whSig(b), "evt_b")).result, "already_refunded");
   });
 });
