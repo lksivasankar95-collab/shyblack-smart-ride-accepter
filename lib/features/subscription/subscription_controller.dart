@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../auth/auth_providers.dart';
 import 'checkout.dart';
+import 'auto_accept_state.dart';
 import 'entitlement_bridge.dart';
 import 'subscription_api.dart';
 import 'subscription_models.dart';
@@ -25,7 +26,12 @@ class _Message extends Notifier<String?> {
 /// device's session on the server.
 final deviceSessionProvider = AsyncNotifierProvider<DeviceSession, String?>(
   DeviceSession.new,
+  retry: _noAutomaticRetry,
 );
+
+/// Subscription calls are not retried automatically: a failure is shown
+/// at once (fail closed) and the driver retries explicitly.
+Duration? _noAutomaticRetry(int retryCount, Object error) => null;
 
 class DeviceSession extends AsyncNotifier<String?> {
   Timer? _watch;
@@ -111,6 +117,7 @@ final signOutProvider = Provider<Future<void> Function()>(
 final subscriptionStatusProvider =
     AsyncNotifierProvider<SubscriptionStatusController, SubscriptionStatus?>(
       SubscriptionStatusController.new,
+      retry: _noAutomaticRetry,
     );
 
 class SubscriptionStatusController extends AsyncNotifier<SubscriptionStatus?> {
@@ -133,6 +140,7 @@ class SubscriptionStatusController extends AsyncNotifier<SubscriptionStatus?> {
     try {
       final ent = await api.getEntitlement(sessionId);
       await ref.read(entitlementBridgeProvider).applyResult(ent);
+      ref.invalidate(nativeEntitlementProvider); // dashboard/settings now
     } catch (e) {
       debugPrint('ShyBlackSubscription: token refresh failed (${e.runtimeType})');
     }

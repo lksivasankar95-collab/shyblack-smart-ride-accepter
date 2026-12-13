@@ -9,6 +9,7 @@ import '../diagnostics/diagnostics_page.dart';
 import '../fare_settings/fare_settings_page.dart';
 import '../permissions/permissions_page.dart';
 import '../pickup_distance/pickup_distance_settings_page.dart';
+import '../subscription/auto_accept_state.dart';
 import '../subscription/entitlement_bridge.dart';
 import '../subscription/subscription_page.dart';
 import '../upi_safety/upi_safety_page.dart';
@@ -21,6 +22,7 @@ class SettingsPage extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final settingsAsync = ref.watch(settingsProvider);
     final permissions = ref.watch(permissionsProvider).value;
+    final entitled = ref.watch(nativeEntitlementProvider).value?.valid == true;
 
     return Scaffold(
       appBar: AppBar(title: const Text('Settings')),
@@ -198,10 +200,18 @@ class SettingsPage extends ConsumerWidget {
                       key: const Key('automatic-acceptance'),
                       icon: Icons.bolt_rounded,
                       title: 'Automatic acceptance',
-                      subtitle: kPlatformAcceptanceAuthorized
-                          ? 'Accept eligible offers automatically'
-                          : 'Switch ${settings.automaticAcceptanceEnabled ? 'ON' : 'OFF'} · '
-                                'Execution BLOCKED: platform authorization required',
+                      subtitle: switch (autoAcceptState(
+                        platformAuthorized: kPlatformAcceptanceAuthorized,
+                        entitled: entitled,
+                      )) {
+                        AutoAcceptState.blockedByPlatform =>
+                          'Switch ${settings.automaticAcceptanceEnabled ? 'ON' : 'OFF'} · '
+                              'Execution BLOCKED: platform authorization required',
+                        AutoAcceptState.blockedBySubscription
+                            when settings.automaticAcceptanceEnabled =>
+                          'Switch ON · Blocked — subscription verification required',
+                        _ => 'Accept eligible offers automatically',
+                      },
                       value: settings.automaticAcceptanceEnabled,
                       onChanged: (value) async {
                         if (!value) {

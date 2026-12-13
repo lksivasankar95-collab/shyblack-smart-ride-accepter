@@ -98,8 +98,16 @@ class FakeApi implements SubscriptionApi {
   bool? lastAllowPending;
   final verified = <(String, String, String)>[];
 
+  /// Simulates the undeployed backend (Cloud Functions "not-found").
+  bool down = false;
+
   @override
-  Future<String> startSession() async => 'sid_${++started}';
+  Future<String> startSession() async {
+    if (down) {
+      throw const SubscriptionFailure('not-found', 'Subscriptions are unavailable right now.');
+    }
+    return 'sid_${++started}';
+  }
   @override
   Future<void> endSession(String sessionId) async => ended.add(sessionId);
   @override
@@ -310,6 +318,18 @@ void main() {
         await tester.pump(const Duration(milliseconds: 50));
       }
     }
+
+    testWidgets('backend unavailable: unverified, no success, no payment buttons', (tester) async {
+      api.down = true;
+      await pumpPage(tester);
+      expect(find.byKey(const Key('subscription_error')), findsOneWidget);
+      expect(find.text('Active'), findsNothing);
+      expect(find.byKey(const Key('pay_once')), findsNothing);
+      expect(find.byKey(const Key('setup_autopay')), findsNothing);
+      expect(find.textContaining('verified'), findsNothing);
+      expect(bridge.sessions, isEmpty);
+      expect(checkout.opened, isEmpty);
+    });
 
     testWidgets('active: countdown, expiry, manual payment blocked', (tester) async {
       api.status = statusOf(

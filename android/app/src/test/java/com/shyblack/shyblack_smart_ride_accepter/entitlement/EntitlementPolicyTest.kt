@@ -162,4 +162,38 @@ class EntitlementPolicyTest {
             ),
         )
     }
+
+    @Test
+    fun `fail-closed matrix at dispatch time`() {
+        fun gate(token: String?, now: Long = RECEIVED + 1_000L, k: java.security.PublicKey? = key) =
+            EntitlementPolicy.isValid(
+                token?.let { StoredEntitlement(it, RECEIVED, BOOT) }, "uidA", "sessA", now, BOOT, k,
+            )
+        fun dispatch(entitled: Boolean, switchOn: Boolean = true, platform: Boolean = true) =
+            DispatchAuthorizationPolicy.isAuthorized(
+                monitoringActive = true,
+                secureAppActive = false,
+                upiProtectionActive = false,
+                testMode = false,
+                testRealActionsAllowed = false,
+                productionEnabled = switchOn,
+                entitlementValid = entitled,
+                complianceAuthorized = platform,
+            )
+        // Reference: everything valid is the only authorized case.
+        assertTrue(dispatch(gate(VALID)))
+        // Backend unavailable: no token was ever delivered.
+        assertFalse(dispatch(gate(null)))
+        // Build without the entitlement public key (current QA build).
+        assertFalse(dispatch(gate(VALID, k = null)))
+        // Invalid (forged / wrong key) token.
+        assertFalse(dispatch(gate(OTHER_KEY)))
+        assertFalse(dispatch(gate("garbage")))
+        // Expired token.
+        assertFalse(dispatch(gate(VALID, now = RECEIVED + 60_000L)))
+        // Platform authorization missing, even with a valid subscription.
+        assertFalse(dispatch(gate(VALID), platform = false))
+        // Driver switched automatic acceptance OFF, even with a valid subscription.
+        assertFalse(dispatch(gate(VALID), switchOn = false))
+    }
 }

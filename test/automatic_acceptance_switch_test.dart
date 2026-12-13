@@ -193,4 +193,69 @@ void main() {
       debugDefaultTargetPlatformOverride = null;
     }
   });
+
+  testWidgets('switch saved ON without a verified subscription says Blocked', (
+    tester,
+  ) async {
+    debugDefaultTargetPlatformOverride = TargetPlatform.linux;
+    final dir = (await tester.runAsync(
+      () => Directory.systemTemp.createTemp('shyblack-switch-blocked'),
+    ))!;
+    final db = (await tester.runAsync(
+      () => AppDatabase.open(
+        databasePath: '${dir.path}/s.db',
+        factory: databaseFactoryFfi,
+      ),
+    ))!;
+    Future<void> settle() async {
+      for (var i = 0; i < 30; i++) {
+        await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 20)),
+        );
+        await tester.pump();
+      }
+    }
+
+    try {
+      // As on the phone after the update: the old build saved the switch ON.
+      final repo = SqliteSettingsRepository(db);
+      await tester.runAsync(() async {
+        final current = await repo.load();
+        await repo.save(current.copyWith(automaticAcceptanceEnabled: true));
+      });
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            databaseProvider.overrideWith((ref) async => db),
+            entitlementBridgeProvider.overrideWithValue(_Gate(valid: false)),
+          ],
+          child: const MaterialApp(home: SettingsPage()),
+        ),
+      );
+      await settle();
+      final tile = find.byKey(const Key('automatic-acceptance'));
+      await tester.scrollUntilVisible(tile, 200);
+      expect(
+        find.descendant(
+          of: tile,
+          matching: find.text(
+            'Switch ON · Blocked — subscription verification required',
+          ),
+        ),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(
+          of: tile,
+          matching: find.text('Accept eligible offers automatically'),
+        ),
+        findsNothing,
+      );
+    } finally {
+      await tester.pumpWidget(const SizedBox());
+      await tester.runAsync(db.close);
+      await tester.runAsync(() => dir.delete(recursive: true));
+      debugDefaultTargetPlatformOverride = null;
+    }
+  });
 }

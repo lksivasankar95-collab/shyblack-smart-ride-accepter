@@ -17,6 +17,7 @@ import '../monitoring/monitoring_page.dart';
 import '../permissions/permissions_page.dart';
 import '../platform_selection/platform_selection_page.dart';
 import '../settings/settings_page.dart';
+import '../subscription/auto_accept_state.dart';
 import '../upi_safety/upi_safety_page.dart';
 import '../../core/compliance.dart';
 
@@ -31,6 +32,12 @@ class DashboardPage extends ConsumerWidget {
     final permissions =
         ref.watch(permissionsProvider).value ?? const PermissionsState();
     final minimumFare = settings?.minimumFare ?? 50;
+    // Read the native gate only while the switch is ON (it polls).
+    final autoAccept = autoAcceptState(
+      platformAuthorized: kPlatformAcceptanceAuthorized,
+      entitled: settings?.automaticAcceptanceEnabled == true &&
+          ref.watch(nativeEntitlementProvider).value?.valid == true,
+    );
     final platforms = settings?.enabledPlatforms ?? {};
 
     return Scaffold(
@@ -83,13 +90,12 @@ class DashboardPage extends ConsumerWidget {
                 const SizedBox(height: 12),
                 InfoBanner(
                   icon: Icons.bolt_rounded,
-                  color: AppColors.danger,
-                  // Never claim acceptance while execution is blocked.
-                  message: kPlatformAcceptanceAuthorized
-                      ? 'Production auto accept is ON. Eligible offers will be accepted automatically.'
-                      : 'Automatic acceptance is switched ON, but execution is '
-                            'BLOCKED: platform authorization required. No offer is '
-                            'accepted automatically.',
+                  color: autoAccept == AutoAcceptState.active
+                      ? AppColors.danger
+                      : AppColors.warning,
+                  // Never claim acceptance while execution is blocked
+                  // (platform authorization or no verified subscription).
+                  message: autoAcceptBannerMessage(autoAccept),
                   actionLabel: 'TURN OFF',
                   onAction: () async {
                     await ref
