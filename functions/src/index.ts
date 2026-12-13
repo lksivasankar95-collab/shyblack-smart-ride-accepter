@@ -7,6 +7,8 @@ import { defineSecret } from "firebase-functions/params";
 import { onSchedule } from "firebase-functions/scheduler";
 import Razorpay from "razorpay";
 
+import * as autopay from "./core/autopay";
+import type { GatewayPayment } from "./core/common";
 import * as svc from "./core/service";
 import { FirestoreStore } from "./firestoreStore";
 
@@ -27,26 +29,95 @@ const callableSecrets = [
   ENTITLEMENT_SIGNING_KEY,
 ];
 
+/** Live keys are refused: this build is TEST MODE only (owner decision). */
+function requireTestKey(keyId: string): void {
+  if (!keyId.startsWith("rzp_test_")) {
+    throw new Error("Razorpay key is not a test-mode key; live payments are not enabled");
+  }
+}
+
+function orderOut(o: { id: string; amount: number | string; currency: string }) {
+  return { id: o.id, amount: Number(o.amount), currency: o.currency };
+}
+
 function deps(): svc.Deps {
   const keyId = RAZORPAY_KEY_ID.value();
+  requireTestKey(keyId);
   const keySecret = RAZORPAY_KEY_SECRET.value();
   const razorpay = new Razorpay({ key_id: keyId, key_secret: keySecret });
+  // The SDK's request types do not cover every documented recurring field
+  // (`token`, `notification`), so those bodies are passed untyped.
+  const rawOrder = (body: Record<string, unknown>) =>
+    razorpay.orders.create(body as never) as Promise<{ id: string; amount: number | string; currency: string }>;
   return {
     store: new FirestoreStore(getFirestore()),
     gateway: {
-      createOrder: async (input) => {
-        const o = await razorpay.orders.create(input);
-        return { id: o.id, amount: Number(o.amount), currency: o.currency };
-      },
-      fetchPayment: async (id) => {
-        const p = await razorpay.payments.fetch(id);
+      createOrder: async (input) =>
+        orderOut(await rawOrder({ ...input, payment_capture: true })),
+      fetchPayment: async (id): Promise<GatewayPayment> => {
+        const p = (await razorpay.payments.fetch(id)) as unknown as Record<string, unknown>;
+        const str = (v: unknown) => (typeof v === "string" && v ? v : null);
         return {
-          id: p.id,
-          order_id: p.order_id ?? null,
+          id: String(p.id),
+          order_id: str(p.order_id),
           amount: Number(p.amount),
-          currency: p.currency,
-          status: p.status,
+          currency: String(p.currency),
+          status: String(p.status),
+          token_id: str(p.token_id),
+          customer_id: str(p.customer_id),
+          email: str(p.email),
+          contact: str(p.contact),
+          error_description: str(p.error_description),
         };
+      },
+      createCustomer: async ({ name, email }) => {
+        const c = await razorpay.customers.create({
+          name,
+          ...(email ? { email } : {}),
+          fail_existing: 0,
+        } as never);
+        return { id: (c as { id: string }).id };
+      },
+      createMandateOrder: async (i) =>
+        orderOut(await rawOrder({
+          amount: i.amount,
+          currency: i.currency,
+          receipt: i.receipt,
+          notes: i.notes,
+          customer_id: i.customerId,
+          method: "upi",
+          payment_capture: true,
+          token: { max_amount: i.maxAmount, expire_at: i.expireAtSec, frequency: i.frequency },
+        })),
+      createNotifiedOrder: async (i) =>
+        orderOut(await rawOrder({
+          amount: i.amount,
+          currency: i.currency,
+          receipt: i.receipt,
+          notes: i.notes,
+          payment_capture: true,
+          notification: { token_id: i.tokenId, payment_after: i.paymentAfterSec },
+        })),
+      createRecurringPayment: async (i) => {
+        const r = await razorpay.payments.createRecurringPayment({
+          email: i.email,
+          contact: i.contact,
+          amount: i.amount,
+          currency: i.currency,
+          order_id: i.orderId,
+          customer_id: i.customerId,
+          token: i.tokenId,
+          recurring: true,
+          method: "upi",
+          notes: i.notes,
+        } as never);
+        return { paymentId: r.razorpay_payment_id ?? null };
+      },
+      cancelToken: async (customerId, tokenId) => {
+        const r = await razorpay.api.put<undefined, { status?: string }>({
+          url: `/customers/${encodeURIComponent(customerId)}/tokens/${encodeURIComponent(tokenId)}/cancel`,
+        });
+        return { status: String(r?.status ?? "") };
       },
     },
     keyId,
@@ -86,7 +157,28 @@ export const endSession = onCall(callOpts, (req) =>
 );
 
 export const createOrder = onCall(callOpts, (req) =>
-  guarded(() => svc.createOrder(deps(), requireUid(req), req.data?.sessionId)),
+  guarded(() =>
+    svc.createOrder(deps(), requireUid(req), req.data?.sessionId, {
+      allowWhileAutopayPending: req.data?.allowWhileAutopayPending,
+    }),
+  ),
+);
+
+export const createMandateOrder = onCall(callOpts, (req) =>
+  guarded(() =>
+    autopay.createMandateOrder(deps(), requireUid(req), req.data?.sessionId, {
+      name: req.auth?.token.name,
+      email: req.auth?.token.email,
+    }),
+  ),
+);
+
+export const cancelMandate = onCall(callOpts, (req) =>
+  guarded(() => autopay.cancelMandate(deps(), requireUid(req), req.data?.sessionId)),
+);
+
+export const getSubscriptionStatus = onCall(callOpts, (req) =>
+  guarded(() => autopay.getSubscriptionStatus(deps(), requireUid(req), req.data?.sessionId)),
 );
 
 export const verifyPayment = onCall(callOpts, (req) =>
@@ -131,5 +223,14 @@ export const expireEntitlements = onSchedule(
   async () => {
     const n = await svc.expireEntitlements(deps());
     logger.info("Expired entitlements", { count: n });
+  },
+);
+
+/** UPI AutoPay renewals: request pre-debit notifications and submit due debits. */
+export const autopayRenewals = onSchedule(
+  { region: REGION, schedule: "every 5 minutes", secrets: callableSecrets },
+  async () => {
+    const r = await autopay.runAutopayRenewals(deps());
+    logger.info("AutoPay renewals", r);
   },
 );

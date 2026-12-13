@@ -12,6 +12,8 @@ export interface Store {
   runTransaction<T>(fn: (tx: Tx) => Promise<T>): Promise<T>;
   /** uids whose entitlement is still marked active but has expired. */
   listExpiredActiveEntitlements(nowMs: number): Promise<string[]>;
+  /** Ids of documents whose `field` equals `value` (at most 500). */
+  listIdsWhere(collection: string, field: string, value: string): Promise<string[]>;
 }
 
 export class MemoryStore implements Store {
@@ -67,6 +69,12 @@ export class MemoryStore implements Store {
         const e = v as { status?: string; expiresAt?: number };
         return e.status === "active" && (e.expiresAt ?? 0) <= nowMs;
       })
+      .map(([k]) => k);
+  }
+
+  async listIdsWhere(collection: string, field: string, value: string): Promise<string[]> {
+    return [...this.col(collection).entries()]
+      .filter(([, v]) => (v as Record<string, unknown>)[field] === value)
       .map(([k]) => k);
   }
 }

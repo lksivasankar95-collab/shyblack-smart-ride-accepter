@@ -45,6 +45,12 @@ beforeEach(() => {
         if (!p) throw new Error("not found");
         return p;
       },
+      // AutoPay is covered in autopay.test.ts.
+      createCustomer: async () => { throw new Error("unused"); },
+      createMandateOrder: async () => { throw new Error("unused"); },
+      createNotifiedOrder: async () => { throw new Error("unused"); },
+      createRecurringPayment: async () => { throw new Error("unused"); },
+      cancelToken: async () => { throw new Error("unused"); },
     },
     keyId: "rzp_test_key",
     keySecret: KEY_SECRET,
@@ -165,9 +171,10 @@ describe("auto-accept entitlement", () => {
   });
 
   test("dispute on a queued renewal removes only that period", async () => {
+    // Two checkouts opened before access began; both paid.
     const { uid, sessionId, orderId } = await signedInWithOrder();
-    await pay(uid, sessionId, orderId);
     const o2 = await svc.createOrder(d, uid, sessionId);
+    await pay(uid, sessionId, orderId);
     await pay(uid, sessionId, o2.orderId);
     const p2 = payments.get(`pay_${o2.orderId}`)!;
     const body = webhookBody("payment.dispute.created", p2);
@@ -276,16 +283,34 @@ describe("auto-accept entitlement", () => {
     assert.equal((await svc.getEntitlement(d, uid, sessionId)).entitled, true);
   });
 
-  test("renewing while active queues exactly one more 24h period", async () => {
+  test("manual payment is refused while access is active (no charge for paid time)", async () => {
     const { uid, sessionId, orderId } = await signedInWithOrder();
+    await pay(uid, sessionId, orderId);
+    clock += 3 * 60 * 60 * 1000;
+    await assert.rejects(svc.createOrder(d, uid, sessionId), { message: "already_active" });
+    clock = store.doc<EntitlementDoc>(C.entitlements, uid)!.expiresAt;
+    await svc.createOrder(d, uid, sessionId); // allowed again at expiry
+  });
+
+  test("a second payment captured while active queues exactly one more 24h period", async () => {
+    const { uid, sessionId, orderId } = await signedInWithOrder();
+    const o2 = await svc.createOrder(d, uid, sessionId); // opened before paying
     await pay(uid, sessionId, orderId);
     const start = clock;
     clock += 3 * 60 * 60 * 1000;
-    const o2 = await svc.createOrder(d, uid, sessionId);
     await pay(uid, sessionId, o2.orderId);
     const e = store.doc<EntitlementDoc>(C.entitlements, uid)!;
     assert.equal(e.activatedAt, start);
     assert.equal(e.expiresAt, start + 2 * PERIOD_MS);
+  });
+
+  test("concurrent logins on two devices leave exactly one active session", async () => {
+    const [a, b] = await Promise.all([svc.startSession(d, "uidA"), svc.startSession(d, "uidA")]);
+    const active = [a.sessionId, b.sessionId].filter(
+      (s) => store.doc<SessionDoc>(C.sessions, s)!.revokedAt === null,
+    );
+    assert.equal(active.length, 1);
+    assert.equal(store.doc<{ activeSessionId: string }>(C.users, "uidA")!.activeSessionId, active[0]);
   });
 
   test("missing or foreign session id is never entitled", async () => {

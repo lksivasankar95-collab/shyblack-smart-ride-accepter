@@ -12,6 +12,17 @@ export const PERIOD_MS = 24 * 60 * 60 * 1000;
  */
 export const TOKEN_TTL_MS = 60 * 1000;
 
+/**
+ * UPI AutoPay (Razorpay Recurring Payments, decoupled flow). Each debit needs
+ * a pre-debit notification at least 24 hours earlier (NPCI rule enforced by
+ * Razorpay), so a debit is created only when BOTH the paid period has ended
+ * and 24 hours have passed since the notification was delivered.
+ */
+export const MANDATE_FREQUENCY = "daily";
+export const MANDATE_MAX_AMOUNT_PAISE = PRICE_PAISE; // never above the price
+export const MANDATE_VALIDITY_MS = 365 * 24 * 60 * 60 * 1000;
+export const PDN_MIN_NOTICE_MS = 24 * 60 * 60 * 1000;
+
 /** Firestore collection names. */
 export const C = {
   users: "users",
@@ -20,4 +31,8 @@ export const C = {
   payments: "payments",
   webhookEvents: "webhookEvents",
   audit: "auditLog",
+  mandates: "mandates", // keyed by uid
+  mandateTokens: "mandateTokens", // tokenId -> uid (server only)
+  tokenEvents: "tokenEvents", // token status seen before the token was linked
+  renewals: "renewals", // `${uid}_${cycleExpiresAt}`
 } as const;

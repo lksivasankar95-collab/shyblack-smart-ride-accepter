@@ -28,4 +28,9 @@ export class FirestoreStore implements Store {
       .get();
     return snap.docs.map((doc) => doc.id);
   }
+
+  async listIdsWhere(collection: string, field: string, value: string): Promise<string[]> {
+    const snap = await this.db.collection(collection).where(field, "==", value).limit(500).get();
+    return snap.docs.map((doc) => doc.id);
+  }
 }

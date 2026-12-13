@@ -1,66 +1,37 @@
 import { C, CURRENCY, PRICE_PAISE, TOKEN_TTL_MS } from "./config";
 import { evaluateEntitlement, nextPeriod } from "./entitlement";
+import {
+  applyNotificationEvent,
+  applyTokenEvent,
+  DEBIT_IN_FLIGHT,
+  linkMandateToken,
+  type TokenEvent,
+  type TokenEventDoc,
+} from "./autopay";
 import type {
   DenyReason,
   EntitlementDoc,
+  MandateDoc,
   PaymentDoc,
+  RenewalDoc,
   PaymentStatus,
   SessionDoc,
   UserDoc,
 } from "./model";
+import {
+  audit,
+  emptyUser,
+  requireActiveSession,
+  ServiceError,
+  type Deps,
+  type GatewayPayment,
+} from "./common";
 import { verifyCheckoutSignature, verifyWebhookSignature } from "./signatures";
-import type { Store, Tx } from "./store";
+import type { Tx } from "./store";
 import { signEntitlementToken } from "./token";
 
-/** The subset of the Razorpay API the backend uses. */
-export interface PaymentGateway {
-  createOrder(input: {
-    amount: number;
-    currency: string;
-    receipt: string;
-    notes: Record<string, string>;
-  }): Promise<{ id: string; amount: number; currency: string }>;
-  fetchPayment(paymentId: string): Promise<{
-    id: string;
-    order_id: string | null;
-    amount: number;
-    currency: string;
-    status: string;
-  }>;
-}
-
-export interface Deps {
-  store: Store;
-  gateway: PaymentGateway;
-  keyId: string;
-  keySecret: string;
-  webhookSecret: string;
-  signingKeyPem: string;
-  now: () => number;
-  newId: () => string;
-}
-
-export class ServiceError extends Error {
-  constructor(
-    readonly code:
-      | "failed-precondition"
-      | "permission-denied"
-      | "invalid-argument"
-      | "not-found"
-      | "unavailable",
-    message: string,
-  ) {
-    super(message);
-  }
-}
-
-function audit(tx: Tx, d: Deps, entry: Record<string, unknown>): void {
-  tx.set(C.audit, d.newId(), { ...entry, at: d.now() });
-}
-
-function emptyUser(): UserDoc {
-  return { activeSessionId: null, sessionStartedAt: null, lastPayment: null };
-}
+export { ServiceError } from "./common";
+export type { Deps, GatewayPayment, PaymentGateway } from "./common";
 
 /* ------------------------------------------------------------------ */
 /* Device sessions: one active session per Firebase uid.               */
@@ -137,42 +108,44 @@ export async function endSession(
   });
 }
 
-async function requireActiveSession(
-  tx: Tx,
-  uid: string,
-  sessionId: unknown,
-): Promise<{ user: UserDoc; session: SessionDoc; sessionId: string }> {
-  if (typeof sessionId !== "string" || !sessionId) {
-    throw new ServiceError("failed-precondition", "no_session");
-  }
-  const user = await tx.get<UserDoc>(C.users, uid);
-  const session = await tx.get<SessionDoc>(C.sessions, sessionId);
-  if (!session || session.uid !== uid) {
-    throw new ServiceError("failed-precondition", "no_session");
-  }
-  if (session.revokedAt !== null || user?.activeSessionId !== sessionId) {
-    throw new ServiceError("failed-precondition", "session_revoked");
-  }
-  return { user: user!, session, sessionId };
-}
-
 /* ------------------------------------------------------------------ */
 /* Orders and payment verification.                                    */
 /* ------------------------------------------------------------------ */
 
+/**
+ * Manual ₹69 payment. Refused while access is active (it would charge for
+ * time already paid). While an AutoPay debit is already submitted, it is
+ * refused unless the driver explicitly accepts that both may be charged
+ * (the later one then buys the following 24 hours; nothing is lost).
+ */
 export async function createOrder(
   d: Deps,
   uid: string,
   sessionId: unknown,
+  opts: { allowWhileAutopayPending?: unknown } = {},
 ): Promise<{
   orderId: string;
   amount: number;
   currency: string;
   keyId: string;
 }> {
-  // Revoked or foreign sessions cannot start a purchase.
-  await d.store.runTransaction((tx) => requireActiveSession(tx, uid, sessionId));
   const now = d.now();
+  // Revoked or foreign sessions cannot start a purchase.
+  await d.store.runTransaction(async (tx) => {
+    await requireActiveSession(tx, uid, sessionId);
+    const ent = await tx.get<EntitlementDoc>(C.entitlements, uid);
+    const mandate = await tx.get<MandateDoc>(C.mandates, uid);
+    const renewal = mandate?.lastRenewalId
+      ? await tx.get<RenewalDoc>(C.renewals, mandate.lastRenewalId)
+      : null;
+    if (ent && ent.status === "active" && now < ent.expiresAt) {
+      throw new ServiceError("failed-precondition", "already_active");
+    }
+    if (renewal && DEBIT_IN_FLIGHT.has(renewal.status) &&
+        opts.allowWhileAutopayPending !== true) {
+      throw new ServiceError("failed-precondition", "autopay_debit_in_progress");
+    }
+  });
   const order = await d.gateway.createOrder({
     amount: PRICE_PAISE,
     currency: CURRENCY,
@@ -187,6 +160,8 @@ export async function createOrder(
     tx.set(C.payments, order.id, {
       uid,
       orderId: order.id,
+      kind: "one_time",
+      renewalId: null,
       sessionId: sessionId as string,
       amount: PRICE_PAISE,
       currency: CURRENCY,
@@ -223,7 +198,7 @@ async function applyCapturedPayment(
   tx: Tx,
   d: Deps,
   orderId: string,
-  payment: { id: string; amount: number; currency: string },
+  payment: GatewayPayment,
   source: "checkout_verify" | "webhook",
 ): Promise<{ granted: boolean; reason: string }> {
   const doc = await tx.get<PaymentDoc>(C.payments, orderId);
@@ -231,9 +206,18 @@ async function applyCapturedPayment(
     audit(tx, d, { type: "capture_unknown_order", orderId, paymentId: payment.id, source });
     return { granted: false, reason: "unknown_order" };
   }
+  // All reads first (Firestore transactions forbid reads after writes).
   const ent = await tx.get<EntitlementDoc>(C.entitlements, doc.uid);
   const user = (await tx.get<UserDoc>(C.users, doc.uid)) ?? emptyUser();
+  const kind = doc.kind ?? "one_time";
+  const mandate = kind === "mandate_auth"
+    ? await tx.get<MandateDoc>(C.mandates, doc.uid) : null;
+  const tokenEvent = mandate && payment.token_id
+    ? await tx.get<TokenEventDoc>(C.tokenEvents, payment.token_id) : null;
+  const renewal = kind === "autopay_renewal" && doc.renewalId
+    ? await tx.get<RenewalDoc>(C.renewals, doc.renewalId) : null;
   const now = d.now();
+  if (mandate) linkMandateToken(tx, d, mandate, orderId, payment, tokenEvent, now);
 
   if (doc.entitlementGranted) {
     if (doc.paymentId !== payment.id) {
@@ -259,6 +243,12 @@ async function applyCapturedPayment(
       note: "amount_or_currency_mismatch",
     };
     tx.set(C.payments, orderId, rejected);
+    if (renewal && doc.renewalId) {
+      tx.set(C.renewals, doc.renewalId, {
+        ...renewal, status: "failed", paymentId: payment.id,
+        failureReason: "amount_or_currency_mismatch", updatedAt: now,
+      } satisfies RenewalDoc);
+    }
     audit(tx, d, { type: "capture_rejected_amount", uid: doc.uid, orderId, paymentId: payment.id, source });
     return { granted: false, reason: "amount_mismatch" };
   }
@@ -287,8 +277,14 @@ async function applyCapturedPayment(
     ...user,
     lastPayment: { orderId, status: "captured", updatedAt: now },
   });
+  if (renewal && doc.renewalId) {
+    tx.set(C.renewals, doc.renewalId, {
+      ...renewal, status: "captured", paymentId: payment.id, failureReason: null, updatedAt: now,
+    } satisfies RenewalDoc);
+  }
   audit(tx, d, {
     type: "entitlement_granted",
+    kind,
     uid: doc.uid,
     orderId,
     paymentId: payment.id,
@@ -327,6 +323,40 @@ async function setPaymentStatus(
     lastPayment: { orderId, status, updatedAt: now },
   });
   return next;
+}
+
+/**
+ * payment.failed: records the failure; for AutoPay it marks the renewal (or
+ * the mandate registration) as failed so the app offers manual payment.
+ */
+async function applyFailedPayment(
+  tx: Tx,
+  d: Deps,
+  orderId: string,
+  pay: GatewayPayment,
+): Promise<string> {
+  const doc = await tx.get<PaymentDoc>(C.payments, orderId);
+  if (!doc) return "unknown_order";
+  const kind = doc.kind ?? "one_time";
+  const renewal = kind === "autopay_renewal" && doc.renewalId
+    ? await tx.get<RenewalDoc>(C.renewals, doc.renewalId) : null;
+  const mandate = kind === "mandate_auth"
+    ? await tx.get<MandateDoc>(C.mandates, doc.uid) : null;
+  await setPaymentStatus(tx, d, orderId, "failed", pay.id);
+  const now = d.now();
+  const reason = (pay.error_description ?? "payment_failed").slice(0, 200);
+  if (renewal && doc.renewalId && renewal.status !== "captured") {
+    tx.set(C.renewals, doc.renewalId, {
+      ...renewal, status: "failed", paymentId: pay.id, failureReason: reason, updatedAt: now,
+    } satisfies RenewalDoc);
+    audit(tx, d, { type: "renewal_failed", uid: doc.uid, renewalId: doc.renewalId });
+  }
+  if (mandate && mandate.authOrderId === orderId && mandate.status === "authorizing") {
+    tx.set(C.mandates, doc.uid, {
+      ...mandate, status: "rejected", statusReason: reason, updatedAt: now,
+    } satisfies MandateDoc);
+  }
+  return "failed";
 }
 
 /**
@@ -391,14 +421,6 @@ export async function verifyCheckout(
 /* Webhooks.                                                           */
 /* ------------------------------------------------------------------ */
 
-interface WebhookPaymentEntity {
-  id: string;
-  order_id: string | null;
-  amount: number;
-  currency: string;
-  status: string;
-}
-
 export async function handleWebhook(
   d: Deps,
   rawBody: Buffer | string,
@@ -411,8 +433,10 @@ export async function handleWebhook(
   let event: {
     event?: string;
     payload?: {
-      payment?: { entity?: WebhookPaymentEntity };
+      payment?: { entity?: GatewayPayment };
       refund?: { entity?: { id: string; payment_id: string } };
+      token?: { entity?: { id?: string } };
+      notification?: { entity?: { order_id?: string; status?: string } };
     };
   };
   try {
@@ -422,10 +446,24 @@ export async function handleWebhook(
   }
   const type = event.event ?? "";
   const pay = event.payload?.payment?.entity;
+  const tokenId = event.payload?.token?.entity?.id;
+  const notification = event.payload?.notification?.entity;
   const id =
     typeof eventId === "string" && eventId
       ? eventId
-      : `${type}:${pay?.id ?? event.payload?.refund?.entity?.id ?? "unknown"}`;
+      : `${type}:${pay?.id ?? event.payload?.refund?.entity?.id ?? tokenId ??
+          notification?.order_id ?? "unknown"}`;
+  const tokenEvents: Record<string, TokenEvent> = {
+    "token.confirmed": "confirmed",
+    "token.rejected": "rejected",
+    "token.cancelled": "cancelled",
+    "token.paused": "paused",
+  };
+  // Razorpay's docs use both spellings for the pre-debit notification events.
+  const notificationDelivered =
+    type === "order.notification.delivered" || type === "notification.delivered";
+  const notificationFailed =
+    type === "order.notification.failed" || type === "notification.failed";
 
   return d.store.runTransaction(async (tx) => {
     // Idempotency: an event id is processed at most once.
@@ -433,7 +471,19 @@ export async function handleWebhook(
       return { httpStatus: 200, result: "duplicate_event" };
     }
     let result = "ignored";
-    if (pay?.order_id) {
+    if (tokenId && tokenEvents[type]) {
+      result = await applyTokenEvent(tx, d, tokenId, tokenEvents[type]);
+    } else if ((notificationDelivered || notificationFailed) && notification?.order_id) {
+      const r = await applyNotificationEvent(
+        tx, d, notification.order_id, notificationDelivered, notification.status ?? null,
+      );
+      if (r === null) {
+        // The renewal order may not be recorded yet (race with order
+        // creation): ask Razorpay to redeliver instead of losing the event.
+        return { httpStatus: 503, result: "renewal_not_recorded_yet" };
+      }
+      result = r;
+    } else if (pay?.order_id) {
       if (type === "payment.captured" || type === "order.paid") {
         if (pay.status === "captured") {
           result = (await applyCapturedPayment(tx, d, pay.order_id, pay, "webhook")).reason;
@@ -442,8 +492,7 @@ export async function handleWebhook(
         result = (await setPaymentStatus(tx, d, pay.order_id, "pending", pay.id))
           ? "pending" : "unknown_order";
       } else if (type === "payment.failed") {
-        result = (await setPaymentStatus(tx, d, pay.order_id, "failed", pay.id))
-          ? "failed" : "unknown_order";
+        result = await applyFailedPayment(tx, d, pay.order_id, pay);
       } else if (
         type === "refund.created" || type === "refund.processed" ||
         type === "payment.dispute.created"

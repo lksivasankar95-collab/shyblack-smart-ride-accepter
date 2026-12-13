@@ -2,6 +2,8 @@
 
 export interface UserDoc {
   activeSessionId: string | null;
+  /** Razorpay customer (needed for UPI AutoPay mandates). */
+  razorpayCustomerId?: string | null;
   sessionStartedAt: number | null;
   lastPayment: { orderId: string; status: PaymentStatus; updatedAt: number } | null;
 }
@@ -22,10 +24,17 @@ export type PaymentStatus =
   | "refunded"
   | "disputed";
 
+/** Absent on documents written before AutoPay existed: means one_time. */
+export type PaymentKind = "one_time" | "mandate_auth" | "autopay_renewal";
+
 export interface PaymentDoc {
   uid: string;
   orderId: string;
-  sessionId: string;
+  kind?: PaymentKind;
+  /** The renewal this order belongs to (autopay_renewal only). */
+  renewalId?: string | null;
+  /** Session that started the purchase; null for server-initiated AutoPay. */
+  sessionId: string | null;
   amount: number;
   currency: string;
   status: PaymentStatus;
@@ -59,3 +68,60 @@ export type DenyReason =
   | "no_subscription"
   | "expired"
   | "revoked";
+
+/* ---------------------------- UPI AutoPay ---------------------------- */
+
+export type MandateStatus =
+  | "authorizing" // ₹69 authorization order created, checkout not finished
+  | "active" // token confirmed by the bank
+  | "paused" // paused by the customer in their UPI app
+  | "rejected" // registration failed
+  | "cancel_requested" // cancel sent to Razorpay, awaiting token.cancelled
+  | "cancelled";
+
+export interface MandateDoc {
+  uid: string;
+  customerId: string;
+  authOrderId: string;
+  tokenId: string | null;
+  status: MandateStatus;
+  frequency: string;
+  maxAmount: number;
+  /** Mandate end (ms). */
+  expireAt: number;
+  /** From the authorization payment; required by Razorpay for each debit. */
+  email: string | null;
+  contact: string | null;
+  statusReason: string | null;
+  lastRenewalId: string | null;
+  createdAt: number;
+  updatedAt: number;
+}
+
+export type RenewalStatus =
+  | "creating" // claimed; creating the order + pre-debit notification
+  | "notification_pending" // waiting for Razorpay to deliver the notification
+  | "notified" // delivered; debit allowed at earliestDebitAt
+  | "debit_creating"
+  | "debit_pending" // debit submitted; waiting for captured/failed
+  | "captured"
+  | "failed"
+  | "notification_failed"
+  | "error" // ambiguous API failure: never retried automatically
+  | "skipped"; // already renewed manually, or mandate no longer active
+
+export interface RenewalDoc {
+  uid: string;
+  customerId: string;
+  tokenId: string;
+  /** Expiry of the period this renewal continues (also part of the id). */
+  cycleExpiresAt: number;
+  orderId: string | null;
+  status: RenewalStatus;
+  notifiedAt: number | null;
+  earliestDebitAt: number | null;
+  paymentId: string | null;
+  failureReason: string | null;
+  createdAt: number;
+  updatedAt: number;
+}
