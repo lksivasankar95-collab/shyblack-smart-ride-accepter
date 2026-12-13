@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/providers.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/widgets/shy_widgets.dart';
+import '../auth/account_card.dart';
 import '../diagnostics/diagnostics_page.dart';
 import '../fare_settings/fare_settings_page.dart';
 import '../permissions/permissions_page.dart';
@@ -39,6 +40,7 @@ class SettingsPage extends ConsumerWidget {
                     'Control alerts, overlays and local data. Fare rules stay in ShyBlack.',
               ),
               const SizedBox(height: 20),
+              const AccountCard(),
               const SectionHeader(title: 'Preferences'),
               const SizedBox(height: 10),
               ShyCard(
