@@ -26,7 +26,7 @@ Dashboard → Account & Settings → Webhooks → **Add New Webhook**:
 - **Alert email:** shyblacktrader@gmail.com
 - **Active events:**
   - `payment.authorized`, `payment.captured`, `payment.failed`, `order.paid`
-  - `refund.created`, `refund.processed`, `payment.dispute.created`
+  - `refund.created`, `refund.processed`, `refund.failed`, `payment.dispute.created`
   - `token.confirmed`, `token.rejected`, `token.cancelled`, `token.paused`
   - the pre-debit notification events (`order.notification.delivered`,
     `order.notification.failed`; the backend also accepts them without the `order.` prefix)
@@ -41,6 +41,16 @@ Dashboard → Account & Settings → Webhooks → **Add New Webhook**:
   precision, NPCI execution windows).
 
 ## 4. Verify
+
+**Only a fresh event proves the current secret.** Razorpay retries an undelivered event with
+the same event id; a retry may carry a signature computed before the secret was changed, so
+rejected retries do not prove the new secret wrong (or right). After changing the secret,
+trigger a new event (for example a Test Mode refund) and check the function log line
+`Webhook delivery`: `result` should be `granted`/`revoked`/`ignored` etc. with HTTP 200. On a
+mismatch, the `diagnosis` field names the likely cause (`dashboard_secret_has_trailing_space`,
+`dashboard_secret_truncated_to_N`, `dashboard_uses_api_key_secret`, `dashboard_secret_differs`)
+without revealing the secret.
+
 
 - Razorpay Dashboard → Webhooks → your webhook → **Send test webhook**. Expect HTTP 200
   (`ignored` for an unrelated test event). A wrong secret returns HTTP 400 `invalid_signature`.
