@@ -467,11 +467,7 @@ class _OfferDetailsSheet extends StatelessWidget {
             ),
             _DetailRow(
               label: 'Acceptance method',
-              value:
-                  offer.acceptanceMethod ??
-                  (offer.isEligible
-                      ? 'Notification + manual driver action'
-                      : 'None'),
+              value: AcceptanceMethodText.of(offer, now: now),
             ),
             _DetailRow(
               label: 'Your report',

@@ -202,6 +202,10 @@ abstract final class OutcomeReasonText {
     'failed_offer_not_stable_or_gone': 'Blocked: offer moved or disappeared',
     'failed_target_bounds_unknown': 'Blocked: button position unknown',
     'failed_target_not_revalidated': 'Blocked: button could not be re-checked',
+    // AR1: the single-flight guard refused a second attempt at an offer
+    // (same app and fare) that another attempt already claimed.
+    'blocked_duplicate_action':
+        'Not tapped: this offer (same app and fare) already had a tap attempt',
   };
 
   /// Shown wherever an offer was not tapped because of the build-level
@@ -252,5 +256,45 @@ abstract final class OutcomeReasonText {
       return 'Blocked: another ride app was in front';
     }
     return _decision[prefix] ?? _action[prefix] ?? code;
+  }
+}
+
+/// AR1 (2026-12-13): how an offer was (or was not) accepted, derived only
+/// from native evidence and the driver's own report.
+///
+/// Before AR1 the history sheet showed the stored method or, for every
+/// eligible offer, "Notification + manual driver action". A delivered or even
+/// platform-verified automatic tap was therefore labelled manual, and a
+/// driver's report could never be told apart from an automatic tap.
+abstract final class AcceptanceMethodText {
+  static const automaticVerified =
+      'Automatic tap — acceptance confirmed by the app';
+  static const automaticUnverified =
+      'Automatic tap sent — acceptance not confirmed by the app';
+  static const automaticNotAccepted =
+      'Automatic tap sent — the app did not accept it';
+  static const manualReported = 'Manual — you reported accepting (no tap sent)';
+  static const manualAfterTap =
+      'Automatic tap sent, not confirmed — you reported accepting';
+  static const noTap = 'No automatic tap — notification for manual action';
+  static const none = 'None';
+
+  static String of(RideOffer offer, {DateTime? now}) {
+    final outcome = OfferOutcomeX.of(offer, now: now);
+    final tapEvidence =
+        offer.evidence.actionMethod != null ||
+        offer.acceptanceMethod == 'native-verified' ||
+        outcome.tapSent;
+    final driverSaidAccepted =
+        offer.driverConfirmation == DriverConfirmation.confirmed ||
+        offer.acceptanceMethod == 'driver-reported';
+    if (outcome == OfferOutcome.acceptedConfirmed) return automaticVerified;
+    if (tapEvidence) {
+      if (driverSaidAccepted) return manualAfterTap;
+      if (outcome == OfferOutcome.notAccepted) return automaticNotAccepted;
+      return automaticUnverified;
+    }
+    if (driverSaidAccepted) return manualReported;
+    return offer.isEligible ? noTap : none;
   }
 }

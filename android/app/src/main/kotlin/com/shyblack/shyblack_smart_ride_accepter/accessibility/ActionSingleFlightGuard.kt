@@ -12,8 +12,15 @@ import java.util.UUID
  * Contract:
  *  - At most one physical action per [OfferActionKey] while a claim exists,
  *    whether that claim is pending, dispatched, failed or timed out.
- *  - A claim ends only when the offer has been unseen for [holdMs]; there is
- *    no automatic retry.
+ *  - A claim ends when the offer has been unseen for [holdMs], or (AR1,
+ *    2026-12-13) through [release] when its attempt is known to have sent no
+ *    tap, or the platform showed the tap failed. A claim whose tap was
+ *    delivered and not proven failed is never released early. There is no
+ *    automatic retry: a released claim only lets a later frame that passes
+ *    every gate claim again.
+ *  - AR1: claims are timed with elapsedRealtime, which restarts at boot. A
+ *    claim dated more than [holdMs] in the future predates a reboot and is
+ *    discarded (it used to hold the key until the clock caught up).
  *  - [tryClaim] is atomic; claims are written through [ClaimStore] before the
  *    caller may dispatch, so they survive process recreation.
  *  - Every claim and every refusal gets a unique action-event id, so history
@@ -55,7 +62,7 @@ class ActionSingleFlightGuard(
     private val lock = Any()
 
     fun tryClaim(key: OfferActionKey, now: Long): Result = synchronized(lock) {
-        val claims = store.load().filterValues { now - it.lastSeenAt < holdMs }.toMutableMap()
+        val claims = store.load().filterValues { isLive(it, now) }.toMutableMap()
         val existing = claims[key.value]
         if (existing != null) {
             // Seeing the offer again extends the hold: a card that stays on
@@ -70,6 +77,12 @@ class ActionSingleFlightGuard(
         Result.Granted(id)
     }
 
+    /**
+     * Records what the attempt that owns the claim did. DISPATCHED: a tap was
+     * delivered. DISPATCH_FAILED: the platform API refused or cancelled it, so
+     * it is unknown whether the ride app saw a touch. Both keep holding the
+     * key (fail closed); only [release] ends a claim early.
+     */
     fun markDispatched(key: OfferActionKey, actionEventId: String, success: Boolean) =
         synchronized(lock) {
             val claims = store.load().toMutableMap()
@@ -80,6 +93,28 @@ class ActionSingleFlightGuard(
             )
             store.save(claims)
         }
+
+    /**
+     * AR1: ends the claim held by [actionEventId] so that a later, fully
+     * re-validated frame may claim the key again. Callers use it only when
+     * [ActionClaimLifecyclePolicy] says no tap could have been accepted.
+     * Another attempt's claim is never touched. Returns true when removed.
+     */
+    fun release(key: OfferActionKey, actionEventId: String): Boolean = synchronized(lock) {
+        val claims = store.load().toMutableMap()
+        val claim = claims[key.value] ?: return@synchronized false
+        if (claim.actionEventId != actionEventId) return@synchronized false
+        claims.remove(key.value)
+        store.save(claims)
+        true
+    }
+
+    private fun isLive(claim: Claim, now: Long): Boolean {
+        val age = now - claim.lastSeenAt
+        // age < 0 happens legitimately by a few ms between threads; a claim
+        // dated more than holdMs ahead can only come from before a reboot.
+        return age < holdMs && -age <= holdMs
+    }
 
     fun claims(): Map<String, Claim> = synchronized(lock) { store.load() }
 

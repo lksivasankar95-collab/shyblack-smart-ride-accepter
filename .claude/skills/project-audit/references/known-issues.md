@@ -197,3 +197,10 @@ logcat. Real-device validation under the lock cannot use the History screen. Evi
 - **F2 (FIXED 2026-12-13, UNIT; live not yet observed):** fare-less Rapido frames held 3 s (`ENTRY_HOLD_MS`) and dropped if their card's fare appears. Was: opening frames before the fare is drawn (pickup known) are saved as "rejected" (08:09:11/12).
 - **F3 (OPEN, cosmetic):** highlight banner says "TAP CONFIRM" while Rapido's button reads "Accept".
 - REAL DEVICE 07:51–08:14: 11 genuine Rapido offers (10 eligible, all notified + highlighted, 1 below ₹42), 0 dispatches, no acceptance observed.
+
+## AR1 — `blocked_duplicate_action` on a genuine Rapido ₹108 offer (2026-12-13), see `reports/AUTO_ACCEPT_ROOT_CAUSE/`
+- FIXED (UNIT): a single-flight claim is released when its attempt stopped before any tap (`ActionClaimLifecyclePolicy.releaseAfterBlock`) or verification returned FAILED. Pre-reboot claims (elapsedRealtime reset) are discarded. `markDispatched` is wired (DISPATCHED / DISPATCH_FAILED, still held).
+- FIXED (UNIT): the refusal is stored as `actionBlocked`, not `acceptanceFailed`, and has text. The History "Acceptance method" comes from evidence (`AcceptanceMethodText`); it used to say "Notification + manual driver action" for every eligible row, automatic taps included.
+- OPEN (by design): the action key is still platform + fare. A different same-fare offer within 60 s after a delivered tap is refused (D1 trade-off, owner's call).
+- OPEN: Uber identity includes OCR'd addresses, so one card splits into several records ~7 s apart (device 11:11/11:24/11:28). The guard correctly refuses them.
+- Device: installed 2026-12-13 22:58 (release APK `2079fce4…`, QA cert, data kept; the update forced auto-accept OFF per M6). Live acceptance NOT VERIFIED. The ₹108 predecessor claim is unproven (logcat rotated).

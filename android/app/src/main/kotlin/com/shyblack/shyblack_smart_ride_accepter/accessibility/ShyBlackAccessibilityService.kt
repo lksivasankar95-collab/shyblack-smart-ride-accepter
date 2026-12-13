@@ -69,6 +69,14 @@ class ShyBlackAccessibilityService : AccessibilityService() {
 
     /** D1: at most one physical action per offer (platform + fare). */
     private val actionGuard by lazy { ActionSingleFlightGuard(store.actionClaimStore) }
+
+    /**
+     * AR1: record id -> the single-flight claim its attempt holds, so the
+     * attempt's end (pre-tap block, delivered tap, verification) can update or
+     * release exactly that claim and never another attempt's.
+     */
+    private val heldActionClaims =
+        java.util.concurrent.ConcurrentHashMap<String, Pair<OfferActionKey, String>>()
     private val cadence = DetectionCadence(
         tickIntervalMs = PERIODIC_INSPECTION_MS,
         ocrMinIntervalMs = OCR_MIN_INTERVAL_MS,
@@ -2246,10 +2254,8 @@ class ShyBlackAccessibilityService : AccessibilityService() {
         // D1: claim the offer before anything else. A refused claim means this
         // offer (same platform and fare, seen within the hold window) already
         // had an action attempt; the attempt is recorded, never repeated.
-        val claim = actionGuard.tryClaim(
-            OfferActionKey.of(platform, expectedFarePaise),
-            SystemClock.elapsedRealtime(),
-        )
+        val actionKey = OfferActionKey.of(platform, expectedFarePaise)
+        val claim = actionGuard.tryClaim(actionKey, SystemClock.elapsedRealtime())
         if (claim is ActionSingleFlightGuard.Result.Refused) {
             actionNode?.recycle()
             store.recordDuplicatePrevented()
@@ -2267,6 +2273,7 @@ class ShyBlackAccessibilityService : AccessibilityService() {
             "accept-single-flight-granted offerId=$recordId platform=${platform.wireName} " +
                 "farePaise=$expectedFarePaise actionEventId=${claim.actionEventId}",
         )
+        heldActionClaims[recordId] = actionKey to claim.actionEventId
         if (phoneCallBlocks()) {
             actionNode?.recycle()
             recordDispatchBlocked(recordId, CallSafetyPolicy.BLOCK_REASON)
@@ -3424,16 +3431,40 @@ class ShyBlackAccessibilityService : AccessibilityService() {
             attemptedAt = System.currentTimeMillis(),
             verification = reason,
         )
+        // AR1: a single-flight refusal is a suppressed duplicate ("Action
+        // blocked"), not a failed action.
         store.updatePendingAcceptanceState(
             recordId,
-            "acceptanceFailed",
+            ActionClaimLifecyclePolicy.blockedState(reason),
             StateEventDetail.blocked(reason),
         )
         Log.w(
             TIMING_TAG,
             "accept-dispatch-blocked offerId=$recordId reason=$reason",
         )
+        // AR1: this attempt stopped before any tap, so its claim must not
+        // block a later, fully re-validated attempt at the same offer.
+        if (ActionClaimLifecyclePolicy.releaseAfterBlock(reason)) {
+            releaseActionClaim(recordId, "pre_tap_block:$reason")
+        }
         handler.post { reportTargetOutcome(recordId, reason, null) }
+    }
+
+    /** AR1: ends this record's own single-flight claim (see [ActionClaimLifecyclePolicy]). */
+    private fun releaseActionClaim(recordId: String, why: String) {
+        val (key, eventId) = heldActionClaims.remove(recordId) ?: return
+        val released = actionGuard.release(key, eventId)
+        Log.i(
+            TIMING_TAG,
+            "accept-single-flight-released offerId=$recordId key=${key.value} " +
+                "actionEventId=$eventId released=$released why=${StateEventDetail.sanitize(why)}",
+        )
+    }
+
+    /** AR1: records whether this record's tap was delivered (claim stays held). */
+    private fun markActionClaim(recordId: String, delivered: Boolean) {
+        val (key, eventId) = heldActionClaims[recordId] ?: return
+        actionGuard.markDispatched(key, eventId, delivered)
     }
 
     /**
@@ -3614,6 +3645,7 @@ class ShyBlackAccessibilityService : AccessibilityService() {
                 // Bookkeeping (synchronous prefs commits) runs off the main
                 // thread, after the tap. The single worker keeps it ordered.
                 worker.execute {
+                    markActionClaim(recordId, clicked)
                     store.recordAcceptanceAttempt(
                         attemptedAt = System.currentTimeMillis(),
                         verification = if (clicked) {
@@ -3652,6 +3684,8 @@ class ShyBlackAccessibilityService : AccessibilityService() {
                 }, ACCEPTANCE_VERIFY_DELAY_MS)
             } catch (error: Exception) {
                 worker.execute {
+                    // Unknown whether the click reached the app: keep holding.
+                    markActionClaim(recordId, false)
                     store.recordAcceptanceAttempt(
                         attemptedAt = System.currentTimeMillis(),
                         verification = "failed_exception:${error.message}",
@@ -3846,6 +3880,7 @@ class ShyBlackAccessibilityService : AccessibilityService() {
                     override fun onCancelled(gestureDescription: GestureDescription?) {
                         Log.w(TIMING_TAG, "accept-gesture-cancelled offerId=$recordId")
                         worker.execute {
+                            markActionClaim(recordId, false)
                             store.recordAcceptanceAttempt(
                                 attemptedAt = System.currentTimeMillis(),
                                 verification = "gesture_cancelled:$action",
@@ -3877,6 +3912,7 @@ class ShyBlackAccessibilityService : AccessibilityService() {
             System.currentTimeMillis(),
         )
         worker.execute {
+            markActionClaim(recordId, dispatched)
             store.updatePendingAcceptanceState(
                 recordId,
                 AcceptanceLifecycle.ACTION_ATTEMPTED.wireName,
@@ -4035,6 +4071,13 @@ class ShyBlackAccessibilityService : AccessibilityService() {
             return
         }
         worker.execute {
+            // AR1: only an explicit platform failure ends the claim early; any
+            // other final outcome keeps it until the offer is gone.
+            if (ActionClaimLifecyclePolicy.releaseAfterVerification(outcome)) {
+                releaseActionClaim(recordId, "verify_${outcome.name.lowercase()}")
+            } else {
+                heldActionClaims.remove(recordId)
+            }
             val state = AcceptancePipeline.verificationState(outcome)
             store.updatePendingAcceptanceState(
                 recordId,
@@ -4234,7 +4277,7 @@ class ShyBlackAccessibilityService : AccessibilityService() {
         private const val NOTIFICATION_TIMEOUT_MS = 0L
 
         /** D1: dispatch refused because this offer already had an action. */
-        const val SINGLE_FLIGHT_REFUSED_REASON = "blocked_duplicate_action"
+        const val SINGLE_FLIGHT_REFUSED_REASON = ActionClaimLifecyclePolicy.REFUSED_REASON
         private const val SIGNATURE_DEDUPE_MS = 20_000L
         private const val PERIODIC_INSPECTION_MS = 800L
         private const val EVENT_CAPTURE_MIN_INTERVAL_MS = 800L
