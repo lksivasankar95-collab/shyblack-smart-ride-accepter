@@ -15,10 +15,10 @@
 Not inspectable (HTTP 404).
 
 ## Changes
-- **New:** `android/app/src/test/java/com/shyblack/shyblack_smart_ride_accepter/accessibility/UberReferenceArchitectureTest.kt`, 13 tests.
+- **New:** `android/app/src/test/java/com/shyblack/shyblack_smart_ride_accepter/accessibility/UberReferenceArchitectureTest.kt`, 12 tests (12/12).
 - **New:** `reports/UBER_REFERENCE_ARCHITECTURE/` (7 reports + `scripts/`).
 - **No production code changed.**
-- **Kotlin:** 527/527.
+- **Kotlin:** 527/527 in the working tree with a 13th test, which was dropped from the commit because it depends on uncommitted code.
 - Nothing committed or pushed. App not uninstalled, data not cleared, no taps sent.
 
 ## Untouched
