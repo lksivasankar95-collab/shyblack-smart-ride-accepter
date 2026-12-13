@@ -9,6 +9,8 @@ import '../diagnostics/diagnostics_page.dart';
 import '../fare_settings/fare_settings_page.dart';
 import '../permissions/permissions_page.dart';
 import '../pickup_distance/pickup_distance_settings_page.dart';
+import '../subscription/entitlement_bridge.dart';
+import '../subscription/subscription_page.dart';
 import '../upi_safety/upi_safety_page.dart';
 import '../../core/compliance.dart';
 
@@ -75,6 +77,22 @@ class SettingsPage extends ConsumerWidget {
                           .setOverlayEnabled(value),
                     ),
                   ],
+                ),
+              ),
+              const SizedBox(height: 22),
+              const SectionHeader(title: 'Subscription'),
+              const SizedBox(height: 10),
+              ShyCard(
+                padding: EdgeInsets.zero,
+                child: _NavTile(
+                  icon: Icons.workspace_premium_rounded,
+                  title: 'ShyBlack subscription',
+                  subtitle: '₹69 for 24 hours · UPI AutoPay or pay once',
+                  onTap: () => Navigator.of(context).push(
+                    MaterialPageRoute<void>(
+                      builder: (_) => const SubscriptionPage(),
+                    ),
+                  ),
                 ),
               ),
               const SizedBox(height: 22),
@@ -192,6 +210,47 @@ class SettingsPage extends ConsumerWidget {
                               .setAutomaticAcceptanceEnabled(false);
                           return;
                         }
+                        // Turning ON needs a server-verified subscription,
+                        // as checked by the native gate that also guards
+                        // every tap. Turning OFF is always allowed.
+                        final entitlement = await ref
+                            .read(entitlementBridgeProvider)
+                            .getStatus();
+                        if (!entitlement.valid) {
+                          if (!context.mounted) return;
+                          final open = await showDialog<bool>(
+                            context: context,
+                            builder: (dialogContext) => AlertDialog(
+                              title: const Text('Subscription required'),
+                              content: const Text(
+                                'Automatic acceptance needs an active ₹69 / '
+                                '24-hour ShyBlack subscription, verified by '
+                                'our server. It stays off until then.',
+                              ),
+                              actions: [
+                                TextButton(
+                                  onPressed: () =>
+                                      Navigator.of(dialogContext).pop(false),
+                                  child: const Text('NOT NOW'),
+                                ),
+                                FilledButton(
+                                  onPressed: () =>
+                                      Navigator.of(dialogContext).pop(true),
+                                  child: const Text('VIEW SUBSCRIPTION'),
+                                ),
+                              ],
+                            ),
+                          );
+                          if (open == true && context.mounted) {
+                            await Navigator.of(context).push(
+                              MaterialPageRoute<void>(
+                                builder: (_) => const SubscriptionPage(),
+                              ),
+                            );
+                          }
+                          return;
+                        }
+                        if (!context.mounted) return;
                         final confirmed = await showDialog<bool>(
                           context: context,
                           builder: (dialogContext) => AlertDialog(

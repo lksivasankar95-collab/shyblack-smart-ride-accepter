@@ -29,3 +29,14 @@
     public static int d(...);
     public static int v(...);
 }
+
+# Razorpay Checkout (razorpay_flutter / com.razorpay:checkout): rules from
+# Razorpay's Android integration guide. The SDK calls back through
+# reflection-named onPayment* methods and uses a JavaScript bridge.
+-keepattributes JavascriptInterface
+-dontwarn com.razorpay.**
+-keep class com.razorpay.** {*;}
+-optimizations !method/inlining/
+-keepclasseswithmembers class * {
+  public void onPayment*(...);
+}

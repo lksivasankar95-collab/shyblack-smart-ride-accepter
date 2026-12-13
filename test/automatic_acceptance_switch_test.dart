@@ -8,11 +8,36 @@ import 'package:shyblack_smart_ride_accepter/core/database/app_database.dart';
 import 'package:shyblack_smart_ride_accepter/core/dependencies.dart';
 import 'package:shyblack_smart_ride_accepter/data/repositories/sqlite_settings_repository.dart';
 import 'package:shyblack_smart_ride_accepter/features/settings/settings_page.dart';
+import 'package:shyblack_smart_ride_accepter/features/subscription/entitlement_bridge.dart';
+import 'package:shyblack_smart_ride_accepter/features/subscription/subscription_models.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
 /// Owner correction 2026-12-12: exactly one auto-accept setting (the
 /// original automatic_acceptance_enabled flag), manually switchable, and
 /// honest that execution is BLOCKED. Widget test; no platform action.
+/// Native entitlement gate stand-in: [valid] is what the Kotlin gate would
+/// report for a server-signed subscription token.
+class _Gate implements EntitlementBridge {
+  _Gate({required this.valid});
+  final bool valid;
+
+  NativeEntitlementStatus get _s => NativeEntitlementStatus(
+    valid: valid,
+    reason: valid ? 'VALID' : 'NO_TOKEN',
+    configured: true,
+    sessionRevoked: false,
+  );
+
+  @override
+  Future<NativeEntitlementStatus> getStatus() async => _s;
+  @override
+  Future<void> setSession(String sessionId, String uid) async {}
+  @override
+  Future<NativeEntitlementStatus> applyResult(EntitlementResult r) async => _s;
+  @override
+  Future<void> clear() async {}
+}
+
 void main() {
   setUpAll(sqfliteFfiInit);
 
@@ -52,7 +77,11 @@ void main() {
     try {
       await tester.pumpWidget(
         ProviderScope(
-          overrides: [databaseProvider.overrideWith((ref) async => db)],
+          overrides: [
+            databaseProvider.overrideWith((ref) async => db),
+            // Subscribed: the server-verified entitlement is valid.
+            entitlementBridgeProvider.overrideWithValue(_Gate(valid: true)),
+          ],
           child: const MaterialApp(home: SettingsPage()),
         ),
       );
@@ -101,6 +130,62 @@ void main() {
       await settle();
       expect(tester.widget<Switch>(toggle).value, isFalse);
       expect(await stored(), 'false');
+    } finally {
+      await tester.pumpWidget(const SizedBox());
+      await tester.runAsync(db.close);
+      await tester.runAsync(() => dir.delete(recursive: true));
+      debugDefaultTargetPlatformOverride = null;
+    }
+  });
+
+  testWidgets('without an active subscription the switch cannot be turned ON', (
+    tester,
+  ) async {
+    debugDefaultTargetPlatformOverride = TargetPlatform.linux;
+    final dir = (await tester.runAsync(
+      () => Directory.systemTemp.createTemp('shyblack-switch-gate'),
+    ))!;
+    final db = (await tester.runAsync(
+      () => AppDatabase.open(
+        databasePath: '${dir.path}/s.db',
+        factory: databaseFactoryFfi,
+      ),
+    ))!;
+    Future<void> settle() async {
+      for (var i = 0; i < 30; i++) {
+        await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 20)),
+        );
+        await tester.pump();
+      }
+    }
+
+    try {
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            databaseProvider.overrideWith((ref) async => db),
+            entitlementBridgeProvider.overrideWithValue(_Gate(valid: false)),
+          ],
+          child: const MaterialApp(home: SettingsPage()),
+        ),
+      );
+      await settle();
+      final tile = find.byKey(const Key('automatic-acceptance'));
+      await tester.scrollUntilVisible(tile, 200);
+      final toggle = find.descendant(of: tile, matching: find.byType(Switch));
+
+      tester.widget<Switch>(toggle).onChanged!(true);
+      await settle();
+      expect(find.text('Subscription required'), findsOneWidget);
+      expect(find.text('Enable automatic acceptance?'), findsNothing);
+      await tester.tap(find.text('NOT NOW'));
+      await settle();
+      expect(tester.widget<Switch>(toggle).value, isFalse);
+      final reloaded = (await tester.runAsync(
+        () => SqliteSettingsRepository(db).load(),
+      ))!;
+      expect(reloaded.automaticAcceptanceEnabled, isFalse);
     } finally {
       await tester.pumpWidget(const SizedBox());
       await tester.runAsync(db.close);

@@ -97,7 +97,7 @@ class MainActivity : FlutterActivity() {
                 if (sessionId.isNullOrBlank()) {
                     result.error("invalid_session", "sessionId required", null)
                 } else {
-                    EntitlementGate.setSession(this, sessionId)
+                    EntitlementGate.setSession(this, sessionId, call.argument<String>("uid"))
                     result.success(true)
                 }
             }
@@ -436,6 +436,10 @@ class MainActivity : FlutterActivity() {
         "reason" to EntitlementGate.evaluate(this).name,
         "configured" to EntitlementGate.isConfigured,
         "sessionRevoked" to EntitlementGate.isSessionRevoked(this),
+        // Not secret: a session id is useless without the account's Firebase
+        // ID token, and every server call re-checks it.
+        "sessionId" to EntitlementGate.sessionId(this),
+        "sessionUid" to EntitlementGate.sessionUid(this),
     )
 
     private fun diagnosticsForUi(): Map<String, Any?> {

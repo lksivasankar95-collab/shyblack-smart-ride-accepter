@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/theme/app_colors.dart';
 import '../dashboard/home_shell.dart';
+import '../subscription/subscription_controller.dart';
 import 'auth_providers.dart';
 import 'login_page.dart';
 
@@ -17,6 +18,10 @@ class AuthGate extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final auth = ref.watch(authStateProvider);
+    // Signed in: register this phone as the account's one active device
+    // (revokes any other device). A failure only keeps automatic
+    // acceptance locked; the app itself stays usable.
+    if (auth.value != null) ref.watch(deviceSessionProvider);
     return auth.when(
       // Keep the current screen while a new auth event is loading.
       skipLoadingOnReload: true,

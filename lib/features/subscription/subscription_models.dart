@@ -1,0 +1,253 @@
+import 'package:flutter/foundation.dart';
+
+/// Converts platform-channel / callable maps (which may be
+/// `Map<Object?, Object?>`) into `Map<String, Object?>`.
+Map<String, Object?> asStringMap(Object? value) {
+  if (value is Map) {
+    return value.map((k, v) => MapEntry(k.toString(), v));
+  }
+  return const {};
+}
+
+int? _int(Object? v) => v is num ? v.toInt() : null;
+String? _str(Object? v) => v is String && v.isNotEmpty ? v : null;
+
+DateTime? _time(Object? v) {
+  final ms = _int(v);
+  return ms == null ? null : DateTime.fromMillisecondsSinceEpoch(ms);
+}
+
+/// Backend subscription state. Built only from the server response
+/// (`getSubscriptionStatus`); the UI never decides entitlement itself.
+@immutable
+class SubscriptionStatus {
+  const SubscriptionStatus({
+    required this.entitled,
+    required this.reason,
+    required this.serverNow,
+    required this.subscriptionStatus,
+    required this.activatedAt,
+    required this.expiresAt,
+    required this.lastPaymentStatus,
+    required this.mandate,
+    required this.renewal,
+    required this.manualPaymentAllowed,
+    required this.manualBlockedReason,
+    required this.autopayDebitPending,
+    required this.priceInr,
+    this.testMode = false,
+  });
+
+  factory SubscriptionStatus.fromMap(Map<String, Object?> map) {
+    final sub = asStringMap(map['subscription']);
+    final last = asStringMap(map['lastPayment']);
+    final manual = asStringMap(map['manualPayment']);
+    final m = map['mandate'] == null ? null : asStringMap(map['mandate']);
+    final r = map['renewal'] == null ? null : asStringMap(map['renewal']);
+    return SubscriptionStatus(
+      entitled: map['entitled'] == true,
+      reason: _str(map['reason']),
+      serverNow: _time(map['serverNow']) ?? DateTime.now(),
+      subscriptionStatus: _str(sub['status']) ?? 'none',
+      activatedAt: _time(sub['activatedAt']),
+      expiresAt: _time(sub['expiresAt']),
+      lastPaymentStatus: _str(last['status']),
+      mandate: m == null
+          ? null
+          : MandateInfo(
+              status: _str(m['status']) ?? 'unknown',
+              frequency: _str(m['frequency']) ?? 'daily',
+              maxAmountPaise: _int(m['maxAmount']) ?? 0,
+              statusReason: _str(m['statusReason']),
+            ),
+      renewal: r == null
+          ? null
+          : RenewalInfo(
+              status: _str(r['status']) ?? 'unknown',
+              cycleExpiresAt: _time(r['cycleExpiresAt']),
+              earliestDebitAt: _time(r['earliestDebitAt']),
+              failureReason: _str(r['failureReason']),
+            ),
+      manualPaymentAllowed: manual['allowed'] == true,
+      manualBlockedReason: _str(manual['blockedReason']),
+      autopayDebitPending: manual['autopayDebitPending'] == true,
+      priceInr: _int(map['priceInr']) ?? 69,
+      testMode: map['testMode'] == true,
+    );
+  }
+
+  final bool entitled;
+
+  /// Server deny reason: no_session, session_revoked, no_subscription,
+  /// expired or revoked.
+  final String? reason;
+  final DateTime serverNow;
+
+  /// active, expired, revoked or none.
+  final String subscriptionStatus;
+  final DateTime? activatedAt;
+  final DateTime? expiresAt;
+  final String? lastPaymentStatus;
+  final MandateInfo? mandate;
+  final RenewalInfo? renewal;
+  final bool manualPaymentAllowed;
+  final String? manualBlockedReason;
+  final bool autopayDebitPending;
+  final int priceInr;
+  final bool testMode;
+
+  bool get sessionRevoked => reason == 'session_revoked';
+
+  /// An AutoPay mandate that can still produce debits.
+  bool get hasLiveMandate =>
+      mandate != null &&
+      (mandate!.status == 'active' ||
+          mandate!.status == 'paused' ||
+          mandate!.status == 'authorizing');
+
+  bool get canSetUpAutoPay =>
+      !entitled &&
+      (mandate == null ||
+          mandate!.status == 'cancelled' ||
+          mandate!.status == 'rejected' ||
+          mandate!.status == 'authorizing');
+
+  bool get canCancelAutoPay =>
+      mandate != null &&
+      (mandate!.status == 'active' || mandate!.status == 'paused');
+}
+
+@immutable
+class MandateInfo {
+  const MandateInfo({
+    required this.status,
+    required this.frequency,
+    required this.maxAmountPaise,
+    this.statusReason,
+  });
+
+  /// authorizing, active, paused, rejected, cancel_requested, cancelled.
+  final String status;
+  final String frequency;
+  final int maxAmountPaise;
+  final String? statusReason;
+}
+
+@immutable
+class RenewalInfo {
+  const RenewalInfo({
+    required this.status,
+    this.cycleExpiresAt,
+    this.earliestDebitAt,
+    this.failureReason,
+  });
+
+  /// creating, notification_pending, notified, debit_creating,
+  /// debit_pending, captured, failed, notification_failed, error, skipped.
+  final String status;
+  final DateTime? cycleExpiresAt;
+  final DateTime? earliestDebitAt;
+  final String? failureReason;
+
+  bool get failed =>
+      status == 'failed' || status == 'notification_failed' || status == 'error';
+}
+
+/// Order created by the backend for Razorpay Checkout.
+@immutable
+class CheckoutOrder {
+  const CheckoutOrder({
+    required this.orderId,
+    required this.amountPaise,
+    required this.currency,
+    required this.keyId,
+    this.customerId,
+  });
+
+  factory CheckoutOrder.fromMap(Map<String, Object?> map) => CheckoutOrder(
+    orderId: _str(map['orderId']) ?? '',
+    amountPaise: _int(map['amount']) ?? 0,
+    currency: _str(map['currency']) ?? 'INR',
+    keyId: _str(map['keyId']) ?? '',
+    customerId: _str(map['customerId']),
+  );
+
+  final String orderId;
+  final int amountPaise;
+  final String currency;
+
+  /// Public Razorpay key id (test mode). Never the key secret.
+  final String keyId;
+
+  /// Set for UPI AutoPay mandate orders.
+  final String? customerId;
+
+  bool get isMandate => customerId != null;
+}
+
+/// Server verdict on a completed checkout.
+@immutable
+class VerifyResult {
+  const VerifyResult({required this.paymentStatus, required this.granted});
+
+  factory VerifyResult.fromMap(Map<String, Object?> map) => VerifyResult(
+    paymentStatus: _str(map['paymentStatus']) ?? 'pending',
+    granted: map['granted'] == true,
+  );
+
+  /// captured, pending, failed or rejected.
+  final String paymentStatus;
+  final bool granted;
+}
+
+/// Server entitlement result relayed to the native gate, which verifies the
+/// token signature itself before storing it.
+@immutable
+class EntitlementResult {
+  const EntitlementResult({
+    required this.entitled,
+    required this.token,
+    required this.reason,
+  });
+
+  factory EntitlementResult.fromMap(Map<String, Object?> map) =>
+      EntitlementResult(
+        entitled: map['entitled'] == true,
+        token: _str(map['token']),
+        reason: _str(map['reason']) ?? '',
+      );
+
+  final bool entitled;
+  final String? token;
+  final String reason;
+}
+
+/// A backend refusal with a message that is safe to show to the driver.
+class SubscriptionFailure implements Exception {
+  const SubscriptionFailure(this.code, this.message);
+
+  final String code;
+  final String message;
+
+  @override
+  String toString() => 'SubscriptionFailure($code): $message';
+}
+
+/// Driver-facing text for backend error codes.
+String subscriptionErrorMessage(String code) => switch (code) {
+  'already_active' =>
+    'Your 24-hour access is still active. You can pay again after it ends.',
+  'autopay_debit_in_progress' =>
+    'An AutoPay payment is already being processed by your bank.',
+  'mandate_exists' => 'UPI AutoPay is already set up on this account.',
+  'mandate_not_ready' =>
+    'Your bank has not confirmed the AutoPay mandate yet. Try again in a minute.',
+  'no_active_mandate' => 'There is no active AutoPay mandate to cancel.',
+  'cancel_failed' => 'Could not reach Razorpay to cancel. Please try again.',
+  'session_revoked' => 'This account was signed in on another device.',
+  'no_session' => 'Your session has ended. Please sign in again.',
+  'invalid_payment_signature' => 'Payment could not be verified.',
+  'order_not_found' => 'Payment order not found.',
+  'sign_in_required' => 'Please sign in again.',
+  _ => 'Something went wrong. Please try again.',
+};

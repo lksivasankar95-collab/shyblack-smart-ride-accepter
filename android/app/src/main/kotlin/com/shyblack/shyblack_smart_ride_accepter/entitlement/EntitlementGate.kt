@@ -24,6 +24,7 @@ object EntitlementGate {
     private const val KEY_BOOT_COUNT = "boot_count"
     private const val KEY_SESSION_ID = "session_id"
     private const val KEY_SESSION_REVOKED = "session_revoked"
+    private const val KEY_SESSION_UID = "session_uid"
 
     private val publicKey: PublicKey? by lazy {
         EntitlementTokenVerifier.parsePublicKey(BuildConfig.ENTITLEMENT_PUBLIC_KEY)
@@ -49,14 +50,19 @@ object EntitlementGate {
     fun sessionId(context: Context): String? =
         prefs(context).getString(KEY_SESSION_ID, null)
 
+    /** Firebase uid the stored session was created for (null if unknown). */
+    fun sessionUid(context: Context): String? =
+        prefs(context).getString(KEY_SESSION_UID, null)
+
     fun isSessionRevoked(context: Context): Boolean =
         prefs(context).getBoolean(KEY_SESSION_REVOKED, false)
 
     /** Called by Flutter after the backend created this device's session. */
     @Synchronized
-    fun setSession(context: Context, sessionId: String) {
+    fun setSession(context: Context, sessionId: String, uid: String? = null) {
         prefs(context).edit()
             .putString(KEY_SESSION_ID, sessionId)
+            .putString(KEY_SESSION_UID, uid)
             .putBoolean(KEY_SESSION_REVOKED, false)
             .remove(KEY_TOKEN)
             .apply()

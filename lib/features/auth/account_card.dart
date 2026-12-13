@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/widgets/shy_widgets.dart';
 import 'auth_providers.dart';
+import '../subscription/subscription_controller.dart';
 
 /// Signed-in account summary with a Log out action, shown in Settings.
 /// Renders nothing when no user is signed in (e.g. in widget tests).
@@ -112,7 +113,8 @@ class AccountCard extends ConsumerWidget {
     Navigator.of(context).popUntil((route) => route.isFirst);
     final messenger = ScaffoldMessenger.maybeOf(context);
     try {
-      await ref.read(authRepositoryProvider).signOut();
+      // Ends the server session, clears the native entitlement, signs out.
+      await ref.read(signOutProvider)();
     } catch (_) {
       messenger?.showSnackBar(
         const SnackBar(content: Text('Log out failed. Please try again.')),

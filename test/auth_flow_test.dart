@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shyblack_smart_ride_accepter/features/auth/account_card.dart';
@@ -55,6 +56,23 @@ const _user = AuthUser(
 );
 
 void main() {
+  // Stand-in for the native control channel (entitlement session calls on
+  // sign-in/logout), as present on a phone. No platform action.
+  setUp(() {
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(
+          const MethodChannel('com.shyblack.ride/control'),
+          (call) async => call.method == 'getEntitlementStatus' ? null : true,
+        );
+  });
+  tearDown(() {
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(
+          const MethodChannel('com.shyblack.ride/control'),
+          null,
+        );
+  });
+
   testWidgets('signed-out user sees the login screen', (tester) async {
     await tester.pumpWidget(_wrap(_FakeAuthRepository(), const AuthGate()));
     await tester.pumpAndSettle();

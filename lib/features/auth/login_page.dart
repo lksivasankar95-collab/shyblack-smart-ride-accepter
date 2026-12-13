@@ -5,6 +5,7 @@ import '../../core/theme/app_colors.dart';
 import '../../core/widgets/shy_widgets.dart';
 import 'auth_providers.dart';
 import 'auth_repository.dart';
+import '../subscription/subscription_controller.dart';
 
 /// Shown by [AuthGate] when no Firebase user is signed in. On success the
 /// auth stream emits the user and the gate swaps to the app; this page does
@@ -28,6 +29,7 @@ class _LoginPageState extends ConsumerState<LoginPage> {
       _error = null;
       _notice = null;
     });
+    ref.read(sessionEndedMessageProvider.notifier).set(null);
     try {
       final user = await ref.read(authRepositoryProvider).signInWithGoogle();
       if (!mounted) return;
@@ -47,6 +49,8 @@ class _LoginPageState extends ConsumerState<LoginPage> {
 
   @override
   Widget build(BuildContext context) {
+    // Shown after a forced sign-out (account used on another device).
+    final notice = _notice ?? ref.watch(sessionEndedMessageProvider);
     return Scaffold(
       body: Stack(
         children: [
@@ -139,12 +143,12 @@ class _LoginPageState extends ConsumerState<LoginPage> {
                                     icon: Icons.error_outline_rounded,
                                   ),
                                 )
-                              : _notice != null
+                              : notice != null
                               ? Padding(
                                   key: const ValueKey('notice'),
                                   padding: const EdgeInsets.only(top: 18),
                                   child: _Message(
-                                    text: _notice!,
+                                    text: notice,
                                     color: AppColors.textSecondary,
                                     icon: Icons.info_outline_rounded,
                                   ),
