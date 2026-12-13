@@ -16,7 +16,11 @@ import 'package:shyblack_smart_ride_accepter/features/subscription/subscription_
 /// UNIT / widget tests with fakes: no Firebase, no Razorpay, no device, no
 /// real payment. They check that the app follows the backend's verdicts.
 
-const _user = AuthUser(uid: 'u1', email: 'driver@example.com', displayName: 'Driver');
+const _user = AuthUser(
+  uid: 'u1',
+  email: 'driver@example.com',
+  displayName: 'Driver',
+);
 
 class FakeAuth implements AuthRepository {
   FakeAuth(this._current);
@@ -91,7 +95,10 @@ SubscriptionStatus statusOf({
 
 class FakeApi implements SubscriptionApi {
   SubscriptionStatus status = statusOf();
-  VerifyResult verify = const VerifyResult(paymentStatus: 'captured', granted: true);
+  VerifyResult verify = const VerifyResult(
+    paymentStatus: 'captured',
+    granted: true,
+  );
   int started = 0;
   final ended = <String>[];
   final calls = <String>[];
@@ -104,10 +111,14 @@ class FakeApi implements SubscriptionApi {
   @override
   Future<String> startSession() async {
     if (down) {
-      throw const SubscriptionFailure('not-found', 'Subscriptions are unavailable right now.');
+      throw SubscriptionFailure(
+        'not-found',
+        subscriptionErrorMessage('not-found'),
+      );
     }
     return 'sid_${++started}';
   }
+
   @override
   Future<void> endSession(String sessionId) async => ended.add(sessionId);
   @override
@@ -127,7 +138,10 @@ class FakeApi implements SubscriptionApi {
     calls.add('createOrder');
     lastAllowPending = allowWhileAutopayPending;
     return const CheckoutOrder(
-      orderId: 'order_1', amountPaise: 6900, currency: 'INR', keyId: 'rzp_test_x',
+      orderId: 'order_1',
+      amountPaise: 6900,
+      currency: 'INR',
+      keyId: 'rzp_test_x',
     );
   }
 
@@ -135,8 +149,11 @@ class FakeApi implements SubscriptionApi {
   Future<CheckoutOrder> createMandateOrder(String sessionId) async {
     calls.add('createMandateOrder');
     return const CheckoutOrder(
-      orderId: 'order_m', amountPaise: 6900, currency: 'INR',
-      keyId: 'rzp_test_x', customerId: 'cust_1',
+      orderId: 'order_m',
+      amountPaise: 6900,
+      currency: 'INR',
+      keyId: 'rzp_test_x',
+      customerId: 'cust_1',
     );
   }
 
@@ -160,7 +177,9 @@ class FakeApi implements SubscriptionApi {
 
 class FakeCheckout implements CheckoutLauncher {
   CheckoutResult result = const CheckoutSucceeded(
-    orderId: 'order_1', paymentId: 'pay_1', signature: 'sig_1',
+    orderId: 'order_1',
+    paymentId: 'pay_1',
+    signature: 'sig_1',
   );
   final opened = <CheckoutOrder>[];
 
@@ -215,8 +234,12 @@ void main() {
 
     test('an existing session for the same account is reused', () async {
       bridge.status = const NativeEntitlementStatus(
-        valid: false, reason: 'NO_TOKEN', configured: true,
-        sessionRevoked: false, sessionId: 'sid_old', sessionUid: 'u1',
+        valid: false,
+        reason: 'NO_TOKEN',
+        configured: true,
+        sessionRevoked: false,
+        sessionId: 'sid_old',
+        sessionUid: 'u1',
       );
       final c = await signedIn();
       expect(c.read(deviceSessionProvider).value, 'sid_old');
@@ -225,20 +248,27 @@ void main() {
 
     test("another account's stored session is never reused", () async {
       bridge.status = const NativeEntitlementStatus(
-        valid: false, reason: 'NO_TOKEN', configured: true,
-        sessionRevoked: false, sessionId: 'sid_other', sessionUid: 'someone_else',
+        valid: false,
+        reason: 'NO_TOKEN',
+        configured: true,
+        sessionRevoked: false,
+        sessionId: 'sid_other',
+        sessionUid: 'someone_else',
       );
       final c = await signedIn();
       expect(c.read(deviceSessionProvider).value, 'sid_1');
     });
 
-    test('logout ends the server session, clears the native gate, signs out', () async {
-      final c = await signedIn();
-      await c.read(signOutProvider)();
-      expect(api.ended, ['sid_1']);
-      expect(bridge.clears, 1);
-      expect(auth.signOuts, 1);
-    });
+    test(
+      'logout ends the server session, clears the native gate, signs out',
+      () async {
+        final c = await signedIn();
+        await c.read(signOutProvider)();
+        expect(api.ended, ['sid_1']);
+        expect(bridge.clears, 1);
+        expect(auth.signOuts, 1);
+      },
+    );
 
     test('session revoked by a login elsewhere signs this phone out', () async {
       api.status = statusOf(reason: 'session_revoked');
@@ -250,19 +280,25 @@ void main() {
   });
 
   group('payments', () {
-    test('pay once: backend order, checkout, then server verification', () async {
-      final c = await signedIn();
-      api.status = statusOf(entitled: true, sub: 'active',
-          expiresAt: DateTime.now().add(const Duration(hours: 24)));
-      await c.read(paymentFlowProvider.notifier).payOnce();
-      expect(api.calls, ['createOrder']);
-      expect(checkout.opened.single.orderId, 'order_1');
-      expect(checkout.opened.single.isMandate, isFalse);
-      expect(api.verified, [('order_1', 'pay_1', 'sig_1')]);
-      expect(c.read(paymentFlowProvider).phase, PaymentPhase.success);
-      // The signed token is handed to the native gate (which verifies it).
-      expect(bridge.applied.last.token, 'signed.token');
-    });
+    test(
+      'pay once: backend order, checkout, then server verification',
+      () async {
+        final c = await signedIn();
+        api.status = statusOf(
+          entitled: true,
+          sub: 'active',
+          expiresAt: DateTime.now().add(const Duration(hours: 24)),
+        );
+        await c.read(paymentFlowProvider.notifier).payOnce();
+        expect(api.calls, ['createOrder']);
+        expect(checkout.opened.single.orderId, 'order_1');
+        expect(checkout.opened.single.isMandate, isFalse);
+        expect(api.verified, [('order_1', 'pay_1', 'sig_1')]);
+        expect(c.read(paymentFlowProvider).phase, PaymentPhase.success);
+        // The signed token is handed to the native gate (which verifies it).
+        expect(bridge.applied.last.token, 'signed.token');
+      },
+    );
 
     test('checkout success alone never unlocks: server says pending', () async {
       final c = await signedIn();
@@ -274,7 +310,10 @@ void main() {
 
     test('server rejects the payment: failure shown', () async {
       final c = await signedIn();
-      api.verify = const VerifyResult(paymentStatus: 'rejected', granted: false);
+      api.verify = const VerifyResult(
+        paymentStatus: 'rejected',
+        granted: false,
+      );
       await c.read(paymentFlowProvider.notifier).payOnce();
       expect(c.read(paymentFlowProvider).phase, PaymentPhase.failed);
     });
@@ -319,92 +358,150 @@ void main() {
       }
     }
 
-    testWidgets('backend unavailable: unverified, no success, no payment buttons', (tester) async {
-      api.down = true;
-      await pumpPage(tester);
-      expect(find.byKey(const Key('subscription_error')), findsOneWidget);
-      expect(find.text('Active'), findsNothing);
-      expect(find.byKey(const Key('pay_once')), findsNothing);
-      expect(find.byKey(const Key('setup_autopay')), findsNothing);
-      expect(find.textContaining('verified'), findsNothing);
-      expect(bridge.sessions, isEmpty);
-      expect(checkout.opened, isEmpty);
-    });
+    testWidgets(
+      'backend unavailable: unverified, no success, no payment buttons',
+      (tester) async {
+        api.down = true;
+        await pumpPage(tester);
+        expect(find.byKey(const Key('subscription_error')), findsOneWidget);
+        expect(find.text(kVerificationUnavailableMessage), findsOneWidget);
+        expect(find.textContaining('Something went wrong'), findsNothing);
+        expect(find.text('Account'), findsOneWidget); // no duplicate header
+        expect(find.text('Active'), findsNothing);
+        expect(find.byKey(const Key('pay_once')), findsNothing);
+        expect(find.byKey(const Key('setup_autopay')), findsNothing);
+        // No success wording anywhere.
+        for (final claim in [
+          'Payment verified',
+          'Subscription active',
+          'Access active',
+        ]) {
+          expect(find.textContaining(claim), findsNothing);
+        }
+        expect(bridge.sessions, isEmpty);
+        expect(checkout.opened, isEmpty);
+      },
+    );
 
-    testWidgets('active: countdown, expiry, manual payment blocked', (tester) async {
+    testWidgets('active: countdown, expiry, manual payment blocked', (
+      tester,
+    ) async {
       api.status = statusOf(
-        entitled: true, sub: 'active', manualAllowed: false,
+        entitled: true,
+        sub: 'active',
+        manualAllowed: false,
         expiresAt: DateTime.now().add(const Duration(hours: 5)),
       );
       await pumpPage(tester);
       expect(find.text('Active'), findsOneWidget);
       expect(find.byKey(const Key('subscription_countdown')), findsOneWidget);
       expect(find.byKey(const Key('test_mode_banner')), findsOneWidget);
-      final pay = tester.widget<FilledButton>(find.byKey(const Key('pay_once')));
+      final pay = tester.widget<FilledButton>(
+        find.byKey(const Key('pay_once')),
+      );
       expect(pay.onPressed, isNull);
     });
 
-    testWidgets('expired: shown as expired, manual payment and AutoPay offered', (tester) async {
-      api.status = statusOf(
-        sub: 'expired', reason: 'expired',
-        expiresAt: DateTime.now().subtract(const Duration(minutes: 3)),
-      );
-      await pumpPage(tester);
-      expect(find.text('Expired'), findsOneWidget);
-      expect(find.byKey(const Key('subscription_countdown')), findsNothing);
-      final pay = tester.widget<FilledButton>(find.byKey(const Key('pay_once')));
-      expect(pay.onPressed, isNotNull);
-      expect(find.byKey(const Key('setup_autopay')), findsOneWidget);
-    });
+    testWidgets(
+      'expired: shown as expired, manual payment and AutoPay offered',
+      (tester) async {
+        api.status = statusOf(
+          sub: 'expired',
+          reason: 'expired',
+          expiresAt: DateTime.now().subtract(const Duration(minutes: 3)),
+        );
+        await pumpPage(tester);
+        expect(find.text('Expired'), findsOneWidget);
+        expect(find.byKey(const Key('subscription_countdown')), findsNothing);
+        final pay = tester.widget<FilledButton>(
+          find.byKey(const Key('pay_once')),
+        );
+        expect(pay.onPressed, isNotNull);
+        expect(find.byKey(const Key('setup_autopay')), findsOneWidget);
+      },
+    );
 
-    testWidgets('failed renewal explains it and offers manual payment', (tester) async {
+    testWidgets('failed renewal explains it and offers manual payment', (
+      tester,
+    ) async {
       api.status = statusOf(
-        sub: 'expired', reason: 'expired',
+        sub: 'expired',
+        reason: 'expired',
         mandate: {'status': 'active', 'frequency': 'daily', 'maxAmount': 6900},
         renewal: {'status': 'failed', 'failureReason': 'Insufficient balance'},
       );
       await pumpPage(tester);
-      expect(find.textContaining('Renewal failed: Insufficient balance'), findsOneWidget);
+      expect(
+        find.textContaining('Renewal failed: Insufficient balance'),
+        findsOneWidget,
+      );
       expect(find.byKey(const Key('cancel_autopay')), findsOneWidget);
     });
 
     testWidgets('next expected renewal is shown', (tester) async {
       api.status = statusOf(
-        entitled: true, sub: 'active', manualAllowed: false,
+        entitled: true,
+        sub: 'active',
+        manualAllowed: false,
         expiresAt: DateTime.now().add(const Duration(hours: 20)),
         mandate: {'status': 'active', 'frequency': 'daily', 'maxAmount': 6900},
         renewal: {
           'status': 'notified',
-          'earliestDebitAt': DateTime.now().add(const Duration(hours: 20)).millisecondsSinceEpoch,
+          'earliestDebitAt': DateTime.now()
+              .add(const Duration(hours: 20))
+              .millisecondsSinceEpoch,
         },
       );
       await pumpPage(tester);
-      expect(find.textContaining('Next renewal: debit not before'), findsOneWidget);
+      expect(
+        find.textContaining('Next renewal: debit not before'),
+        findsOneWidget,
+      );
     });
 
-    testWidgets('cancel AutoPay asks for confirmation and explains the effect', (tester) async {
+    testWidgets(
+      'cancel AutoPay asks for confirmation and explains the effect',
+      (tester) async {
+        api.status = statusOf(
+          entitled: true,
+          sub: 'active',
+          manualAllowed: false,
+          expiresAt: DateTime.now().add(const Duration(hours: 20)),
+          mandate: {
+            'status': 'active',
+            'frequency': 'daily',
+            'maxAmount': 6900,
+          },
+        );
+        await pumpPage(tester);
+        await tester.ensureVisible(find.byKey(const Key('cancel_autopay')));
+        await tester.tap(find.byKey(const Key('cancel_autopay')));
+        await tester.pump(const Duration(milliseconds: 300));
+        expect(
+          find.textContaining('stops all future AutoPay debits'),
+          findsOneWidget,
+        );
+        await tester.tap(find.byKey(const Key('confirm_cancel_autopay')));
+        for (var i = 0; i < 5; i++) {
+          await tester.pump(const Duration(milliseconds: 50));
+        }
+        expect(api.calls, contains('cancelMandate'));
+      },
+    );
+
+    testWidgets('manual payment during a pending AutoPay debit needs consent', (
+      tester,
+    ) async {
       api.status = statusOf(
-        entitled: true, sub: 'active', manualAllowed: false,
-        expiresAt: DateTime.now().add(const Duration(hours: 20)),
-        mandate: {'status': 'active', 'frequency': 'daily', 'maxAmount': 6900},
+        sub: 'expired',
+        reason: 'expired',
+        debitPending: true,
       );
       await pumpPage(tester);
-      await tester.ensureVisible(find.byKey(const Key('cancel_autopay')));
-      await tester.tap(find.byKey(const Key('cancel_autopay')));
-      await tester.pump(const Duration(milliseconds: 300));
-      expect(find.textContaining('stops all future AutoPay debits'), findsOneWidget);
-      await tester.tap(find.byKey(const Key('confirm_cancel_autopay')));
-      for (var i = 0; i < 5; i++) {
-        await tester.pump(const Duration(milliseconds: 50));
-      }
-      expect(api.calls, contains('cancelMandate'));
-    });
-
-    testWidgets('manual payment during a pending AutoPay debit needs consent', (tester) async {
-      api.status = statusOf(sub: 'expired', reason: 'expired', debitPending: true);
-      await pumpPage(tester);
       // Invoke the button directly (it sits below the 800x600 test viewport).
-      tester.widget<FilledButton>(find.byKey(const Key('pay_once'))).onPressed!();
+      tester
+          .widget<FilledButton>(find.byKey(const Key('pay_once')))
+          .onPressed!();
       await tester.pump(const Duration(milliseconds: 300));
       expect(find.text('AutoPay payment in progress'), findsOneWidget);
       await tester.tap(find.byKey(const Key('confirm_pay_anyway')));

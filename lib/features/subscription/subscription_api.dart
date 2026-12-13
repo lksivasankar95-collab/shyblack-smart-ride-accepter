@@ -34,7 +34,7 @@ class UnavailableSubscriptionApi implements SubscriptionApi {
 
   Never _fail() => throw const SubscriptionFailure(
     'unavailable',
-    'Subscriptions are unavailable right now.',
+    kVerificationUnavailableMessage,
   );
 
   @override
@@ -45,7 +45,11 @@ class UnavailableSubscriptionApi implements SubscriptionApi {
   Future<SubscriptionStatus> getStatus(String sessionId) async => _fail();
   @override
   Future<EntitlementResult> getEntitlement(String sessionId) async =>
-      const EntitlementResult(entitled: false, token: null, reason: 'unavailable');
+      const EntitlementResult(
+        entitled: false,
+        token: null,
+        reason: 'unavailable',
+      );
   @override
   Future<CheckoutOrder> createOrder(
     String sessionId, {
@@ -84,8 +88,11 @@ class FirebaseSubscriptionApi implements SubscriptionApi {
           .call<Object?>(data);
       return asStringMap(result.data);
     } on FirebaseFunctionsException catch (e) {
-      // The backend sends a short machine code as the message.
-      final code = e.message ?? e.code;
+      // The backend sends a short snake_case machine code as the message.
+      // Anything else (e.g. functions not deployed, no network) is a
+      // transport error: use the gRPC-style code instead.
+      final m = e.message;
+      final code = m != null && RegExp(r'^[a-z_]+$').hasMatch(m) ? m : e.code;
       debugPrint('ShyBlackSubscription: $name failed (${e.code})');
       throw SubscriptionFailure(code, subscriptionErrorMessage(code));
     }
@@ -96,7 +103,10 @@ class FirebaseSubscriptionApi implements SubscriptionApi {
     final r = await _call('startSession');
     final id = r['sessionId'];
     if (id is! String || id.isEmpty) {
-      throw const SubscriptionFailure('no_session', 'Could not start a session.');
+      throw const SubscriptionFailure(
+        'no_session',
+        'Could not start a session.',
+      );
     }
     return id;
   }

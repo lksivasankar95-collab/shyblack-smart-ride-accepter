@@ -76,7 +76,9 @@ class DeviceSession extends AsyncNotifier<String?> {
     try {
       await ref.read(entitlementBridgeProvider).clear();
     } catch (e) {
-      debugPrint('ShyBlackSubscription: clearEntitlement failed (${e.runtimeType})');
+      debugPrint(
+        'ShyBlackSubscription: clearEntitlement failed (${e.runtimeType})',
+      );
     }
     await ref.read(authRepositoryProvider).signOut();
   }
@@ -103,7 +105,9 @@ Future<void> signOutEverywhere(Ref ref) async {
   } catch (e) {
     // Never block logout; the native gate also rejects a token whose uid
     // no longer matches the signed-in Firebase user.
-    debugPrint('ShyBlackSubscription: clearEntitlement failed (${e.runtimeType})');
+    debugPrint(
+      'ShyBlackSubscription: clearEntitlement failed (${e.runtimeType})',
+    );
   }
   await ref.read(authRepositoryProvider).signOut();
 }
@@ -142,7 +146,9 @@ class SubscriptionStatusController extends AsyncNotifier<SubscriptionStatus?> {
       await ref.read(entitlementBridgeProvider).applyResult(ent);
       ref.invalidate(nativeEntitlementProvider); // dashboard/settings now
     } catch (e) {
-      debugPrint('ShyBlackSubscription: token refresh failed (${e.runtimeType})');
+      debugPrint(
+        'ShyBlackSubscription: token refresh failed (${e.runtimeType})',
+      );
     }
     return status;
   }
@@ -254,7 +260,7 @@ class PaymentFlowController extends Notifier<PaymentFlowState> {
             'pending' => const PaymentFlowState(
               PaymentPhase.pending,
               'Payment received and waiting for bank confirmation. Access '
-                  'starts automatically once Razorpay confirms it.',
+              'starts automatically once Razorpay confirms it.',
             ),
             'failed' => const PaymentFlowState(
               PaymentPhase.failed,
@@ -263,7 +269,7 @@ class PaymentFlowController extends Notifier<PaymentFlowState> {
             _ => const PaymentFlowState(
               PaymentPhase.failed,
               'The payment could not be verified. If money was deducted, '
-                  'contact support with your payment details.',
+              'contact support with your payment details.',
             ),
           };
       }

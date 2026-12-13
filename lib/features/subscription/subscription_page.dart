@@ -49,7 +49,7 @@ class SubscriptionPage extends ConsumerWidget {
               error: (e, _) => _ErrorCard(
                 message: e is SubscriptionFailure
                     ? e.message
-                    : 'Could not load your subscription. Check your connection.',
+                    : kVerificationUnavailableMessage,
                 onRetry: () => ref.invalidate(deviceSessionProvider),
               ),
               loading: () => const Padding(
@@ -81,8 +81,7 @@ class SubscriptionPage extends ConsumerWidget {
               ),
             ),
             const SizedBox(height: 22),
-            const SectionHeader(title: 'Account'),
-            const SizedBox(height: 10),
+            // AccountCard draws its own "Account" header.
             const AccountCard(),
           ],
         ),
@@ -107,7 +106,10 @@ class _StatusBody extends ConsumerWidget {
           const Text(
             'RAZORPAY TEST MODE: no real money is charged.',
             key: Key('test_mode_banner'),
-            style: TextStyle(color: AppColors.warning, fontWeight: FontWeight.w700),
+            style: TextStyle(
+              color: AppColors.warning,
+              fontWeight: FontWeight.w700,
+            ),
           ),
           const SizedBox(height: 10),
         ],
@@ -293,7 +295,9 @@ class _FlowBanner extends ConsumerWidget {
       padding: const EdgeInsets.fromLTRB(14, 10, 6, 10),
       child: Row(
         children: [
-          Expanded(child: Text(flow.message!, style: TextStyle(color: color))),
+          Expanded(
+            child: Text(flow.message!, style: TextStyle(color: color)),
+          ),
           IconButton(
             tooltip: 'Dismiss',
             onPressed: () => ref.read(paymentFlowProvider.notifier).reset(),
@@ -325,7 +329,10 @@ class _AutoPayCard extends ConsumerWidget {
           for (final l in lines)
             Padding(
               padding: const EdgeInsets.only(bottom: 6),
-              child: Text(l, style: const TextStyle(color: AppColors.textPrimary)),
+              child: Text(
+                l,
+                style: const TextStyle(color: AppColors.textPrimary),
+              ),
             ),
           const SizedBox(height: 4),
           const Text(
@@ -349,7 +356,9 @@ class _AutoPayCard extends ConsumerWidget {
             OutlinedButton(
               key: const Key('cancel_autopay'),
               onPressed: busy ? null : () => _confirmCancel(context, ref),
-              style: OutlinedButton.styleFrom(foregroundColor: AppColors.danger),
+              style: OutlinedButton.styleFrom(
+                foregroundColor: AppColors.danger,
+              ),
               child: const Text('Cancel AutoPay'),
             ),
           if (!s.canSetUpAutoPay && s.mandate == null && s.entitled)
@@ -390,7 +399,9 @@ class _AutoPayCard extends ConsumerWidget {
     if (ok != true) return;
     final error = await ref.read(paymentFlowProvider.notifier).cancelAutoPay();
     if (error != null && context.mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(error)));
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(error)));
     }
   }
 }
@@ -418,14 +429,14 @@ String _renewalText(SubscriptionStatus s) {
               'pay ₹69 once to continue now.';
   }
   return switch (r.status) {
-    'creating' || 'notification_pending' =>
-      'Next renewal: sending the pre-debit notice.',
+    'creating' ||
+    'notification_pending' => 'Next renewal: sending the pre-debit notice.',
     'notified' =>
       r.earliestDebitAt == null
           ? 'Next renewal: notice sent.'
           : 'Next renewal: debit not before ${_when.format(r.earliestDebitAt!)}.',
-    'debit_creating' || 'debit_pending' =>
-      'Renewal payment is being processed by your bank.',
+    'debit_creating' ||
+    'debit_pending' => 'Renewal payment is being processed by your bank.',
     'captured' => 'Last renewal succeeded.',
     'failed' =>
       'Renewal failed${r.failureReason == null ? '' : ': ${r.failureReason}'}. '
@@ -433,8 +444,7 @@ String _renewalText(SubscriptionStatus s) {
     'notification_failed' =>
       'The pre-debit notice failed, so this period will not renew '
           'automatically. Pay ₹69 once to continue.',
-    'error' =>
-      'The renewal could not be started. Pay ₹69 once to continue.',
+    'error' => 'The renewal could not be started. Pay ₹69 once to continue.',
     'skipped' => switch (r.failureReason) {
       'already_renewed' => 'Renewal skipped: you already paid manually.',
       'mandate_cancelled' => 'Renewal skipped: AutoPay cancelled.',
@@ -477,7 +487,11 @@ class _ManualCard extends ConsumerWidget {
     );
   }
 
-  Future<void> _pay(BuildContext context, WidgetRef ref, SubscriptionStatus s) async {
+  Future<void> _pay(
+    BuildContext context,
+    WidgetRef ref,
+    SubscriptionStatus s,
+  ) async {
     var allow = false;
     if (s.autopayDebitPending) {
       final ok = await showDialog<bool>(

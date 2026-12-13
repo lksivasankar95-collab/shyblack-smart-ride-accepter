@@ -150,7 +150,9 @@ class RenewalInfo {
   final String? failureReason;
 
   bool get failed =>
-      status == 'failed' || status == 'notification_failed' || status == 'error';
+      status == 'failed' ||
+      status == 'notification_failed' ||
+      status == 'error';
 }
 
 /// Order created by the backend for Razorpay Checkout.
@@ -249,5 +251,22 @@ String subscriptionErrorMessage(String code) => switch (code) {
   'invalid_payment_signature' => 'Payment could not be verified.',
   'order_not_found' => 'Payment order not found.',
   'sign_in_required' => 'Please sign in again.',
-  _ => 'Something went wrong. Please try again.',
+  // Backend not reachable or not deployed (transport-level codes).
+  'unavailable' ||
+  'not-found' ||
+  'deadline-exceeded' ||
+  'network' => kVerificationUnavailableMessage,
+  'internal' || 'internal_error' || 'unknown' =>
+    'The subscription server could not verify your access. Automatic '
+        'acceptance stays blocked. Tap Retry in a moment.',
+  _ =>
+    'Your subscription could not be verified. Automatic acceptance stays '
+        'blocked. Tap Retry.',
 };
+
+/// Shown when the subscription server cannot be reached. Never implies a
+/// paid or active state.
+const kVerificationUnavailableMessage =
+    'Subscription verification is unavailable right now. Automatic '
+    'acceptance stays blocked until your subscription is verified. Check '
+    'your connection and tap Retry.';
