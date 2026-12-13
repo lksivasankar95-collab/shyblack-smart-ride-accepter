@@ -81,6 +81,14 @@ void main() {
           of: tile,
           matching: find.textContaining('Execution BLOCKED'),
         ),
+        // Gate re-enabled 2026-12-13: the BLOCKED note is gone.
+        findsNothing,
+      );
+      expect(
+        find.descendant(
+          of: tile,
+          matching: find.text('Accept eligible offers automatically'),
+        ),
         findsOneWidget,
       );
       final reloaded = (await tester.runAsync(

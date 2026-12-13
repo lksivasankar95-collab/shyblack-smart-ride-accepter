@@ -30,11 +30,11 @@ class AcceptancePipelineTest {
     )
 
     @Test
-    fun `compliance gate is disabled in this build and blocks every request`() {
-        // Behaviour change 2026-12-12 (owner decision: no platform has
-        // authorized automated acceptance). Was enabled 2026-12-11.
-        assertFalse(ComplianceGate.PLATFORM_ACCEPTANCE_AUTHORIZED)
-        assertFalse(ComplianceGate.permits(requested = true))
+    fun `compliance gate is enabled in this build and permits only requested actions`() {
+        // Owner decisions: enabled 2026-12-11, disabled 2026-12-12,
+        // re-enabled 2026-12-13. The gate-off branch stays tested below.
+        assertTrue(ComplianceGate.PLATFORM_ACCEPTANCE_AUTHORIZED)
+        assertTrue(ComplianceGate.permits(requested = true))
         assertFalse(ComplianceGate.permits(requested = false))
         assertFalse(ComplianceGate.permits(requested = true, authorized = false))
         assertTrue(ComplianceGate.permits(requested = true, authorized = true))
@@ -66,10 +66,13 @@ class AcceptancePipelineTest {
         val outcome = AcceptancePipeline.dispatchOutcome(d, hasActionTarget = true, complianceAuthorized = true)!!
         assertEquals(AcceptanceLifecycle.ACTION_REQUESTED, outcome.state)
         assertTrue(outcome.realDispatch)
-        // Shipped build (gate off): the same decision is never dispatched.
+        // Shipped build (gate on since 2026-12-13): the same decision is dispatched.
         val shipped = AcceptancePipeline.dispatchOutcome(d, hasActionTarget = true)!!
-        assertFalse(shipped.realDispatch)
-        assertEquals("simulated_not_executed:blocked_by_compliance_gate", shipped.reason)
+        assertTrue(shipped.realDispatch)
+        // With the gate off it would never be dispatched.
+        val gateOff = AcceptancePipeline.dispatchOutcome(d, hasActionTarget = true, complianceAuthorized = false)!!
+        assertFalse(gateOff.realDispatch)
+        assertEquals("simulated_not_executed:blocked_by_compliance_gate", gateOff.reason)
     }
 
     @Test

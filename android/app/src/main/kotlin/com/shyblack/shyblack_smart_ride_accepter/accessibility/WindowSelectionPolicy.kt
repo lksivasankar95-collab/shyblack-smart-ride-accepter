@@ -112,7 +112,12 @@ object OcrTargetSelector {
 
         val candidate = best.first
         val bounds = best.second
+        // The bottom-band trim assumes a portrait full-screen activity with
+        // the offer sheet at the bottom. In landscape a floating offer card
+        // (live 2026-12-13: Uber 2285x909 on a 1080 px tall display) is
+        // itself taller than the ratio, and the trim cut off its fare row.
         val crop = if (display != null &&
+            display.height > display.width &&
             bounds.height > display.height * FULL_SCREEN_HEIGHT_RATIO
         ) {
             bounds.bottomBand(bottomFraction)

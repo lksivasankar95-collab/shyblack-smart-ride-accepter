@@ -1,0 +1,19 @@
+time: 2026-12-13 08:03:41 +0530
+branch: platform-aware-fixes-1.0.14
+HEAD: 3b82a0d76731b10f64a8369aafb4bc13d2458ab4
+Fix minimum fare mismatch: remove hidden Rapido ₹50/2.0 km override
+--- status
+ M reports/INDUSTRY_BENCHMARK/logs/phase5_logcat.txt
+ M reports/RELEASE_LIVE_VALIDATION/RELEASE_BUILD_REPORT.md
+?? reports/MINIMUM_FARE_CONSISTENCY_FIX/logs/build_debug.txt
+?? reports/MINIMUM_FARE_CONSISTENCY_FIX/logs/debug_apk.txt
+?? reports/MINIMUM_FARE_CONSISTENCY_FIX/logs/preinstall_snapshot.txt
+?? reports/RELEASE_LIVE_VALIDATION/DEVICE_INSTALL_REPORT.md
+?? reports/RELEASE_LIVE_VALIDATION/SIGNING_VERIFICATION.md
+?? reports/RELEASE_LIVE_VALIDATION/logs/pre_session_snapshot.txt
+?? reports/USB_E2E_LIVE_20261213/
+--- source changes (lib android test pubspec):
+(end)
+version: 1.0.14+16
+    namespace = "com.shyblack.shyblack_smart_ride_accepter"
+        applicationId = "com.shyblack.shyblack_smart_ride_accepter"

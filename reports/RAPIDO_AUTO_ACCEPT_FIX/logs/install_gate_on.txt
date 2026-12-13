@@ -1,0 +1,13 @@
+08:55:56 install start
+Performing Streamed Install
+Success
+08:56:01 installed
+package:/data/app/~~MYfy65YmL47qKJYCK0rV0g==/com.shyblack.shyblack_smart_ride_accepter-nQwOmpd4tS8RIR8F70W7BQ==/base.apk
+device sha256 ca376703527cced4a5a4f9fde7ba3ae678a04d06ee634433d428e6660affd806
+Starting: Intent { cmp=com.shyblack.shyblack_smart_ride_accepter/.MainActivity }
+== post-install state 08:56:14
+null
+[com.google.android.inputmethod.latin][com.google.android.youtube][com.binance.dev][com.google.android.googlequicksearchbox][com.whatsapp][com.shyblack.shyblack_smart_ride_accepter][com.theporter.andr
+11566
+    versionName=1.0.14
+    lastUpdateTime=2026-12-13 08:56:00

@@ -54,13 +54,17 @@ class TargetIndicatorOverlay(private val service: AccessibilityService) {
         tapX: Int,
         tapY: Int,
         info: String,
+        keepClear: MatchButtonBounds.Box? = null,
         onShown: (Boolean) -> Unit,
     ) {
         hide()
         handler.removeCallbacks(hideRunnable)
         val stroke = dp(3f)
-        val win = TargetIndicatorGeometry.windowRect(button, stroke)
-        val box = BoxView(service, stroke.toFloat(), tapX - win.left, tapY - win.top)
+        val win = TargetIndicatorGeometry.windowRect(
+            TargetIndicatorGeometry.clearOf(button, keepClear, stroke),
+            stroke,
+        )
+        val box = BoxView(service, stroke.toFloat(), tapX - win.left, tapY - win.top, drawFill = keepClear == null)
         val strip = TextView(service).apply {
             text = info
             setTextColor(ACCENT)
@@ -157,6 +161,7 @@ class TargetIndicatorOverlay(private val service: AccessibilityService) {
         private val stroke: Float,
         private val tapX: Int,
         private val tapY: Int,
+        private val drawFill: Boolean,
     ) : View(context) {
         private val fill = Paint().apply { color = Color.argb(0x38, 0x3B, 0xFF, 0x8F) }
         private val border = Paint(Paint.ANTI_ALIAS_FLAG).apply {
@@ -173,7 +178,7 @@ class TargetIndicatorOverlay(private val service: AccessibilityService) {
             val half = stroke / 2
             val w = width.toFloat()
             val h = height.toFloat()
-            canvas.drawRect(half, half, w - half, h - half, fill)
+            if (drawFill) canvas.drawRect(half, half, w - half, h - half, fill)
             canvas.drawRect(half, half, w - half, h - half, border)
             // Tap-point ticks on the border (never over the label text).
             val t = stroke * 4

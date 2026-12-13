@@ -1,0 +1,189 @@
+commit 8e4115e787a5a950fb3e15aa4cf1feaf7af99a4f
+Author: Siva Black <shyblacktrader@gmail.com>
+Date:   Sat Dec 12 18:59:44 2026 +0530
+
+    Compliance gate OFF: build-level hard block, all platforms manual-only
+    
+    Owner decision 2026-12-12: no ride platform has provided verified
+    authorization for automated acceptance.
+    
+    - ComplianceGate.PLATFORM_ACCEPTANCE_AUTHORIZED = false; Dart mirror
+      kPlatformAcceptanceAuthorized = false (sync test reads the Kotlin source).
+    - PlatformInteractionPolicy ANDs with the gate: Rapido, Uber and Ola are
+      MANUAL whatever the production setting says.
+    - Settings "Automatic acceptance" switch disabled; disclosures (Dart,
+      a11y description, FGS property, notifications) now say the driver accepts.
+    - Regression tests: ComplianceHardBlockTest (8) and
+      test/compliance_gate_test.dart (5) prove real dispatch stays blocked with
+      the production setting ON, test mode on or off, and that a stored opt-in,
+      the fare floor and offer history survive reopening a v6 database.
+    - Tests asserting the 2026-12-11 shipped value (gate true) updated, not
+      skipped; mode logic still covered with complianceAuthorized = true.
+    - REAL DEVICE: eligible offers log
+      simulated_not_executed:blocked_by_compliance_gate; 0 dispatches.
+    - Open: device minimum fare still Rs 42 (Rs 50 restore blocked; phone in
+      live use). See reports/ENGINEERING_RECOVERY/COMPLIANCE_GATE_OFF_ADDENDUM.md.
+    
+    Flutter 290/290, Kotlin 403/403, analyze clean. Automated acceptance is not
+    production-ready.
+    
+    Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+
+diff --git a/android/app/src/main/kotlin/com/shyblack/shyblack_smart_ride_accepter/accessibility/PlatformInteractionPolicy.kt b/android/app/src/main/kotlin/com/shyblack/shyblack_smart_ride_accepter/accessibility/PlatformInteractionPolicy.kt
+index abbe962..a010804 100644
+--- a/android/app/src/main/kotlin/com/shyblack/shyblack_smart_ride_accepter/accessibility/PlatformInteractionPolicy.kt
++++ b/android/app/src/main/kotlin/com/shyblack/shyblack_smart_ride_accepter/accessibility/PlatformInteractionPolicy.kt
+@@ -1,5 +1,6 @@
+ package com.shyblack.shyblack_smart_ride_accepter.accessibility
+ 
++import com.shyblack.shyblack_smart_ride_accepter.platform.ComplianceGate
+ import com.shyblack.shyblack_smart_ride_accepter.platform.RidePlatform
+ 
+ /**
+@@ -16,20 +17,38 @@ import com.shyblack.shyblack_smart_ride_accepter.platform.RidePlatform
+  *
+  * Rapido and Ola stay MANUAL unless the driver enables automatic acceptance
+  * through the confirmed Settings dialog (production flag, default OFF).
++ *
++ * 2026-12-12: while [ComplianceGate] is off (no platform authorization) EVERY
++ * platform is MANUAL-only, whatever the production flag says.
+  */
+ object PlatformInteractionPolicy {
+     enum class Mode(val wireName: String) { AUTO("auto"), MANUAL("manual") }
+ 
+     val MANUAL_ONLY: Set<RidePlatform> = setOf(RidePlatform.UBER)
+ 
+-    fun autoSupported(platform: RidePlatform): Boolean = platform !in MANUAL_ONLY
++    fun autoSupported(
++        platform: RidePlatform,
++        complianceAuthorized: Boolean = ComplianceGate.PLATFORM_ACCEPTANCE_AUTHORIZED,
++    ): Boolean = complianceAuthorized && platform !in MANUAL_ONLY
+ 
+     /** The production auto-accept flag as it applies to [platform]. */
+-    fun productionEnabledFor(platform: RidePlatform, productionEnabled: Boolean): Boolean =
+-        productionEnabled && autoSupported(platform)
++    fun productionEnabledFor(
++        platform: RidePlatform,
++        productionEnabled: Boolean,
++        complianceAuthorized: Boolean = ComplianceGate.PLATFORM_ACCEPTANCE_AUTHORIZED,
++    ): Boolean = productionEnabled && autoSupported(platform, complianceAuthorized)
+ 
+-    fun mode(platform: RidePlatform, productionEnabled: Boolean, testMode: Boolean): Mode =
+-        if (!testMode && productionEnabledFor(platform, productionEnabled)) Mode.AUTO else Mode.MANUAL
++    fun mode(
++        platform: RidePlatform,
++        productionEnabled: Boolean,
++        testMode: Boolean,
++        complianceAuthorized: Boolean = ComplianceGate.PLATFORM_ACCEPTANCE_AUTHORIZED,
++    ): Mode =
++        if (!testMode && productionEnabledFor(platform, productionEnabled, complianceAuthorized)) {
++            Mode.AUTO
++        } else {
++            Mode.MANUAL
++        }
+ 
+     /**
+      * Fix 4: highlight the real control for the driver when the offer passes
+diff --git a/android/app/src/main/kotlin/com/shyblack/shyblack_smart_ride_accepter/platform/ComplianceGate.kt b/android/app/src/main/kotlin/com/shyblack/shyblack_smart_ride_accepter/platform/ComplianceGate.kt
+index 73708c6..233213e 100644
+--- a/android/app/src/main/kotlin/com/shyblack/shyblack_smart_ride_accepter/platform/ComplianceGate.kt
++++ b/android/app/src/main/kotlin/com/shyblack/shyblack_smart_ride_accepter/platform/ComplianceGate.kt
+@@ -4,24 +4,26 @@ package com.shyblack.shyblack_smart_ride_accepter.platform
+  * Hard compliance gate for real ride-platform actions.
+  *
+  * Build-level switch for real Accept/Match/Confirm taps inside Uber, Rapido
+- * or Ola. Every authorization path (AutoAcceptPolicy,
+- * DispatchAuthorizationPolicy, DetectionStore) ANDs with it.
++ * or Ola. Every authorization path (AutoAcceptPolicy, PlatformInteractionPolicy,
++ * DispatchAuthorizationPolicy, AcceptancePipeline, DetectionStore and the two
++ * execute* methods of the accessibility service) ANDs with it.
+  *
+- * 2026-12-11: enabled at the explicit request of the driver/owner, who
+- * authorized automatic acceptance of genuine eligible offers on their own
+- * accounts (reports/AUTO_ACCEPT_MISSION/). The owner accepted the ride-platform
+- * terms risk. Enabling this switch alone does NOT tap anything: production
+- * auto accept still defaults to OFF, is enabled only through the confirmed
+- * Settings dialog, is forced OFF after reboot/update, and every dispatch is
+- * re-validated by DispatchAuthorizationPolicy. Set to false to hard-disable.
++ * History: enabled 2026-12-11 at the owner's request; DISABLED 2026-12-12 by
++ * owner decision (engineering recovery): no ride platform has provided
++ * verified authorization for automated acceptance. With this switch false no
++ * setting, test mode, intent or stored preference can produce a real tap.
++ * Rapido, Uber and Ola are manual-only (detect, filter, highlight; the driver
++ * taps). Re-enable only with documented platform authorization. The Dart
++ * mirror is `kPlatformAcceptanceAuthorized` in lib/core/compliance.dart.
+  */
+ object ComplianceGate {
+-    const val PLATFORM_ACCEPTANCE_AUTHORIZED: Boolean = true
++    const val PLATFORM_ACCEPTANCE_AUTHORIZED: Boolean = false
+ 
+     const val BLOCKED_REASON: String = "blocked_by_compliance_gate"
+ 
+     const val STATUS_LABEL: String =
+-        "Automatic acceptance is available; it runs only when enabled in Settings."
++        "Automatic acceptance is disabled in this build: no ride platform has authorized it. " +
++            "Eligible offers are highlighted; you accept them yourself."
+ 
+     /** A real platform action is allowed only when compliance AND the caller's own gate allow it. */
+     fun permits(requested: Boolean, authorized: Boolean = PLATFORM_ACCEPTANCE_AUTHORIZED): Boolean =
+diff --git a/lib/core/compliance.dart b/lib/core/compliance.dart
+index 42d8fad..edff83e 100644
+--- a/lib/core/compliance.dart
++++ b/lib/core/compliance.dart
+@@ -1,17 +1,18 @@
+ /// Compliance state and user-facing disclosures shared by every screen.
+ ///
+ /// Build-level switch for automatic acceptance, mirrored by the native
+-/// `ComplianceGate` (Kotlin); the two values must stay in sync. Enabled
+-/// 2026-12-11 at the driver/owner's explicit request. Production auto accept
+-/// still defaults to OFF and needs the confirmed Settings dialog.
+-const bool kPlatformAcceptanceAuthorized = true;
++/// `ComplianceGate` (Kotlin); the two values must stay in sync (guarded by
++/// test/compliance_gate_test.dart). Enabled 2026-12-11; DISABLED 2026-12-12
++/// by owner decision because no ride platform has provided verified
++/// authorization for automated acceptance. Rapido, Uber and Ola are
++/// manual-only: ShyBlack detects, filters and highlights; the driver taps.
++const bool kPlatformAcceptanceAuthorized = false;
+ 
+ abstract final class Disclosures {
+   static const autoAcceptDisabled =
+-      'When on, ShyBlack taps Accept or Confirm on eligible Rapido and Ola '
+-      'offers (fare at or above your minimum and a readable pickup within your '
+-      'limit). Uber is always manual: ShyBlack highlights Match and you tap '
+-      'it. Ride platforms may not permit automated acceptance.';
++      'Unavailable in this build. No ride platform has authorized automated '
++      'acceptance, so ShyBlack never taps Accept, Confirm or Match. Eligible '
++      'offers are highlighted and you accept them yourself.';
+ 
+   static const dataHandling =
+       'Ride-app text is read on your phone. When an app does not expose its '
+@@ -28,8 +29,7 @@ abstract final class Disclosures {
+ 
+   static const manualAcceptance =
+       'Eligible offers trigger a local alert and a green highlight on the '
+-      'accept button. With automatic acceptance on, ShyBlack also taps it on '
+-      'Rapido and Ola; Uber and everything else you accept yourself.';
++      'accept button. You accept every offer yourself on Rapido, Uber and Ola.';
+ 
+   static const capturePipeline =
+       'The accessibility service reads on-screen labels. If a ride app hides '
+@@ -50,8 +50,8 @@ abstract final class Disclosures {
+ 
+   static const platformPolicy =
+       'ShyBlack reads offer text through Android Accessibility (and on-device '
+-      'OCR when needed). Automatic Accept/Match/Confirm runs only if you turn '
+-      'it on in Settings.';
++      'OCR when needed). It never taps Accept/Match/Confirm: automated '
++      'acceptance is disabled because no platform has authorized it.';
+ 
+   static const ocrBullet =
+       'Text is read on-device; OCR screenshots are temporary and never stored.';
+@@ -62,6 +62,6 @@ abstract final class Disclosures {
+ 
+   static const about =
+       'ShyBlack filters ride offers using the fare floor and pickup limit you '
+-      'configure and alerts you to matching offers. If you enable automatic '
+-      'acceptance, it also taps the accept control of eligible offers.';
++      'configure and alerts you to matching offers. You accept offers yourself; '
++      'automated acceptance is disabled in this build.';
+ }

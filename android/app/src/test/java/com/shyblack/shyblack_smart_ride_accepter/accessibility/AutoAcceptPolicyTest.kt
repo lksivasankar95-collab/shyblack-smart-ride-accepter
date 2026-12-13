@@ -112,10 +112,9 @@ class AutoAcceptPolicyTest {
     }
 
     @Test
-    fun `shipped build never authorizes real actions in any mode`() {
-        // 2026-12-12 owner decision: gate OFF. Below, the mode logic is still
-        // checked for a hypothetical authorized build (complianceAuthorized = true).
-        assertFalse(ComplianceGate.PLATFORM_ACCEPTANCE_AUTHORIZED)
+    fun `shipped build authorizes real actions exactly as the mode flags say`() {
+        // Owner decisions: gate OFF 2026-12-12, back ON 2026-12-13.
+        assertTrue(ComplianceGate.PLATFORM_ACCEPTANCE_AUTHORIZED)
         for (testMode in listOf(true, false)) {
             for (testReal in listOf(true, false)) {
                 for (production in listOf(true, false)) {
@@ -129,8 +128,9 @@ class AutoAcceptPolicyTest {
                             complianceAuthorized = true,
                         ),
                     )
-                    // Shipped default: blocked whatever the flags say.
-                    assertFalse(
+                    // Shipped default (gate on): follows the flags.
+                    assertEquals(
+                        expected,
                         AutoAcceptPolicy.realActionsAuthorized(
                             testMode = testMode,
                             testRealActionsAllowed = testReal,

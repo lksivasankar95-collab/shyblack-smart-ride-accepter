@@ -198,10 +198,11 @@ class SettingsPage extends ConsumerWidget {
                             title: const Text('Enable automatic acceptance?'),
                             content: const Text(
                               kPlatformAcceptanceAuthorized
-                                  ? 'ShyBlack will tap Accept or Confirm on eligible '
-                                        'Rapido and Ola offers without asking you. Uber '
-                                        'stays manual: ShyBlack highlights Match and you '
-                                        'tap it. Offers below your minimum fare, '
+                                  ? 'ShyBlack will tap Accept, Match or Confirm on '
+                                        'eligible Rapido, Uber and Ola offers without '
+                                        'asking you. Uber has ignored these taps so far, '
+                                        'so check Uber offers yourself. Offers below your '
+                                        'minimum fare, '
                                         'beyond your pickup limit, or with an unreadable '
                                         'pickup distance are never accepted. Ride '
                                         'platforms may not permit automated acceptance '

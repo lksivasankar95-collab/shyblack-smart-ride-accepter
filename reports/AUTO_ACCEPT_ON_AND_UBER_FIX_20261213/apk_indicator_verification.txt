@@ -1,0 +1,5 @@
+﻿apk sha256 ea487c69aea6272f14c48665b48b16cfd840c70f07b1284ab623ebe6f66b4950
+
+V2 Signer: certificate SHA-256 digest: 9a964a130b9956544510ef6004a94e20c47dbd512fe0ac4dbbbfe29fbf515239
+
+

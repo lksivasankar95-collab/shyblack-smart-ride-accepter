@@ -1,0 +1,5 @@
+12:12:26 install
+Performing Streamed Install
+Success
+device sha256 e2795ee8f61262b5e0f8f9575d24032c0f50b08dc9320359d14780f32d0ef0b1
+a11y: 1 fgs: 1

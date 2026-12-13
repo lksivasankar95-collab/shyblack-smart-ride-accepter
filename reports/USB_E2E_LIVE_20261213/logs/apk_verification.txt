@@ -1,0 +1,24 @@
+built: 2026-12-13 07:46:43.713375900 +0530 86796029 bytes
+sha256: 274ecf5330946afd95f3215dcaa09cf0f4abb8d7d3b9339cbb48b8cce430645e
+build-tools: C:\Users\acer\AppData\Local/Android/Sdk/build-tools/37.0.0
+package: name='com.shyblack.shyblack_smart_ride_accepter' versionCode='16' versionName='1.0.14' platformBuildVersionName='16' platformBuildVersionCode='36' compileSdkVersion='36' compileSdkVersionCodename='16'
+targetSdkVersion:'36'
+debuggable flag lines: 0
+Verifies
+Verified using v1 scheme (JAR signing): false
+Verified using v2 scheme (APK Signature Scheme v2): true
+Verified using v3 scheme (APK Signature Scheme v3): false
+Verified using v3.1 scheme (APK Signature Scheme v3.1): false
+Verified using v3.2 scheme (APK Signature Scheme v3.2): false
+Verified using v4 scheme (APK Signature Scheme v4): false
+Verified for SourceStamp: false
+Number of signers: 1
+V2 Signer: certificate DN: CN=SIVA, OU=SHYBLACK, O=SHYBLACK, L=CHENNAI, ST=TAMILNADU, C="+91"
+V2 Signer: certificate SHA-256 digest: 9a964a130b9956544510ef6004a94e20c47dbd512fe0ac4dbbbfe29fbf515239
+V2 Signer: certificate SHA-1 digest: 0d320d7b76c14e7da7297ad45e6752fcff954a18
+V2 Signer: certificate MD5 digest: 7778ad09f77fed4292f8af217427708a
+V2 Signer: key algorithm: RSA
+V2 Signer: key size (bits): 3072
+V2 Signer: public key SHA-256 digest: 77865c53919638e0ad6664a9a0a8fd1b120ae1002a5dfc28487fb0e54d756081
+V2 Signer: public key SHA-1 digest: 94bc72eb41a06a67eb74bd309d87b4210201c8a7
+V2 Signer: public key MD5 digest: 81173c1f1c8671cde3ed377bac95428d

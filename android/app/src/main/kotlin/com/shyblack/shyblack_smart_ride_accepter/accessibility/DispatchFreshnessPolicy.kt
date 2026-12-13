@@ -28,6 +28,17 @@ object DispatchFreshnessPolicy {
     const val CHANGED_REASON = "failed_target_changed_before_dispatch"
     const val CAPTURE_REASON = "failed_final_capture"
 
+    /**
+     * Capture time in uptime milliseconds from ScreenshotResult.getTimestamp().
+     * The code assumed nanoseconds; on the Android 17 test phone the value is
+     * already uptime milliseconds (live 2026-12-13 10:36:17: ageMs=479363558 ==
+     * the phone's uptime, so every Uber tap was refused as stale). A value far
+     * above [nowUptimeMs] can only be nanoseconds and is converted; anything
+     * else is used as milliseconds. [fresh] stays strict either way.
+     */
+    fun captureUptimeMs(rawTimestamp: Long, nowUptimeMs: Long): Long =
+        if (rawTimestamp > nowUptimeMs * 1_000L) rawTimestamp / 1_000_000L else rawTimestamp
+
     fun fresh(confirmedAt: Long?, now: Long): Boolean =
         confirmedAt != null && now >= confirmedAt && now - confirmedAt <= MAX_CONFIRMATION_AGE_MS
 

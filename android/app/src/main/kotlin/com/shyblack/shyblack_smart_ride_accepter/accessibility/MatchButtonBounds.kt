@@ -74,6 +74,30 @@ object MatchButtonBounds {
 object TargetIndicatorGeometry {
     const val MATCH_TOLERANCE_PX = 3
 
+    /** Indicator pixels reach this far inward from the box edge (border + tap ticks). */
+    fun inkDepthPx(strokePx: Int): Int = strokePx * 4 + 1
+
+    /**
+     * Box for the pre-tap indicator that leaves [keepClear] untouched. The
+     * dispatch-time re-confirmation (DispatchFreshnessPolicy) screenshots the
+     * label after the indicator is shown, and Android screenshots include
+     * ShyBlack's own overlay. Live 2026-12-13 (Uber, boundsSource=label, box ==
+     * 88x22 label): the border, fill and tick lines covered the label, so every
+     * Uber tap was cancelled as "target changed". The returned box encloses
+     * [button] and keeps [keepClear] at least [inkDepthPx] away from its edges;
+     * the indicator draws no fill when a label must stay clear.
+     */
+    fun clearOf(button: MatchButtonBounds.Box, keepClear: MatchButtonBounds.Box?, strokePx: Int): MatchButtonBounds.Box {
+        keepClear ?: return button
+        val d = inkDepthPx(strokePx)
+        return MatchButtonBounds.Box(
+            minOf(button.left, keepClear.left - d),
+            minOf(button.top, keepClear.top - d),
+            maxOf(button.right, keepClear.right + d),
+            maxOf(button.bottom, keepClear.bottom + d),
+        )
+    }
+
     /** Window rect that puts a stroke of [strokePx] centred on the box edge. */
     fun windowRect(box: MatchButtonBounds.Box, strokePx: Int): MatchButtonBounds.Box {
         val pad = (strokePx + 1) / 2

@@ -1,0 +1,28 @@
+# pre-session 2026-12-12T21:02:43+05:30 (installed build 00824f2 debug, SHA-256 e0a472fc…)
+    versionCode=16 minSdk=28 targetSdk=36
+    versionName=1.0.14
+    lastUpdateTime=2026-12-12 20:34:55
+    pkgFlags=[ DEBUGGABLE HAS_CODE ALLOW_CLEAR_USER_DATA ]
+    <boolean name="auto_accept_test_mode" value="true" />
+    <boolean name="uber_auto_accept_enabled" value="true" />
+    <boolean name="notifications_enabled" value="true" />
+    <float name="max_pickup_distance_km" value="3.0" />
+    <long name="minimum_fare_paise" value="4200" />
+    <boolean name="real_platform_actions_allowed" value="false" />
+    <boolean name="rapido_auto_accept_enabled" value="true" />
+    <boolean name="ola_auto_accept_enabled" value="true" />
+    <boolean name="automatic_acceptance_enabled" value="false" />
+name="enabled_platforms">rapido,uber,ola
+user_version|7
+offers|22
+offers_by_platform|rapido|22
+setting|minimum_fare_paise|4200
+setting|max_pickup_distance_km|3.0
+setting|enabled_platforms|rapido,uber,ola
+setting|automatic_acceptance_preference|true
+setting|auto_accept_platforms|rapido,uber,ola
+setting|automatic_acceptance_enabled|false
+a11y: ShyBlackAccessibilityService
+overlay: SYSTEM_ALERT_WINDOW: allow; time=+40s983ms ago (running)
+notif: POST_NOTIFICATIONS: granted=true
+fgs: isForeground=true

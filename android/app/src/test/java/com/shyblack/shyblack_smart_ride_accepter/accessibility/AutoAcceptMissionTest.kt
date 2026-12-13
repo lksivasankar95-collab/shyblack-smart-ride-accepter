@@ -213,13 +213,24 @@ class AutoAcceptMissionTest {
     }
 
     @Test
-    fun `shipped build never dispatches even with production auto accept on`() {
+    fun `shipped build dispatches only with production auto accept on`() {
+        // Gate re-enabled 2026-12-13 (owner instruction).
         val (evaluation, decision) = shippedDecision(
             complianceAuthorized = ComplianceGate.PLATFORM_ACCEPTANCE_AUTHORIZED,
         )
         assertEquals(Eligibility.ELIGIBLE, evaluation.eligibility)
+        assertTrue(decision.realPlatformActionPerformed)
+        assertTrue(AcceptancePipeline.dispatchOutcome(decision, hasActionTarget = true)!!.realDispatch)
+        val (_, off) = shippedDecision(productionEnabled = false)
+        assertFalse(off.realPlatformActionPerformed)
+        assertNull(AcceptancePipeline.dispatchOutcome(off, hasActionTarget = true))
+    }
+
+    @Test
+    fun `with the gate off nothing dispatches even with production auto accept on`() {
+        val (_, decision) = shippedDecision(complianceAuthorized = false)
         assertFalse(decision.realPlatformActionPerformed)
-        val outcome = AcceptancePipeline.dispatchOutcome(decision, hasActionTarget = true)
+        val outcome = AcceptancePipeline.dispatchOutcome(decision, hasActionTarget = true, complianceAuthorized = false)
         assertTrue(outcome == null || !outcome.realDispatch)
     }
 

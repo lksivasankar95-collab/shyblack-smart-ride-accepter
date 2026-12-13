@@ -1,0 +1,11 @@
+2026-12-13 07:47:25
+Starting: Intent { cmp=com.shyblack.shyblack_smart_ride_accepter/.MainActivity }
+Status: ok
+LaunchState: COLD
+Activity: com.shyblack.shyblack_smart_ride_accepter/.MainActivity
+TotalTime: 1306
+WaitTime: 1310
+Complete
+16237
+    topResumedActivity=ActivityRecord{158776390 u0 com.shyblack.shyblack_smart_ride_accepter/.MainActivity t1785}
+no AndroidRuntime crash for package

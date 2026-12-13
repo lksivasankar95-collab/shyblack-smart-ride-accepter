@@ -1,0 +1,13 @@
+install start 2026-12-13 07:47:13
+Performing Streamed Install
+Success
+exit 0 end 2026-12-13 07:47:18
+    flags=0x0
+    versionCode=16 minSdk=28 targetSdk=36
+    versionName=1.0.14
+    flags=[ HAS_CODE ALLOW_CLEAR_USER_DATA ]
+    lastUpdateTime=2026-12-13 07:47:17
+      firstInstallTime=2026-12-13 07:47:17
+device apk: /data/app/~~92wonjue58HBNlParOgy6A==/com.shyblack.shyblack_smart_ride_accepter-yTKOf0uQAzw_XmXqQX0wkQ==/base.apk
+device sha256: 274ecf5330946afd95f3215dcaa09cf0f4abb8d7d3b9339cbb48b8cce430645e
+local  sha256: 274ecf5330946afd95f3215dcaa09cf0f4abb8d7d3b9339cbb48b8cce430645e

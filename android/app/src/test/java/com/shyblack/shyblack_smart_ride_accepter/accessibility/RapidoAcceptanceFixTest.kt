@@ -167,7 +167,11 @@ class RapidoAcceptanceFixTest {
         assertFalse(exit(5_000L, 1.1, 12_000L)) // a readable fare is never skipped
         assertFalse(exit(null, 2.0, 12_000L)) // different pickup
         assertFalse(exit(null, 1.1, 10_000L + RapidoExitFramePolicy.WINDOW_MS + 1)) // too late
-        assertFalse(exit(null, null, 12_000L)) // nothing to match on
+        // F1 (owner request 2026-12-13): a frame with neither fare nor pickup
+        // seconds after a fare-bearing card is that card's closing frame...
+        assertTrue(exit(null, null, 12_000L))
+        // ...but only within the short no-pickup window.
+        assertFalse(exit(null, null, 10_000L + RapidoExitFramePolicy.NO_PICKUP_WINDOW_MS + 1))
         assertFalse(exit(null, 1.1, 12_000L, RidePlatform.OLA)) // Rapido only
         val fareless = seen.copy(dedupeKey = "")
         assertFalse(RapidoExitFramePolicy.isExitFrame(RidePlatform.RAPIDO, null, 1.1, 12_000L, sequenceOf(fareless)))
@@ -176,25 +180,31 @@ class RapidoAcceptanceFixTest {
     // ---- unauthorized dispatch ----
 
     @Test
-    fun originalFlagOnStillCannotDispatchRapidoWithoutPlatformAuthorization() {
-        assertFalse(ComplianceGate.PLATFORM_ACCEPTANCE_AUTHORIZED)
+    fun originalFlagOnDispatchesRapidoInTheShippedBuildButNeverWithGateOff() {
+        // Gate re-enabled 2026-12-13 (owner instruction).
+        assertTrue(ComplianceGate.PLATFORM_ACCEPTANCE_AUTHORIZED)
         val flag = true // the original automatic_acceptance_enabled switched ON
-        assertFalse(PlatformInteractionPolicy.productionEnabledFor(RidePlatform.RAPIDO, flag))
-        assertFalse(AutoAcceptPolicy.realActionsAuthorized(testMode = false, testRealActionsAllowed = false, productionEnabled = flag))
-        assertFalse(
+        assertTrue(PlatformInteractionPolicy.productionEnabledFor(RidePlatform.RAPIDO, flag))
+        assertTrue(AutoAcceptPolicy.realActionsAuthorized(testMode = false, testRealActionsAllowed = false, productionEnabled = flag))
+        assertTrue(
             DispatchAuthorizationPolicy.isAuthorized(
                 monitoringActive = true, secureAppActive = false, upiProtectionActive = false,
                 testMode = false, testRealActionsAllowed = false, productionEnabled = flag,
             ),
         )
+        // Switch OFF: nothing is dispatched.
+        assertFalse(PlatformInteractionPolicy.productionEnabledFor(RidePlatform.RAPIDO, false))
+        // Gate OFF: the forced decision is only simulated.
+        assertFalse(PlatformInteractionPolicy.productionEnabledFor(RidePlatform.RAPIDO, flag, complianceAuthorized = false))
         val forced = AutoAcceptPolicy.evaluate(
             Eligibility.ELIGIBLE, RidePlatform.RAPIDO, 8_000L, 1.4, 2.0,
             decisionEnabled = true, duplicate = false, offerExpired = false,
             realPlatformActionsAllowed = true, hasActionTarget = true,
         )
-        val outcome = AcceptancePipeline.dispatchOutcome(forced, hasActionTarget = true)!!
+        val outcome = AcceptancePipeline.dispatchOutcome(forced, hasActionTarget = true, complianceAuthorized = false)!!
         assertFalse(outcome.realDispatch)
         assertEquals("simulated_not_executed:${ComplianceGate.BLOCKED_REASON}", outcome.reason)
+        assertTrue(AcceptancePipeline.dispatchOutcome(forced, hasActionTarget = true)!!.realDispatch)
     }
 
     // ---- independent acceptance confirmation ----

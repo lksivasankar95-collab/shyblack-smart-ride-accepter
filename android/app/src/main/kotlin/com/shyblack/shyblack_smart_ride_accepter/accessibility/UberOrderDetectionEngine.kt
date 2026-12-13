@@ -41,6 +41,20 @@ object UberOrderDetectionEngine {
     // that are plausible fares so a genuine offer is not dropped.
     private val looseAmountRegex = Regex("""(?<![0-9.])([0-9]{1,6}\.[0-9]{2})(?![0-9])""")
     private const val MIN_LOOSE_FARE_PAISE = 1000L
+
+    // An Uber offer card always shows two legs as "<eta> min (<dist> km)" —
+    // the pickup leg and the trip leg — e.g. "7 min (1.3 km)" and
+    // "21 mins (10.5 km)". OCR 'l'/'I'/'|'->1, 'O'/'o'->0 are tolerated. Two or
+    // more such legs are a category-independent offer signature, so a Parcel (or
+    // any product) is recognised even when its badge word is not OCR-read.
+    private val routeLegRegex = Regex(
+        """[<]?\s*[0-9IloO|]{1,3}\s*mins?\b[\s(]{0,4}[0-9.,IloO]{1,6}\s*km""",
+        RegexOption.IGNORE_CASE,
+    )
+
+    /** True when the text has at least two pickup/trip route legs (see above). */
+    fun hasOfferRouteShape(text: String): Boolean =
+        routeLegRegex.findAll(text).take(2).count() >= 2
     private const val UNIT_LOOKAHEAD = 12
     private val unitSuffixRegex = Regex(
         """^\s*(?:kms?\b|kilomet|mins?\b|minutes?\b|hrs?\b|%|/|x\b|per\b|stars?\b|★)""",
@@ -310,10 +324,11 @@ object UberOrderDetectionEngine {
             lower.contains("trip request") ||
             lower.contains("new request") ||
             lower.contains("new trip")
-        if (!hasRoute && !hasCategory && !hasUberSignal) return false
+        val hasRouteShape = hasOfferRouteShape(text)
+        if (!hasRoute && !hasCategory && !hasUberSignal && !hasRouteShape) return false
         val selection = selectFare(text)
         if (selection.farePaise == null) return false
-        return hasRoute || hasCategory || hasUberSignal
+        return hasRoute || hasCategory || hasUberSignal || hasRouteShape
     }
 
     private fun findPickup(text: String): Pair<String?, String?>? {

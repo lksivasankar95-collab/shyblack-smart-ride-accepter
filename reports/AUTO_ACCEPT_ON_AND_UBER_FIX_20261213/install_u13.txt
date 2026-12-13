@@ -1,0 +1,7 @@
+12:26:52 install
+Performing Streamed Install
+Success
+device sha256 da0c1f772190ae9a8c0493167ba4024191c5ee43c74d09d38160bac1c6d1ae8a
+Warning: Activity not started, its current task has been brought to the front
+a11y: 1 fgs: 1
+firstInstall:       firstInstallTime=2026-12-13 08:56:00

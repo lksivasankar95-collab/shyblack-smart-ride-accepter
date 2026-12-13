@@ -1,0 +1,4 @@
+8686320f2333faf4ad2309555392b29e844237fc79e09c5343ed6309be33717a *build/app/outputs/flutter-apk/app-debug.apk
+-rw-r--r-- 1 acer 197121 234657099 2026-12-12 21:14:42.577066100 +0530 build/app/outputs/flutter-apk/app-debug.apk
+package: name='com.shyblack.shyblack_smart_ride_accepter' versionCode='16' versionName='1.0.14' platformBuildVersionName='16' platformBuildVersionCode='36' compileSdkVersion='36' compileSdkVersionCodename='16'
+V2 Signer: certificate DN: C=US, O=Android, CN=Android Debug

@@ -1,13 +1,22 @@
 package com.shyblack.shyblack_smart_ride_accepter.accessibility
 
+import com.shyblack.shyblack_smart_ride_accepter.platform.RidePlatform
+
 /**
  * Adaptive periodic-inspection cadence (H2).
  *
  * The periodic tick exists because an offer can appear over a static screen
- * without an accessibility event. It is only useful shortly after ride-app
- * activity, so the interval grows with the time since the last ride-platform
- * event and stops entirely after [idleStopMs]. Any new ride-platform event
- * resets the cadence to [activeIntervalMs].
+ * without an accessibility event. The interval grows with the time since the
+ * last ride-platform event; any new ride-platform event resets it to
+ * [ACTIVE_INTERVAL_MS].
+ *
+ * Changed 2026-12-13 (REAL DEVICE): the tick used to stop entirely 10 min
+ * after the last ride event (and never started without one). At 10:25 an
+ * Uber overlay (2285x1080, over a landscape video, 19 s) arrived after a
+ * 54 min quiet period and nothing inspected it. After [IDLE_STOP_MS], and
+ * before any ride event, a slow [QUIET_INTERVAL_MS] watch tick now continues.
+ * A tick with no large ride window only enumerates windows; OCR still runs
+ * only for a large ride-platform window and stays behind the idle gate.
  */
 object AdaptiveInspectionCadence {
     const val ACTIVE_WINDOW_MS = 15_000L
@@ -16,21 +25,26 @@ object AdaptiveInspectionCadence {
     const val WARM_INTERVAL_MS = 2_000L
     const val IDLE_INTERVAL_MS = 5_000L
     const val IDLE_STOP_MS = 10 * 60_000L
+    const val QUIET_INTERVAL_MS = 3_000L
 
-    /** Returns the next tick interval, or null when periodic inspection should stop. */
+    /** Returns the next tick interval. Never stops while monitoring runs. */
     fun intervalFor(
         sinceLastRideEventMs: Long?,
         activeIntervalMs: Long = ACTIVE_INTERVAL_MS,
         idleStopMs: Long = IDLE_STOP_MS,
-    ): Long? {
-        if (sinceLastRideEventMs == null || sinceLastRideEventMs < 0L) return null
+    ): Long {
+        if (sinceLastRideEventMs == null || sinceLastRideEventMs < 0L) return QUIET_INTERVAL_MS
         return when {
             sinceLastRideEventMs <= ACTIVE_WINDOW_MS -> activeIntervalMs
             sinceLastRideEventMs <= WARM_WINDOW_MS -> WARM_INTERVAL_MS
             sinceLastRideEventMs <= idleStopMs -> IDLE_INTERVAL_MS
-            else -> null
+            else -> QUIET_INTERVAL_MS
         }
     }
+
+    /** "active" while ride events are recent, "quiet" after [IDLE_STOP_MS]. */
+    fun phase(sinceLastRideEventMs: Long?, idleStopMs: Long = IDLE_STOP_MS): String =
+        if (sinceLastRideEventMs == null || sinceLastRideEventMs < 0L || sinceLastRideEventMs > idleStopMs) "quiet" else "active"
 }
 
 /**
@@ -46,14 +60,27 @@ object AdaptiveInspectionCadence {
 class OcrIdleGate(
     private val recheckMs: Long = 10_000L,
     private val rootlessRecheckMs: Long = 3_000L,
+    private val textBlindRecheckMs: Long = TEXT_BLIND_RECHECK_MS,
     private val maxKeys: Int = 16,
 ) {
     private val rejectedAt = LinkedHashMap<String, Long>()
 
+    /**
+     * [textBlind]: the window's accessibility tree does not carry the offer
+     * text (Uber Driver's offer card), so an unchanged key says nothing about
+     * the pixels. Live 2026-12-13: a first OCR pass during the card's entry
+     * animation found no fare, the 10 s gate then hid a ₹67.43 / 0.7 km card
+     * for its whole ~10 s life, and the next card at the same bounds too. Such
+     * windows are re-checked after [textBlindRecheckMs] (the OCR rate limit).
+     */
     @Synchronized
-    fun shouldOcr(key: String, rootAvailable: Boolean, now: Long): Boolean {
+    fun shouldOcr(key: String, rootAvailable: Boolean, now: Long, textBlind: Boolean = false): Boolean {
         val last = rejectedAt[key] ?: return true
-        val wait = if (rootAvailable) recheckMs else rootlessRecheckMs
+        val wait = when {
+            textBlind -> textBlindRecheckMs
+            rootAvailable -> recheckMs
+            else -> rootlessRecheckMs
+        }
         return now - last >= wait || now < last
     }
 
@@ -73,6 +100,12 @@ class OcrIdleGate(
     fun reset() = rejectedAt.clear()
 
     companion object {
+        const val TEXT_BLIND_RECHECK_MS = 1_500L
+
+        /** Uber windows whose tree text is too short to describe an offer. */
+        fun isTextBlind(platform: RidePlatform?, treeTextLength: Int, minTextLength: Int): Boolean =
+            platform == RidePlatform.UBER && treeTextLength < minTextLength
+
         fun key(windowId: Int?, bounds: WindowRect, textSignature: String?): String =
             "${windowId ?: -1}|${bounds.left},${bounds.top},${bounds.right},${bounds.bottom}|" +
                 (textSignature ?: "rootless")

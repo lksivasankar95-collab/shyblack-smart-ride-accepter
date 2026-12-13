@@ -13,10 +13,12 @@ class PlatformInteractionPolicyTest {
     private val manual = PlatformInteractionPolicy.Mode.MANUAL
 
     @Test
-    fun uberIsAlwaysManual() {
-        assertFalse(PlatformInteractionPolicy.autoSupported(RidePlatform.UBER))
-        assertEquals(manual, PlatformInteractionPolicy.mode(RidePlatform.UBER, productionEnabled = true, testMode = false))
-        assertFalse(PlatformInteractionPolicy.productionEnabledFor(RidePlatform.UBER, true))
+    fun noPlatformIsManualOnly() {
+        // 2026-12-13 owner instruction: Uber is no longer fixed to MANUAL.
+        assertTrue(PlatformInteractionPolicy.MANUAL_ONLY.isEmpty())
+        assertTrue(PlatformInteractionPolicy.autoSupported(RidePlatform.UBER))
+        assertEquals(auto, PlatformInteractionPolicy.mode(RidePlatform.UBER, productionEnabled = true, testMode = false))
+        assertEquals(manual, PlatformInteractionPolicy.mode(RidePlatform.UBER, productionEnabled = false, testMode = false))
     }
 
     @Test
@@ -31,12 +33,16 @@ class PlatformInteractionPolicyTest {
     }
 
     @Test
-    fun everyPlatformIsManualOnlyInTheShippedBuild() {
-        // 2026-12-12: no platform authorization, gate OFF.
+    fun everyPlatformFollowsTheSwitchInTheShippedBuildAndIsManualWithGateOff() {
         for (p in RidePlatform.entries) {
-            assertFalse(PlatformInteractionPolicy.autoSupported(p))
-            assertFalse(PlatformInteractionPolicy.productionEnabledFor(p, true))
-            assertEquals(manual, PlatformInteractionPolicy.mode(p, productionEnabled = true, testMode = false))
+            // Shipped (gate on since 2026-12-13).
+            assertTrue(PlatformInteractionPolicy.autoSupported(p))
+            assertTrue(PlatformInteractionPolicy.productionEnabledFor(p, true))
+            assertFalse(PlatformInteractionPolicy.productionEnabledFor(p, false))
+            assertEquals(auto, PlatformInteractionPolicy.mode(p, productionEnabled = true, testMode = false))
+            // Gate off: manual whatever the switch says.
+            assertFalse(PlatformInteractionPolicy.autoSupported(p, complianceAuthorized = false))
+            assertEquals(manual, PlatformInteractionPolicy.mode(p, productionEnabled = true, testMode = false, complianceAuthorized = false))
         }
     }
 
@@ -48,9 +54,9 @@ class PlatformInteractionPolicyTest {
     }
 
     @Test
-    fun uberProductionFlagNeverAuthorisesRealActions() {
-        // With the global switch ON, Uber still gets no real action and no
-        // auto decision; Rapido does.
+    fun productionFlagAuthorisesRealActionsOnEveryPlatform() {
+        // With the global switch ON, Uber, Rapido and Ola all get a real
+        // action (Uber was manual-only until 2026-12-13).
         fun decision(platform: RidePlatform): AutoAcceptDecision {
             val enabled = PlatformInteractionPolicy.productionEnabledFor(platform, true, complianceAuthorized = true)
             return AutoAcceptPolicy.evaluate(
@@ -75,9 +81,10 @@ class PlatformInteractionPolicyTest {
                 hasActionTarget = true,
             )
         }
-        assertFalse(decision(RidePlatform.UBER).realPlatformActionPerformed)
-        assertFalse(decision(RidePlatform.UBER).autoAcceptDecision)
-        assertTrue(decision(RidePlatform.RAPIDO).realPlatformActionPerformed)
+        for (p in RidePlatform.entries) {
+            assertTrue("$p", decision(p).realPlatformActionPerformed)
+            assertTrue("$p", decision(p).autoAcceptDecision)
+        }
     }
 
     @Test

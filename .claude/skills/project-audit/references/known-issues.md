@@ -188,3 +188,12 @@ logcat. Real-device validation under the lock cannot use the History screen. Evi
 - FIXED: the single original flag `automatic_acceptance_enabled` (Settings → Automatic acceptance) is editable and persists again. Its stored choice is no longer ANDed with the gate. Native execution still receives false while ComplianceGate is off; the UI shows "Execution BLOCKED".
 - Per-platform auto-accept flags (00824f2, and Rapido's from 9db2d1c) were REMOVED at the owner's request. Do not reintroduce them; exactly one auto-accept setting exists.
 - Open: on-device UI toggle/restart check (owner action); release signing unconfigured.
+
+## Live release test + Rapido investigation (2026-12-13), see `reports/USB_E2E_LIVE_20261213/`, `reports/RAPIDO_AUTO_ACCEPT_FIX/`
+- Device now runs the RELEASE 1.0.14+16 build signed with the owner's QA key (`E:\Shy Black\signing\shyblack_smart_ride_qa.jks`), APK `274ecf53…`. Not debuggable: no `run-as`.
+- Rapido Captain's package is `com.rapido.rider` (label "Rapido Captain" 5.103.0); there is no `com.rapido.captain` on this phone.
+- "Rapido auto-accept stopped" = `8e4115e` gate OFF (owner decision), not a code regression. Last confirmed accepts: `669640d`, 12-11 22:56/23:00/23:08. BLOCKED pending authorization.
+- **F1 (FIXED 2026-12-13, REAL DEVICE 08:29–08:32; APK `2342ccea…`):** 8 s no-pickup exit window in `RapidoExitFramePolicy`. Was: Rapido closing frames with no fare AND no pickup (OCR) are saved as "rejected" offers; R1 needs a pickup to match, and `RapidoAcceptanceFixTest` asserts `exit(null,null)==false` by design. Owner decision.
+- **F2 (FIXED 2026-12-13, UNIT; live not yet observed):** fare-less Rapido frames held 3 s (`ENTRY_HOLD_MS`) and dropped if their card's fare appears. Was: opening frames before the fare is drawn (pickup known) are saved as "rejected" (08:09:11/12).
+- **F3 (OPEN, cosmetic):** highlight banner says "TAP CONFIRM" while Rapido's button reads "Accept".
+- REAL DEVICE 07:51–08:14: 11 genuine Rapido offers (10 eligible, all notified + highlighted, 1 below ₹42), 0 dispatches, no acceptance observed.

@@ -1,0 +1,16 @@
+built: 2026-12-13 08:27:19.255641000 +0530 86796029
+sha256: 2342ccea76eaf7f00d6d55e62ca9073132a973790e4eb950f6ec0a595793ea53
+package: name='com.shyblack.shyblack_smart_ride_accepter' versionCode='16' versionName='1.0.14' platformBuildV
+debuggable: 0
+V2 Signer: certificate SHA-256 digest: 9a964a130b9956544510ef6004a94e20c47dbd512fe0ac4dbbbfe29fbf515239
+apksigner: Verifies
+--- device 08:27:42
+    mCallState=0
+Performing Streamed Install
+Success
+install exit 0
+    versionCode=16 minSdk=28 targetSdk=36
+    lastUpdateTime=2026-12-13 08:27:47
+device sha256: 2342ccea76eaf7f00d6d55e62ca9073132a973790e4eb950f6ec0a595793ea53
+a11y bound: 1
+fgs: 3

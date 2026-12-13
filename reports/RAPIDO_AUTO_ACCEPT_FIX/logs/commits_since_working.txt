@@ -1,0 +1,9 @@
+3b82a0d 2026-12-12 21:14:24 +0530 Fix minimum fare mismatch: remove hidden Rapido ₹50/2.0 km override
+b245cd6 2026-12-12 20:53:55 +0530 Auto-accept: reuse only the original automatic_acceptance_enabled flag
+00824f2 2026-12-12 20:41:25 +0530 Auto-accept: editable per-platform preferences, execution still gated
+9db2d1c 2026-12-12 20:04:42 +0530 Rapido acceptance fix: isolated Rapido config, exit-frame and fare guards, target diagnostics
+25082e1 2026-12-12 19:27:36 +0530 Fix missing offer notifications; explain gate-blocked auto-accept
+8e4115e 2026-12-12 18:59:44 +0530 Compliance gate OFF: build-level hard block, all platforms manual-only
+e1edc2a 2026-12-12 18:34:37 +0530 Engineering recovery: fix duplicate offers/taps, precise window reasons, test-mode history
+6102402 2026-12-11 23:23:03 +0530 Add live device screenshots and remaining report images
+669640d 2026-12-11 23:21:00 +0530 Platform-aware acceptance, Rapido detection and verification (1.0.5–1.0.14)

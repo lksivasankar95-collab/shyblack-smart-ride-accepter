@@ -1,0 +1,11 @@
+path: /e/Shy Black/shyblack_smart_ride_accepter/build/app/outputs/flutter-apk/app-release.apk
+built: 2026-12-13 08:08:06.123899100 +0530 86796029 bytes
+sha256: 274ecf5330946afd95f3215dcaa09cf0f4abb8d7d3b9339cbb48b8cce430645e
+package: name='com.shyblack.shyblack_smart_ride_accepter' versionCode='16' versionName='1.0.14' platformBuildVersionName='16' platformBuildVersionCode='36' compileSdkVersion='36' compileSdkVersionCodename='16'
+targetSdkVersion:'36'
+debuggable lines: 0
+Verifies
+Verified using v2 scheme (APK Signature Scheme v2): true
+Number of signers: 1
+V2 Signer: certificate DN: CN=SIVA, OU=SHYBLACK, O=SHYBLACK, L=CHENNAI, ST=TAMILNADU, C="+91"
+V2 Signer: certificate SHA-256 digest: 9a964a130b9956544510ef6004a94e20c47dbd512fe0ac4dbbbfe29fbf515239

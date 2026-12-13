@@ -10,8 +10,8 @@ import com.shyblack.shyblack_smart_ride_accepter.platform.RidePlatform
  *
  * The *decision* (would this offer be accepted?) is separated from the
  * *action* (may a real tap be dispatched?). Real actions additionally require
- * [ComplianceGate], which is hard-disabled in this build, so every positive
- * decision ends as a blocked or simulated action, never a real tap.
+ * [ComplianceGate] (re-enabled 2026-12-13 by owner instruction) and the
+ * driver's confirmed production switch.
  *
  * Note: [AutoAcceptDecision.realPlatformActionPerformed] is NOT a statement
  * that an action happened. It only says the pre-dispatch gates would allow an

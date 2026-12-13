@@ -1,0 +1,5 @@
+post-install 2026-12-13 08:09:04
+a11y setting: com.shyblack.shyblack_smart_ride_accepter/com.shyblack.shyblack_smart_ride_accepter.accessibility.ShyBlackAccessibilityService
+     Bound services:{Service[label=ShyBlack Smart Ride Accepter, feedbackType[FEEDBACK_GENERIC], capabilities=161, event
+fgs: 3
+pid: 6849

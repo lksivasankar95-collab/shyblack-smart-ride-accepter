@@ -20,11 +20,16 @@ import com.shyblack.shyblack_smart_ride_accepter.platform.RidePlatform
  *
  * 2026-12-12: while [ComplianceGate] is off (no platform authorization) EVERY
  * platform is MANUAL-only, whatever the production flag says.
+ *
+ * 2026-12-13 (owner instruction): no platform is manual-only any more. With
+ * the gate on and the confirmed switch ON, Rapido, Uber and Ola offers that
+ * pass every filter are tapped. Uber: every earlier accessibility tap (17/17)
+ * was ignored by Uber; that is expected to continue, and no bypass is used.
  */
 object PlatformInteractionPolicy {
     enum class Mode(val wireName: String) { AUTO("auto"), MANUAL("manual") }
 
-    val MANUAL_ONLY: Set<RidePlatform> = setOf(RidePlatform.UBER)
+    val MANUAL_ONLY: Set<RidePlatform> = emptySet()
 
     fun autoSupported(
         platform: RidePlatform,

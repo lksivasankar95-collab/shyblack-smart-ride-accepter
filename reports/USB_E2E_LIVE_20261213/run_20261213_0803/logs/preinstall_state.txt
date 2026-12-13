@@ -1,0 +1,7 @@
+session1 capture: 446 lines; last: 12-13 08:08:09.156
+session1 detect lines: 15
+--- pre-install device state 2026-12-13 08:08:33
+    mCallState=0
+    topResumedActivity=ActivityRecord{139214043 u0 com.openai.chatgpt/.MainActivity t1779}
+com.shyblack.shyblack_smart_ride_accepter/com.shyblack.shyblack_smart_ride_accepter.accessibility.ShyBlackAccessibilityService
+MonitoringForegroundService

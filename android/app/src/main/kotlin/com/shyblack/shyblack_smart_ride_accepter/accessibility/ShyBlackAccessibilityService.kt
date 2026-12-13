@@ -37,6 +37,7 @@ import com.shyblack.shyblack_smart_ride_accepter.database.DetectionStore
 import com.shyblack.shyblack_smart_ride_accepter.database.MonitoringSettings
 import com.shyblack.shyblack_smart_ride_accepter.database.OfferIdentity
 import com.shyblack.shyblack_smart_ride_accepter.ocr.TextNormalizer
+import com.shyblack.shyblack_smart_ride_accepter.floating.FloatingControlPanel
 import com.shyblack.shyblack_smart_ride_accepter.platform.ComplianceGate
 import com.shyblack.shyblack_smart_ride_accepter.platform.Eligibility
 import com.shyblack.shyblack_smart_ride_accepter.platform.FareExtractor
@@ -104,10 +105,15 @@ class ShyBlackAccessibilityService : AccessibilityService() {
     private var lastWindowLogAt = 0L
     private var lastUberWindowSignature: String? = null
     private var lastServiceHealAt = 0L
+    private var lastCadencePhase: String? = null
+    private var lastLargeWindowSignature: String? = null
+    @Volatile
+    private var lastUberEventElapsed = 0L
+    private var lastUberGateLogKey: String? = null
     /**
      * H2: adaptive periodic inspection. It runs at 800 ms only shortly after
-     * ride-platform activity, slows down as the ride app stays quiet and stops
-     * capturing entirely after [AdaptiveInspectionCadence.IDLE_STOP_MS]. A new
+     * ride-platform activity, slows down as the ride app stays quiet and keeps a
+     * slow quiet-watch tick after [AdaptiveInspectionCadence.IDLE_STOP_MS]. A new
      * ride event restores the fast cadence. The loop itself keeps a slow beat
      * so the foreground service can still be healed.
      */
@@ -120,15 +126,23 @@ class ShyBlackAccessibilityService : AccessibilityService() {
                 val now = SystemClock.elapsedRealtime()
                 val since = lastRideEventElapsed.takeIf { it > 0L }?.let { now - it }
                 val interval = AdaptiveInspectionCadence.intervalFor(since)
-                if (interval != null) nextDelay = interval
-                if (interval != null && cadence.onTick(now) && store.isMonitoringActive() &&
+                nextDelay = interval
+                val phase = AdaptiveInspectionCadence.phase(since)
+                if (phase != lastCadencePhase) {
+                    lastCadencePhase = phase
+                    Log.i(DIAG_TAG, "periodic-cadence phase=$phase intervalMs=$interval sinceRideEventMs=${since ?: -1}")
+                }
+                if (cadence.onTick(now) && store.isMonitoringActive() &&
                     securePackage == null &&
                     !store.isSecureAppActive() &&
                     !store.isManualUpiProtectionActive()
                 ) {
                     val settings = store.loadSettings()
+                    // Quiet watch: with no remembered ride app (restart, or
+                    // several platforms enabled) still inspect all windows.
                     val contextPlatform = lastRidePlatform
                         ?: settings.platforms.singleOrNull()
+                        ?: settings.platforms.firstOrNull()
                     if (contextPlatform != null) {
                         captureScreen(
                             packageName = lastRidePackage
@@ -235,6 +249,7 @@ class ShyBlackAccessibilityService : AccessibilityService() {
         // H1: remember the verified package of this window id so a root-less
         // overlay window can still be attributed during inspection.
         windowPackages.record(source.windowId, source.packageName?.toString(), SystemClock.elapsedRealtime())
+        if (eventPlatform == RidePlatform.UBER) lastUberEventElapsed = SystemClock.elapsedRealtime()
         if (eventPlatform != null) {
             lastRidePackage = packageName
             lastRidePlatform = eventPlatform
@@ -734,15 +749,25 @@ class ShyBlackAccessibilityService : AccessibilityService() {
                     windowText?.let { TextNormalizer.stableKey(it) },
                 )
             }
+            val textBlind = plan != null && OcrIdleGate.isTextBlind(
+                plan.platform,
+                captured.roots.firstOrNull { it.windowId == plan.candidateWindowId }?.text?.length ?: 0,
+                MIN_TEXT_LENGTH,
+            )
             if (verified && ocrKey != null &&
                 !ocrIdleGate.shouldOcr(
                     ocrKey,
                     plan.candidateRootAvailable,
                     SystemClock.elapsedRealtime(),
+                    textBlind,
                 )
             ) {
                 // H2: same window, same text, already OCR'd without an offer.
                 store.recordOcrRejection("unchanged-screen")
+                if (planPlatform == RidePlatform.UBER && ocrKey != lastUberGateLogKey) {
+                    lastUberGateLogKey = ocrKey
+                    Log.i(DIAG_TAG, "uber-ocr-gated window=${plan.candidateWindowId} crop=${plan.crop} textBlind=$textBlind")
+                }
                 return
             }
             if (verified) {
@@ -1061,6 +1086,16 @@ class ShyBlackAccessibilityService : AccessibilityService() {
                                         store.isMonitoringActive()
                                     ) {
                                         worker.execute {
+                                            if (platform == RidePlatform.UBER && windowId > 0 &&
+                                                windowPackages.packageFor(windowId, SystemClock.elapsedRealtime()) == null &&
+                                                UberOrderDetectionEngine.isUberOrderText(text, gestureTarget != null)
+                                            ) {
+                                                // U5: a provisional (package-less) window passed the strict
+                                                // Uber offer check on its own pixels. Register it before the
+                                                // offer is evaluated so dispatch ownership can verify it.
+                                                windowPackages.record(windowId, packageName, SystemClock.elapsedRealtime())
+                                                Log.i(DIAG_TAG, "uber-window-attributed window=$windowId crop=$safeCrop")
+                                            }
                                             val offer = recordOcrDetection(
                                                 packageName = packageName,
                                                 platform = platform,
@@ -1069,6 +1104,19 @@ class ShyBlackAccessibilityService : AccessibilityService() {
                                                 gestureTarget = gestureTarget,
                                             )
                                             if (offer) settled.set(true) else noOffer()
+                                            if (!offer && platform == RidePlatform.UBER) {
+                                                // Release-visible evidence for Uber misses:
+                                                // lengths and flags only, never offer text.
+                                                Log.i(
+                                                    DIAG_TAG,
+                                                    "uber-ocr-no-offer cleanLen=${text.length} " +
+                                                        "rupee=${text.contains('₹')} " +
+                                                        "km=${text.contains("km", ignoreCase = true)} " +
+                                                        "nums=${UberPickupTokens.numbers(text)} " +
+                                                        "${OcrOfferPolicy.uberGateBreakdown(text)} " +
+                                                        "source=$source crop=$safeCrop",
+                                                )
+                                            }
                                             idleKey?.let { key ->
                                                 if (offer) {
                                                     ocrIdleGate.recordOffer(key)
@@ -1082,6 +1130,9 @@ class ShyBlackAccessibilityService : AccessibilityService() {
                                         }
                                     } else {
                                         store.recordOcrRejection("short-ocr-text")
+                                        if (platform == RidePlatform.UBER) {
+                                            Log.i(DIAG_TAG, "uber-ocr-short-text cleanLen=${text.length} rawLen=${rawText.length} crop=$safeCrop")
+                                        }
                                         idleKey?.let {
                                             ocrIdleGate.recordNoOffer(it, SystemClock.elapsedRealtime())
                                         }
@@ -1383,6 +1434,8 @@ class ShyBlackAccessibilityService : AccessibilityService() {
         enforceIntakeTtl: Boolean = true,
         ocrSource: Boolean = false,
         eventDeliveryMs: Long = -1L,
+        // F2: wall time of a fare-less Rapido frame released after its hold.
+        deferredFrameAt: Long? = null,
     ) {
         // Set once the action node is handed to the dispatcher, which then
         // owns (and recycles) it.
@@ -1418,8 +1471,10 @@ class ShyBlackAccessibilityService : AccessibilityService() {
             return
         }
 
-        val now = System.currentTimeMillis()
-        if (signatureDedupe.isDuplicate(signature, now)) {
+        // A released F2 frame keeps its original detection time; its signature
+        // was committed when it was held, so it skips the signature check.
+        val now = deferredFrameAt ?: System.currentTimeMillis()
+        if (deferredFrameAt == null && signatureDedupe.isDuplicate(signature, now)) {
             store.recordDuplicatePrevented()
             abandon()
             return
@@ -1434,18 +1489,30 @@ class ShyBlackAccessibilityService : AccessibilityService() {
             ocrSource = ocrSource,
         )
         val reading = evaluation.reading
-        store.recordDetected(platform, now)
         val extractedAt = SystemClock.elapsedRealtime()
-        store.recordFareExtracted(
-            platform = platform,
-            fare = reading.fare,
-            farePaise = reading.farePaise,
-            confidence = reading.confidence,
-            reason = reading.reason,
-            at = extractedAt,
-        )
+        // A released F2 frame was already counted when it was held.
+        if (deferredFrameAt == null) {
+            store.recordDetected(platform, now)
+            store.recordFareExtracted(
+                platform = platform,
+                fare = reading.fare,
+                farePaise = reading.farePaise,
+                confidence = reading.confidence,
+                reason = reading.reason,
+                at = extractedAt,
+            )
+        }
         val pickupResult = evaluation.pickup
         val pickupDistanceKm = pickupResult.distanceKm
+        if (platform == RidePlatform.UBER && pickupDistanceKm == null) {
+            // Privacy: only ETA/distance tokens such as "<1 min (0 km)", never addresses.
+            Log.i(
+                DIAG_TAG,
+                "uber-pickup-unread status=${pickupResult.status.wireName} " +
+                    "error=${pickupResult.parseError} source=${pickupResult.source} " +
+                    "tokens=${UberPickupTokens.of(text)}",
+            )
+        }
         // R1 (Rapido only): the fare-less exit frame of an offer seen moments
         // ago is not a new offer. Fail-safe: it could never be accepted.
         if (platform == RidePlatform.RAPIDO &&
@@ -1455,6 +1522,43 @@ class ShyBlackAccessibilityService : AccessibilityService() {
             Log.i(
                 DIAG_TAG,
                 "rapido-exit-frame-skipped pickupKm=$pickupDistanceKm " +
+                    "confidence=${reading.confidence} ocr=$ocrSource",
+            )
+            abandon()
+            return
+        }
+        // F2 (Rapido only): a fare-less frame no recent offer explains may be
+        // the opening frame of a card whose fare is not drawn yet. Hold it;
+        // when released, drop it if its card's fare-bearing frame was seen,
+        // otherwise persist it exactly as before (fail-safe: an unreadable
+        // fare can never be accepted, and a genuinely unreadable card still
+        // gets its "rejected" history row).
+        if (RapidoExitFramePolicy.shouldDefer(platform, reading.farePaise, deferredFrameAt != null)) {
+            signatureDedupe.commit(signature, now)
+            holdRapidoFarelessFrame(
+                packageName = packageName,
+                platform = platform,
+                text = text,
+                signature = signature,
+                eventAt = eventAt,
+                identifiedAt = identifiedAt,
+                actionLabel = actionLabel,
+                gestureTarget = gestureTarget,
+                ocrSource = ocrSource,
+                eventDeliveryMs = eventDeliveryMs,
+                frameAt = now,
+                pickupKm = pickupDistanceKm,
+            )
+            abandon()
+            return
+        }
+        if (deferredFrameAt != null &&
+            store.isRapidoEntryFrame(reading.farePaise, pickupDistanceKm, deferredFrameAt, System.currentTimeMillis())
+        ) {
+            store.recordDuplicatePrevented()
+            Log.i(
+                DIAG_TAG,
+                "rapido-entry-frame-skipped pickupKm=$pickupDistanceKm " +
                     "confidence=${reading.confidence} ocr=$ocrSource",
             )
             abandon()
@@ -1502,7 +1606,7 @@ class ShyBlackAccessibilityService : AccessibilityService() {
         signatureDedupe.commit(signature, now)
 
         val testMode = settings.autoAcceptTestMode
-        // Fix 3: Uber is MANUAL-only; Rapido/Ola follow the confirmed switch.
+        // Every platform follows the confirmed switch (no manual-only platform since 2026-12-13).
         val platformProductionEnabled = PlatformInteractionPolicy.productionEnabledFor(
             platform,
             settings.automaticAcceptanceEnabled,
@@ -2039,6 +2143,57 @@ class ShyBlackAccessibilityService : AccessibilityService() {
     }
 
     /**
+     * F2: release a held fare-less Rapido frame on the worker after
+     * [RapidoExitFramePolicy.ENTRY_HOLD_MS]. The accessibility node is not
+     * kept (it is recycled now); a fare-less frame can never be dispatched.
+     */
+    private fun holdRapidoFarelessFrame(
+        packageName: String,
+        platform: RidePlatform,
+        text: String,
+        signature: String,
+        eventAt: Long,
+        identifiedAt: Long,
+        actionLabel: String?,
+        gestureTarget: GestureTarget?,
+        ocrSource: Boolean,
+        eventDeliveryMs: Long,
+        frameAt: Long,
+        pickupKm: Double?,
+    ) {
+        Log.i(DIAG_TAG, "rapido-fareless-frame-held pickupKm=$pickupKm ocr=$ocrSource")
+        handler.postDelayed({
+            try {
+                worker.execute {
+                    try {
+                        evaluateAndRecord(
+                            packageName = packageName,
+                            platform = platform,
+                            text = text,
+                            signature = signature,
+                            eventAt = eventAt,
+                            identifiedAt = identifiedAt,
+                            uberDetails = null,
+                            actionNode = null,
+                            actionLabel = actionLabel,
+                            gestureTarget = gestureTarget,
+                            enforceIntakeTtl = false,
+                            ocrSource = ocrSource,
+                            eventDeliveryMs = eventDeliveryMs,
+                            deferredFrameAt = frameAt,
+                        )
+                    } catch (error: Exception) {
+                        store.recordError("held Rapido frame: ${error.message}")
+                        Log.w(DIAG_TAG, "Held Rapido frame failed", error)
+                    }
+                }
+            } catch (_: java.util.concurrent.RejectedExecutionException) {
+                // Service destroyed during the hold: nothing to record.
+            }
+        }, RapidoExitFramePolicy.ENTRY_HOLD_MS)
+    }
+
+    /**
      * Monotonic (elapsedRealtime) stage timestamps for one accept attempt.
      * T2 = eventAt, T3 = extractedAt, T4 = decidedAt, T5 = dispatchQueuedAt
      * and dispatch start on the main thread, T6 = click/gesture executed,
@@ -2116,7 +2271,7 @@ class ShyBlackAccessibilityService : AccessibilityService() {
             // (same label, same position, same fare) before the single tap.
             gestureTarget != null -> {
                 val located = SystemClock.elapsedRealtime()
-                handler.post {
+                val startGesture = {
                     settleAndDispatchGesture(
                         target = gestureTarget,
                         actionLabel = actionLabel ?: gestureTarget.label,
@@ -2128,6 +2283,38 @@ class ShyBlackAccessibilityService : AccessibilityService() {
                         locatedAt = located,
                         confidence = confidence,
                     )
+                }
+                if (platform == RidePlatform.UBER) {
+                    // U10 (owner request 2026-12-13): a second, legitimate accept
+                    // flow. Uber ignores the synthetic gesture; try the proper
+                    // accessibility click on the button's own node first. The node
+                    // is routed through executeAcceptAction, which re-validates it
+                    // (package, clickable, visible, fresh). Falls back to the
+                    // gesture when Uber exposes no clickable node (common: its
+                    // card hides its controls from accessibility).
+                    handler.post {
+                        val node = findClickableNodeAt(
+                            gestureTarget.windowId, gestureTarget.x, gestureTarget.y,
+                        )
+                        Log.i(
+                            DIAG_TAG,
+                            "uber-node-probe window=${gestureTarget.windowId} found=${node != null} " +
+                                "cls=${node?.className} clickable=${node?.isClickable}",
+                        )
+                        if (node != null) {
+                            executeAcceptAction(
+                                actionNode = node,
+                                actionLabel = actionLabel ?: gestureTarget.label,
+                                recordId = recordId,
+                                platform = platform,
+                                timing = timing,
+                            )
+                        } else {
+                            startGesture()
+                        }
+                    }
+                } else {
+                    handler.post { startGesture() }
                 }
             }
         }
@@ -2392,8 +2579,11 @@ class ShyBlackAccessibilityService : AccessibilityService() {
                     mainExecutor,
                     object : AccessibilityService.TakeScreenshotCallback {
                         override fun onSuccess(result: AccessibilityService.ScreenshotResult) {
-                            // Capture time of the pixels themselves (uptime nanos).
-                            val capturedAt = result.timestamp / 1_000_000L
+                            // Capture time of the pixels themselves, in uptime ms.
+                            val capturedAt = DispatchFreshnessPolicy.captureUptimeMs(
+                                result.timestamp,
+                                SystemClock.uptimeMillis(),
+                            )
                             val shot = copyScreenshot(result)
                             if (shot == null) {
                                 callback(null, null)
@@ -2432,6 +2622,10 @@ class ShyBlackAccessibilityService : AccessibilityService() {
         timing: AcceptTiming,
         reference: IntArray?,
     ) {
+        if (platform == RidePlatform.UBER) {
+            // U8: no untrusted ShyBlack overlay over Uber's card while tapping.
+            FloatingControlPanel.hideActiveForTap(PANEL_HIDE_FOR_TAP_MS)
+        }
         val label = target.labelBox
         val measured = measureButton(label, region, bitmap)
         if (measured == null || label == null) {
@@ -2448,26 +2642,92 @@ class ShyBlackAccessibilityService : AccessibilityService() {
             "left=${box.left} top=${box.top} right=${box.right} bottom=${box.bottom} " +
             "w=${box.width} h=${box.height} labelW=${label.width()} labelH=${label.height()} " +
             "screenshotWall=$shotWallMs conf=$conf"
-        targetIndicator.show(recordId, box, target.x, target.y, info) { shown ->
+        // The label is re-captured below with this indicator on screen; keep it clear.
+        val labelClear = MatchButtonBounds.Box(label.left, label.top, label.right, label.bottom)
+        targetIndicator.show(recordId, box, target.x, target.y, info, keepClear = labelClear) { shown ->
             indicatorDetails[recordId] =
                 "${indicatorDetails[recordId]} indicator=${if (shown) "shown" else "failed"}"
-            captureLabelLuma(label) { current, capturedAt ->
-                when {
-                    current == null || capturedAt == null ->
-                        recordDispatchBlocked(recordId, DispatchFreshnessPolicy.CAPTURE_REASON)
-                    !DispatchFreshnessPolicy.regionMatches(reference, current) ->
-                        recordDispatchBlocked(recordId, DispatchFreshnessPolicy.CHANGED_REASON)
-                    else -> executeAcceptGesture(
-                        target,
-                        actionLabel,
-                        recordId,
-                        platform,
-                        timing,
-                        confirmedAtUptime = capturedAt,
-                    )
-                }
+            confirmLabelThenTap(target, actionLabel, recordId, platform, timing, label, reference, attempt = 1)
+        }
+    }
+
+    /**
+     * U7 (REAL DEVICE 11:03:38, Uber ₹130.38: failed_confirmation_stale:ageMs=135).
+     * The window-ownership checks (getWindows + roots, the slow part) now run
+     * *before* the confirming screenshot, so only the label comparison and the
+     * cheap last gates sit between that capture and the tap; the 100 ms limit
+     * is unchanged. If the confirmation still goes stale, nothing was tapped,
+     * so one fresh re-confirmation (every check again) is allowed.
+     */
+    private fun confirmLabelThenTap(
+        target: GestureTarget,
+        actionLabel: String,
+        recordId: String,
+        platform: RidePlatform,
+        timing: AcceptTiming,
+        label: Rect,
+        reference: IntArray?,
+        attempt: Int,
+    ) {
+        val precheck = gestureWindowPrecheck(target, platform)
+        if (precheck != null) {
+            recordDispatchBlocked(recordId, precheck)
+            return
+        }
+        captureLabelLuma(label) { current, capturedAt ->
+            val callbackAgeMs = capturedAt?.let { SystemClock.uptimeMillis() - it } ?: -1L
+            when {
+                current == null || capturedAt == null ->
+                    recordDispatchBlocked(recordId, DispatchFreshnessPolicy.CAPTURE_REASON)
+                !DispatchFreshnessPolicy.regionMatches(reference, current) ->
+                    recordDispatchBlocked(recordId, DispatchFreshnessPolicy.CHANGED_REASON)
+                else -> executeAcceptGestureOnMain(
+                    target,
+                    actionLabel,
+                    recordId,
+                    platform,
+                    timing,
+                    confirmedAtUptime = capturedAt,
+                    windowsPrechecked = true,
+                    staleDetail = "attempt=$attempt callbackAgeMs=$callbackAgeMs",
+                    onStale = if (attempt < MAX_CONFIRMATION_ATTEMPTS) {
+                        {
+                            Log.i(
+                                TIMING_TAG,
+                                "accept-reconfirm offerId=$recordId attempt=${attempt + 1} callbackAgeMs=$callbackAgeMs",
+                            )
+                            confirmLabelThenTap(
+                                target, actionLabel, recordId, platform, timing, label, reference, attempt + 1,
+                            )
+                        }
+                    } else {
+                        null
+                    },
+                )
             }
         }
+    }
+
+    /** Slow dispatch-ownership checks, run before the confirming capture (U7). */
+    private fun gestureWindowPrecheck(target: GestureTarget, platform: RidePlatform): String? {
+        if (!ComplianceGate.PLATFORM_ACCEPTANCE_AUTHORIZED) return ComplianceGate.BLOCKED_REASON
+        val settings = store.loadSettings()
+        if (!isDispatchAuthorized(settings, platform)) return "failed_dispatch_not_authorized"
+        val activePackage = activeWindowPackage()
+        if (DispatchAuthorizationPolicy.foregroundConflicts(activePackage, platform)) {
+            return "failed_foreground_platform_conflict:$activePackage"
+        }
+        if (!DispatchAuthorizationPolicy.gestureWindowStillPresent(
+                windows = currentDispatchWindows(),
+                platform = platform,
+                targetWindowId = target.windowId,
+                x = target.x,
+                y = target.y,
+            )
+        ) {
+            return "failed_stale_offer_window"
+        }
+        return null
     }
 
     /**
@@ -2803,6 +3063,44 @@ class ShyBlackAccessibilityService : AccessibilityService() {
         }
         if (visibleWindowIds.isNotEmpty()) windowPackages.retainOnly(visibleWindowIds)
 
+        // U5: root-less, package-less overlay that may be Uber's offer card.
+        val uberOnScreen = metadata.any { it.platform == RidePlatform.UBER }
+        // ShyBlack's own floating panel is root-less here too; never a candidate.
+        val ownPanel = FloatingControlPanel.activeScreenRect()
+        val sinceUberEvent = lastUberEventElapsed.takeIf { it > 0L }?.let { inspectNow - it }
+        for (meta in metadata) {
+            val provisional = UnattributedOverlayPolicy.provisionalPlatform(
+                windowType = meta.windowType,
+                rootAvailable = meta.rootAvailable,
+                packageName = meta.packageName,
+                isSelf = meta.isSelf,
+                bounds = meta.bounds?.toWindowRect(),
+                enabledPlatforms = settings.platforms,
+                uberWindowOnScreen = uberOnScreen,
+                sinceUberEventMs = sinceUberEvent,
+            ) ?: continue
+            val bounds = meta.bounds ?: continue
+            if (ownPanel != null && Rect.intersects(ownPanel, bounds) &&
+                bounds.width() <= ownPanel.width() + 4 && bounds.height() <= ownPanel.height() + 4
+            ) {
+                meta.skipReason = "own-panel"
+                continue
+            }
+            meta.skipReason = "provisional-${provisional.wireName}"
+            candidates.add(
+                WindowCandidate(
+                    windowId = meta.windowId,
+                    windowType = meta.windowType,
+                    packageName = UnattributedOverlayPolicy.UBER_PACKAGE,
+                    platform = provisional,
+                    bounds = bounds.toWindowRect(),
+                    rootAvailable = false,
+                    textLength = -1,
+                    isSelf = false,
+                ),
+            )
+        }
+
         val activeRoot = try {
             rootInActiveWindow
         } catch (error: Exception) {
@@ -2977,6 +3275,31 @@ class ShyBlackAccessibilityService : AccessibilityService() {
         candidates: List<WindowCandidate>,
         failureReason: String?,
     ) {
+        // Release-visible, change-triggered: every large window that is a ride
+        // window or has no readable root (a possible root-less offer overlay).
+        // Ids, types, bounds, flags and lengths only; never any text.
+        val large = metadata.filter { meta ->
+            val b = meta.bounds
+            !meta.isSelf && b != null && b.width() >= OCR_MIN_WIDTH_PX && b.height() >= OCR_MIN_HEIGHT_PX &&
+                (meta.platform != null || !meta.rootAvailable)
+        }
+        val largeSignature = large.joinToString(";") {
+            "${it.windowId}|${it.windowType}|${it.packageName}|${it.bounds}|${it.rootAvailable}|${it.skipReason}"
+        }
+        if (largeSignature != lastLargeWindowSignature) {
+            lastLargeWindowSignature = largeSignature
+            val candidateIds = candidates.filter { !it.isSelf }.map { it.windowId }
+            large.forEach { meta ->
+                Log.i(
+                    DIAG_TAG,
+                    "win-large id=${meta.windowId} type=${meta.windowType} pkg=${meta.packageName} " +
+                        "bounds=${meta.bounds} root=${meta.rootAvailable} len=${meta.textLength} " +
+                        "platform=${meta.platform?.wireName} skip=${meta.skipReason} " +
+                        "ocrCandidate=${meta.windowId in candidateIds} uberEventAgoMs=${lastUberEventElapsed.takeIf { it > 0L }?.let { SystemClock.elapsedRealtime() - it } ?: -1}",
+                )
+            }
+            if (large.isEmpty()) Log.i(DIAG_TAG, "win-large none")
+        }
         val uber = metadata.asSequence()
             .filter { it.platform == RidePlatform.UBER && it.bounds != null }
             .maxByOrNull { area(it.bounds) }
@@ -3141,6 +3464,42 @@ class ShyBlackAccessibilityService : AccessibilityService() {
             Log.w(DIAG_TAG, "Dispatch window snapshot failed", error)
             emptyList()
         }
+    }
+
+    /**
+     * U10: the deepest (smallest-area) clickable, visible, enabled node in
+     * window [windowId] whose on-screen bounds contain ([x],[y]) — i.e. the
+     * Confirm/Match button under the OCR target, when Uber exposes it as a node.
+     * Returns null when the window has no readable node tree (Uber usually
+     * hides it), so the caller falls back to the gesture. Main thread only.
+     */
+    private fun findClickableNodeAt(windowId: Int, x: Int, y: Int): AccessibilityNodeInfo? {
+        val windows = try { getWindows() } catch (_: Exception) { return null } ?: return null
+        val root = windows.firstOrNull { it.id == windowId }
+            ?.let { try { it.root } catch (_: Exception) { null } } ?: return null
+        var best: AccessibilityNodeInfo? = null
+        var bestArea = Int.MAX_VALUE
+        val stack = ArrayDeque<AccessibilityNodeInfo>()
+        stack.addLast(root)
+        val r = Rect()
+        var scanned = 0
+        while (stack.isNotEmpty() && scanned < MAX_NODE_SCAN) {
+            val node = stack.removeLast()
+            scanned++
+            node.getBoundsInScreen(r)
+            if (r.contains(x, y) && node.isClickable && node.isVisibleToUser && node.isEnabled) {
+                val area = r.width() * r.height()
+                if (area in 1 until bestArea) {
+                    bestArea = area
+                    best = node
+                }
+            }
+            for (i in 0 until node.childCount) {
+                val child = try { node.getChild(i) } catch (_: Exception) { null } ?: continue
+                stack.addLast(child)
+            }
+        }
+        return best
     }
 
     private fun executeAcceptAction(
@@ -3354,15 +3713,22 @@ class ShyBlackAccessibilityService : AccessibilityService() {
         platform: RidePlatform,
         timing: AcceptTiming,
         confirmedAtUptime: Long?,
+        windowsPrechecked: Boolean = false,
+        staleDetail: String? = null,
+        onStale: (() -> Unit)? = null,
     ) {
         val dispatchStartAt = SystemClock.elapsedRealtime()
+        if (!ComplianceGate.PLATFORM_ACCEPTANCE_AUTHORIZED) {
+            recordDispatchBlocked(recordId, ComplianceGate.BLOCKED_REASON)
+            return
+        }
         val settings = store.loadSettings()
         if (!isDispatchAuthorized(settings, platform)) {
             recordDispatchBlocked(recordId, "failed_dispatch_not_authorized")
             return
         }
-        val activePackage = activeWindowPackage()
-        if (DispatchAuthorizationPolicy.foregroundConflicts(activePackage, platform)) {
+        val activePackage = if (windowsPrechecked) null else activeWindowPackage()
+        if (!windowsPrechecked && DispatchAuthorizationPolicy.foregroundConflicts(activePackage, platform)) {
             recordDispatchBlocked(
                 recordId,
                 "failed_foreground_platform_conflict:$activePackage",
@@ -3377,9 +3743,8 @@ class ShyBlackAccessibilityService : AccessibilityService() {
         if (gestureDispatchedOffers.size > MAX_TRACKED_DISPATCHES) {
             gestureDispatchedOffers.iterator().let { it.next(); it.remove() }
         }
-        val windows = currentDispatchWindows()
-        if (!DispatchAuthorizationPolicy.gestureWindowStillPresent(
-                windows = windows,
+        if (!windowsPrechecked && !DispatchAuthorizationPolicy.gestureWindowStillPresent(
+                windows = currentDispatchWindows(),
                 platform = platform,
                 targetWindowId = target.windowId,
                 x = target.x,
@@ -3400,8 +3765,11 @@ class ShyBlackAccessibilityService : AccessibilityService() {
         val path = Path().apply {
             moveTo(x.toFloat(), y.toFloat())
         }
+        // U9 (owner request 2026-12-13): Uber ignored 100 ms taps; try a 300 ms
+        // press, still under the 400 ms long-press timeout, so it remains a click.
+        val tapDurationMs = if (platform == RidePlatform.UBER) UBER_TAP_DURATION_MS else GESTURE_TAP_DURATION_MS
         val gesture = GestureDescription.Builder()
-            .addStroke(GestureDescription.StrokeDescription(path, 0L, GESTURE_TAP_DURATION_MS))
+            .addStroke(GestureDescription.StrokeDescription(path, 0L, tapDurationMs))
             .build()
         // Fix 1 + fix 2: last gates, immediately before dispatch.
         if (phoneCallBlocks()) {
@@ -3410,9 +3778,19 @@ class ShyBlackAccessibilityService : AccessibilityService() {
         }
         val confirmationAgeMs = confirmedAtUptime?.let { SystemClock.uptimeMillis() - it }
         if (!DispatchFreshnessPolicy.fresh(confirmedAtUptime, SystemClock.uptimeMillis())) {
+            if (onStale != null) {
+                // Nothing was tapped: release this offer's one-tap slot for the re-confirmation.
+                gestureDispatchedOffers.remove(recordId)
+                Log.i(
+                    TIMING_TAG,
+                    "accept-confirmation-stale offerId=$recordId ageMs=${confirmationAgeMs ?: -1} ${staleDetail.orEmpty()}",
+                )
+                onStale()
+                return
+            }
             recordDispatchBlocked(
                 recordId,
-                "${DispatchFreshnessPolicy.STALE_REASON}:ageMs=${confirmationAgeMs ?: -1}",
+                "${DispatchFreshnessPolicy.STALE_REASON}:ageMs=${confirmationAgeMs ?: -1} ${staleDetail.orEmpty()}".trim(),
             )
             return
         }
@@ -3474,7 +3852,7 @@ class ShyBlackAccessibilityService : AccessibilityService() {
         Log.i(
             TIMING_TAG,
             "accept-dispatch offerId=$recordId action=$action path=gesture x=$x y=$y " +
-                "dispatched=$dispatched confirmationAgeMs=$confirmationAgeMs " +
+                "dispatched=$dispatched confirmationAgeMs=$confirmationAgeMs pressMs=$tapDurationMs " +
                 timing.describe(dispatchStartAt, executedAt),
         )
         reportTargetOutcome(
@@ -3818,12 +4196,16 @@ class ShyBlackAccessibilityService : AccessibilityService() {
         private const val CLICKABLE_ANCESTOR_MAX_DEPTH = 3
         // A normal single finger tap (~100 ms down/up), well below long-press.
         private const val GESTURE_TAP_DURATION_MS = 100L
+        private const val UBER_TAP_DURATION_MS = 300L
         /** Fix 4: driver highlight polling, maximum lifetime and post-close linger. */
         private const val DRIVER_HIGHLIGHT_POLL_MS = 400L
         private const val DRIVER_HIGHLIGHT_MAX_MS = 30_000L
         private const val DRIVER_HIGHLIGHT_LINGER_MS = 1_500L
         // takeScreenshot() rejects calls closer than ~333 ms apart.
         private const val SCREENSHOT_MIN_INTERVAL_MS = 350L
+        private const val MAX_CONFIRMATION_ATTEMPTS = 2
+        private const val PANEL_HIDE_FOR_TAP_MS = 12_000L
+        private const val MAX_NODE_SCAN = 800
         private const val MAX_TRACKED_DISPATCHES = 200
         private const val MAX_ACTION_LABEL_LENGTH = 24
         private const val MIN_ACTION_TARGET_WIDTH = 24

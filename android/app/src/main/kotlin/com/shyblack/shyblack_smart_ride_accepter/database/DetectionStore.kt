@@ -419,10 +419,31 @@ class DetectionStore private constructor(context: Context) {
 
     /** R1: is this fare-less Rapido frame the exit frame of an offer seen moments ago? */
     @Synchronized
-    fun isRapidoExitFrame(farePaise: Long?, pickupKm: Double?, now: Long): Boolean {
+    fun isRapidoExitFrame(farePaise: Long?, pickupKm: Double?, now: Long): Boolean =
+        RapidoExitFramePolicy.isExitFrame(
+            platform = RidePlatform.RAPIDO,
+            farePaise = farePaise,
+            pickupKm = pickupKm,
+            nowMs = now,
+            recent = recentAndTestEntries(),
+        )
+
+    /** F2: was this held fare-less Rapido frame followed by its card's fare-bearing frame? */
+    @Synchronized
+    fun isRapidoEntryFrame(farePaise: Long?, pickupKm: Double?, frameAt: Long, now: Long): Boolean =
+        RapidoExitFramePolicy.isEntryFrame(
+            platform = RidePlatform.RAPIDO,
+            farePaise = farePaise,
+            pickupKm = pickupKm,
+            frameAtMs = frameAt,
+            nowMs = now,
+            recent = recentAndTestEntries(),
+        )
+
+    private fun recentAndTestEntries(): Sequence<OfferDedupePolicy.Entry> {
         val recent = readRecentOffersJson()
         val tests = readTestResultsJson()
-        val entries = sequence {
+        return sequence {
             for (index in 0 until recent.length()) {
                 recent.optJSONObject(index)?.let { yield(entryOf(it)) }
             }
@@ -430,13 +451,6 @@ class DetectionStore private constructor(context: Context) {
                 tests.optJSONObject(index)?.let { yield(entryOf(it)) }
             }
         }
-        return RapidoExitFramePolicy.isExitFrame(
-            platform = RidePlatform.RAPIDO,
-            farePaise = farePaise,
-            pickupKm = pickupKm,
-            nowMs = now,
-            recent = entries,
-        )
     }
 
     private fun readSettings(): MonitoringSettings {

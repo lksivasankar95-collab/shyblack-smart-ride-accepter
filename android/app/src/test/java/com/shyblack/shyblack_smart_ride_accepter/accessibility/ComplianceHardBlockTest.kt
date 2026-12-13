@@ -9,23 +9,28 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
- * Owner decision 2026-12-12: no ride platform has authorized automated
- * acceptance, so the build-level gate is OFF and real dispatch must stay
- * blocked even if the production auto-accept setting is accidentally ON.
+ * The build-level gate. Owner decisions: OFF 2026-12-12, back ON 2026-12-13
+ * (auto accept follows the confirmed Settings switch on every platform).
  *
- * Every layer the accessibility service consults is checked with the raw
- * production flag forced to true (deliberately bypassing DetectionStore's own
- * `ComplianceGate && pref` AND, which needs Android to test), with every other
- * input favourable: monitoring on, no secure/UPI app, eligible fare, pickup
- * within limit, a located action target, not a duplicate, not expired.
- * UNIT; synthetic inputs; no device.
+ * The hard block itself is still verified: with the gate passed as OFF, real
+ * dispatch must stay blocked even if the production setting is ON, at every
+ * layer the accessibility service consults. With the gate ON (shipped), a real
+ * tap still needs the production switch ON. Every other input is favourable:
+ * monitoring on, no secure/UPI app, eligible fare, pickup within limit, a
+ * located action target, not a duplicate, not expired. UNIT; synthetic inputs.
  */
 class ComplianceHardBlockTest {
-    private val accidentallyOn = true
+    private val switchOn = true
 
-    private fun serviceChainDecision(platform: RidePlatform, testMode: Boolean = false, testReal: Boolean = false): AutoAcceptDecision {
+    private fun serviceChainDecision(
+        platform: RidePlatform,
+        gate: Boolean,
+        production: Boolean = switchOn,
+        testMode: Boolean = false,
+        testReal: Boolean = false,
+    ): AutoAcceptDecision {
         // Mirrors ShyBlackAccessibilityService.evaluateAndRecord.
-        val platformProduction = PlatformInteractionPolicy.productionEnabledFor(platform, accidentallyOn)
+        val platformProduction = PlatformInteractionPolicy.productionEnabledFor(platform, production, gate)
         return AutoAcceptPolicy.evaluate(
             eligibility = Eligibility.ELIGIBLE,
             platform = platform,
@@ -43,47 +48,83 @@ class ComplianceHardBlockTest {
                 testMode = testMode,
                 testRealActionsAllowed = testReal,
                 productionEnabled = platformProduction,
+                complianceAuthorized = gate,
             ),
             hasActionTarget = true,
         )
     }
 
     @Test
-    fun gateIsOffInTheShippedBuild() {
-        assertFalse(ComplianceGate.PLATFORM_ACCEPTANCE_AUTHORIZED)
-        assertFalse(ComplianceGate.permits(requested = true))
+    fun gateIsOnInTheShippedBuild() {
+        assertTrue(ComplianceGate.PLATFORM_ACCEPTANCE_AUTHORIZED)
+        assertTrue(ComplianceGate.permits(requested = true))
+        assertFalse(ComplianceGate.permits(requested = false))
+        assertFalse(ComplianceGate.permits(requested = true, authorized = false))
     }
 
     @Test
-    fun accidentalProductionFlagLeavesEveryPlatformManual() {
+    fun withGateOffTheProductionFlagLeavesEveryPlatformManual() {
         for (p in RidePlatform.entries) {
             assertEquals(
                 PlatformInteractionPolicy.Mode.MANUAL,
-                PlatformInteractionPolicy.mode(p, productionEnabled = accidentallyOn, testMode = false),
+                PlatformInteractionPolicy.mode(p, productionEnabled = switchOn, testMode = false, complianceAuthorized = false),
             )
-            assertFalse(PlatformInteractionPolicy.productionEnabledFor(p, accidentallyOn))
+            assertFalse(PlatformInteractionPolicy.productionEnabledFor(p, switchOn, complianceAuthorized = false))
         }
     }
 
     @Test
-    fun accidentalProductionFlagNeverAuthorizesRealActions() {
+    fun shippedBuildIsAutoOnEveryPlatformOnlyWithTheSwitchOn() {
+        for (p in RidePlatform.entries) {
+            assertEquals(
+                PlatformInteractionPolicy.Mode.AUTO,
+                PlatformInteractionPolicy.mode(p, productionEnabled = true, testMode = false),
+            )
+            assertEquals(
+                PlatformInteractionPolicy.Mode.MANUAL,
+                PlatformInteractionPolicy.mode(p, productionEnabled = false, testMode = false),
+            )
+            // Test mode never acts for real, whatever the switch says.
+            assertEquals(
+                PlatformInteractionPolicy.Mode.MANUAL,
+                PlatformInteractionPolicy.mode(p, productionEnabled = true, testMode = true),
+            )
+        }
+    }
+
+    @Test
+    fun withGateOffTheProductionFlagNeverAuthorizesRealActions() {
         for (p in RidePlatform.entries) {
             assertFalse(
                 AutoAcceptPolicy.realActionsAuthorized(
                     testMode = false,
                     testRealActionsAllowed = false,
-                    productionEnabled = accidentallyOn,
+                    productionEnabled = switchOn,
+                    complianceAuthorized = false,
                 ),
             )
-            val decision = serviceChainDecision(p)
+            val decision = serviceChainDecision(p, gate = false)
             assertFalse("$p real action", decision.realPlatformActionPerformed)
-            val outcome = AcceptancePipeline.dispatchOutcome(decision, hasActionTarget = true)
+            val outcome = AcceptancePipeline.dispatchOutcome(decision, hasActionTarget = true, complianceAuthorized = false)
             assertTrue("$p outcome $outcome", outcome == null || !outcome.realDispatch)
         }
     }
 
     @Test
-    fun evenAForcedAuthorizedDecisionIsOnlySimulatedByThePipeline() {
+    fun shippedBuildDispatchesOnlyWithTheSwitchOn() {
+        for (p in RidePlatform.entries) {
+            val on = serviceChainDecision(p, gate = true, production = true)
+            assertTrue("$p switch on", on.realPlatformActionPerformed)
+            assertTrue(AcceptancePipeline.dispatchOutcome(on, hasActionTarget = true)!!.realDispatch)
+            val off = serviceChainDecision(p, gate = true, production = false)
+            assertFalse("$p switch off", off.realPlatformActionPerformed)
+            val outcome = AcceptancePipeline.dispatchOutcome(off, hasActionTarget = true)
+            assertTrue("$p outcome $outcome", outcome == null || !outcome.realDispatch)
+        }
+    }
+
+    @Test
+    fun withGateOffEvenAForcedAuthorizedDecisionIsOnlySimulated() {
         // Worst case: something upstream claims real actions are allowed.
         val forced = AutoAcceptPolicy.evaluate(
             eligibility = Eligibility.ELIGIBLE,
@@ -97,13 +138,13 @@ class ComplianceHardBlockTest {
             realPlatformActionsAllowed = true,
             hasActionTarget = true,
         )
-        val outcome = AcceptancePipeline.dispatchOutcome(forced, hasActionTarget = true)!!
+        val outcome = AcceptancePipeline.dispatchOutcome(forced, hasActionTarget = true, complianceAuthorized = false)!!
         assertFalse(outcome.realDispatch)
         assertEquals("simulated_not_executed:${ComplianceGate.BLOCKED_REASON}", outcome.reason)
     }
 
     @Test
-    fun dispatchTimeRevalidationRefusesWithTheProductionFlagOn() {
+    fun dispatchTimeRevalidationRefusesWithGateOffAndFollowsTheSwitchWhenOn() {
         // executeAcceptAction / executeAcceptGesture re-check this right before the tap.
         for (testMode in listOf(false, true)) {
             assertFalse(
@@ -113,23 +154,36 @@ class ComplianceHardBlockTest {
                     upiProtectionActive = false,
                     testMode = testMode,
                     testRealActionsAllowed = true,
-                    productionEnabled = accidentallyOn,
+                    productionEnabled = switchOn,
+                    complianceAuthorized = false,
                 ),
             )
         }
+        assertTrue(
+            DispatchAuthorizationPolicy.isAuthorized(
+                monitoringActive = true, secureAppActive = false, upiProtectionActive = false,
+                testMode = false, testRealActionsAllowed = false, productionEnabled = true,
+            ),
+        )
+        assertFalse(
+            DispatchAuthorizationPolicy.isAuthorized(
+                monitoringActive = true, secureAppActive = false, upiProtectionActive = false,
+                testMode = false, testRealActionsAllowed = false, productionEnabled = false,
+            ),
+        )
     }
 
     @Test
-    fun testModeWithRealActionsRequestedIsAlsoBlocked() {
+    fun withGateOffTestModeWithRealActionsRequestedIsAlsoBlocked() {
         for (p in RidePlatform.entries) {
-            val decision = serviceChainDecision(p, testMode = true, testReal = true)
+            val decision = serviceChainDecision(p, gate = false, testMode = true, testReal = true)
             assertFalse(decision.realPlatformActionPerformed)
         }
     }
 
     @Test
-    fun decisionReasonSaysManualOnly() {
-        val decision = serviceChainDecision(RidePlatform.RAPIDO)
+    fun withGateOffDecisionReasonSaysManualOnly() {
+        val decision = serviceChainDecision(RidePlatform.RAPIDO, gate = false)
         assertEquals(
             DecisionReason.PLATFORM_MANUAL_ONLY,
             DecisionReason.code(
@@ -138,8 +192,8 @@ class ComplianceHardBlockTest {
                 offerExpired = false,
                 pickupExceeds = false,
                 testMode = false,
-                platformAutoSupported = PlatformInteractionPolicy.autoSupported(RidePlatform.RAPIDO),
-                productionEnabled = accidentallyOn,
+                platformAutoSupported = PlatformInteractionPolicy.autoSupported(RidePlatform.RAPIDO, complianceAuthorized = false),
+                productionEnabled = switchOn,
             ),
         )
     }

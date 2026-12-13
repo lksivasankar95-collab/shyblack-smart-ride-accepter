@@ -76,8 +76,20 @@ object OcrOfferPolicy {
     fun hasRideCategoryOrRoute(text: String): Boolean {
         if (categoryRegex.containsMatchIn(text)) return true
         if (uberSignalRegex.containsMatchIn(text)) return true
+        // Category-independent: two "N min (N km)" route legs (pickup + trip).
+        if (UberOrderDetectionEngine.hasOfferRouteShape(text)) return true
         val lower = text.lowercase()
         return lower.contains("pickup") && lower.contains("drop")
+    }
+
+    /** Privacy-safe gate breakdown for the Uber miss log: booleans only. */
+    fun uberGateBreakdown(text: String): String {
+        val clean = sanitize(text)
+        val action = hasAction(clean)
+        val route = hasRideCategoryOrRoute(clean)
+        val fare = UberOrderDetectionEngine.selectFare(clean).farePaise != null
+        val struct = UberOrderDetectionEngine.isUberOrderText(clean, actionAvailable = true)
+        return "action=$action route=$route fare=$fare struct=$struct"
     }
 
     fun isGenuineUberCandidate(text: String): Boolean {

@@ -156,6 +156,15 @@ object PickupDistancePolicy {
             )
         }
 
+        // U6: OCR of Uber's "<1 min (0 km)" pickup row (REAL DEVICE 10:54:07,
+        // ₹126.11, pickup EXTRACTION_FAILED). Repairs only the zero inside
+        // "N min (O km)" and an l/I/| read for the digit 1 in that ETA; the
+        // repaired row still has to pass the short-ETA zero-km rule.
+        val repaired = repairZeroKmRows(text)
+        if (repaired != text) {
+            return resolveResult(repaired, extractedPickupDistance, allowUnlabeledPairInference, pickupRequired)
+        }
+
         val extracted = extractedPickupDistance?.trim()
         if (!extracted.isNullOrEmpty()) {
             val parsed = parseKm(extracted)
@@ -418,6 +427,17 @@ object PickupDistancePolicy {
         val eta = etaBeforeRegex.find(before)?.groupValues?.get(1)?.toIntOrNull() ?: return null
         return if (eta in 0..ZERO_KM_MAX_ETA_MIN) 0.0 else null
     }
+
+    private val zeroKmRowRegex = Regex(
+        """(?<![0-9A-Za-z])([0-9lI|]{1,2})(\s*(?:min(?:ute)?s?|mins)\s*\(\s*)[Oo0](\s*km)""",
+    )
+
+    /** See resolveResult (U6). Changes nothing unless a zero-km ETA row is present. */
+    fun repairZeroKmRows(text: String): String =
+        zeroKmRowRegex.replace(text) { m ->
+            val eta = m.groupValues[1].replace('l', '1').replace('I', '1').replace('|', '1')
+            "$eta${m.groupValues[2]}0${m.groupValues[3]}"
+        }.let { if (it == text) text else it }
 
     private fun toPositiveKm(raw: String?): Double? {
         if (raw.isNullOrBlank()) return null

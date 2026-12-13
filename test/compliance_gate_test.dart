@@ -11,13 +11,13 @@ import 'package:shyblack_smart_ride_accepter/domain/entities/ride_offer.dart';
 import 'package:shyblack_smart_ride_accepter/domain/entities/ride_platform.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
-/// Owner decision 2026-12-12: automated acceptance is hard-blocked at build
-/// level until a ride platform provides documented authorization. UNIT.
+/// Build-level gate. Owner decisions: OFF 2026-12-12, back ON 2026-12-13
+/// (automatic acceptance follows the confirmed Settings switch). UNIT.
 void main() {
   setUpAll(sqfliteFfiInit);
 
-  test('Dart gate is off', () {
-    expect(kPlatformAcceptanceAuthorized, isFalse);
+  test('Dart gate is on', () {
+    expect(kPlatformAcceptanceAuthorized, isTrue);
   });
 
   test('Dart gate matches the native ComplianceGate source', () {
@@ -32,16 +32,23 @@ void main() {
     expect(match!.group(1), kPlatformAcceptanceAuthorized.toString());
   });
 
-  test('user-facing disclosures do not promise automatic taps', () {
+  test('user-facing disclosures match the gate', () {
+    // Gate on: the disclosures must say ShyBlack taps, and only when the
+    // Automatic acceptance switch is ON. Gate off: they must never promise taps.
     for (final text in [
-      Disclosures.autoAcceptDisabled,
       Disclosures.manualAcceptance,
       Disclosures.platformPolicy,
       Disclosures.about,
     ]) {
-      expect(text.toLowerCase(), isNot(contains('shyblack taps')));
-      expect(text.toLowerCase(), isNot(contains('also taps')));
+      final lower = text.toLowerCase();
+      if (kPlatformAcceptanceAuthorized) {
+        expect(lower, contains('automatic acceptance on'));
+      } else {
+        expect(lower, isNot(contains('shyblack taps')));
+        expect(lower, isNot(contains('also taps')));
+      }
     }
+    expect(Disclosures.platformPolicy.toLowerCase(), contains('taps'));
   });
 
   group('settings and history survive the gate change', () {
@@ -92,7 +99,7 @@ void main() {
         }
         await db.close();
 
-        // Reopen with the gate-off build.
+        // Reopen with the current build.
         db = await AppDatabase.open(
           databasePath: path,
           factory: databaseFactoryFfi,

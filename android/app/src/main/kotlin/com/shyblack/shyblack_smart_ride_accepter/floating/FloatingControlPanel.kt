@@ -3,9 +3,13 @@ package com.shyblack.shyblack_smart_ride_accepter.floating
 import android.content.Context
 import android.graphics.Color
 import android.graphics.PixelFormat
+import android.graphics.Rect
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.os.Build
+import android.os.Handler
+import android.os.Looper
+import android.os.SystemClock
 import android.provider.Settings
 import android.view.Gravity
 import android.view.MotionEvent
@@ -15,6 +19,7 @@ import android.widget.LinearLayout
 import android.widget.TextView
 import com.shyblack.shyblack_smart_ride_accepter.database.DetectionStore
 import com.shyblack.shyblack_smart_ride_accepter.database.MonitoringSettings
+import java.lang.ref.WeakReference
 import java.util.Locale
 
 class FloatingControlPanel(
@@ -44,6 +49,7 @@ class FloatingControlPanel(
     fun show(settings: MonitoringSettings, status: String) {
         if (!Settings.canDrawOverlays(context)) return
         val view = root ?: buildView().also { root = it }
+        view.visibility = View.VISIBLE
         update(settings, status)
         if (!attached) {
             val params = buildLayoutParams()
@@ -51,6 +57,7 @@ class FloatingControlPanel(
             try {
                 windowManager.addView(view, params)
                 attached = true
+                active = WeakReference(this)
             } catch (_: Exception) {
                 attached = false
             }
@@ -88,6 +95,8 @@ class FloatingControlPanel(
     }
 
     fun remove() {
+        mainHandler.removeCallbacks(restoreRunnable)
+        if (active?.get() === this) active = null
         val view = root
         if (attached && view != null) {
             try {
@@ -279,7 +288,55 @@ class FloatingControlPanel(
         }
     }
 
+    private val mainHandler = Handler(Looper.getMainLooper())
+    private var hiddenUntilUptime = 0L
+    private val restoreRunnable = Runnable { restoreAfterTap() }
+
+    /** On-screen rectangle of the panel window, or null when not attached. */
+    fun screenRect(): Rect? {
+        val view = root ?: return null
+        if (!attached || view.width <= 0 || view.height <= 0) return null
+        val loc = IntArray(2)
+        view.getLocationOnScreen(loc)
+        return Rect(loc[0], loc[1], loc[0] + view.width, loc[1] + view.height)
+    }
+
+    /**
+     * U8: hide the panel window while ShyBlack taps a ride app. The panel is an
+     * untrusted TYPE_APPLICATION_OVERLAY; while it overlaps the offer card the
+     * ride app's touches carry FLAG_WINDOW_IS_PARTIALLY_OBSCURED, which apps can
+     * reject as tapjacking (REAL DEVICE 11:11:33: Uber Confirm tap dispatched and
+     * completed, card unchanged). View GONE makes the window invisible to input.
+     */
+    fun hideForTap(durationMs: Long) {
+        val view = root ?: return
+        if (!attached) return
+        hiddenUntilUptime = maxOf(hiddenUntilUptime, SystemClock.uptimeMillis() + durationMs)
+        view.visibility = View.GONE
+        mainHandler.removeCallbacks(restoreRunnable)
+        mainHandler.postAtTime(restoreRunnable, hiddenUntilUptime)
+    }
+
+    private fun restoreAfterTap() {
+        if (SystemClock.uptimeMillis() < hiddenUntilUptime) {
+            mainHandler.postAtTime(restoreRunnable, hiddenUntilUptime)
+            return
+        }
+        root?.visibility = View.VISIBLE
+    }
+
     companion object {
+        @Volatile
+        private var active: WeakReference<FloatingControlPanel>? = null
+
+        /** Main thread only. No-op when no panel is attached. */
+        fun hideActiveForTap(durationMs: Long) {
+            active?.get()?.hideForTap(durationMs)
+        }
+
+        /** Main thread only. */
+        fun activeScreenRect(): Rect? = active?.get()?.screenRect()
+
         private val COLOR_NEON = Color.rgb(0x3B, 0xFF, 0x8F)
         private val COLOR_AMBER = Color.rgb(0xFF, 0xC2, 0x4B)
         private val COLOR_RED = Color.rgb(0xFF, 0x5A, 0x5F)

@@ -1,0 +1,10 @@
+before:       firstInstallTime=2026-12-13 08:56:00
+11:32:33 install start
+Performing Streamed Install
+Success
+11:32:38 installed
+device sha256 0f2f3afc67e86a235ac67c5dcb77512533320144e384b26bba4aa4ff3fbadcbd
+Starting: Intent { cmp=com.shyblack.shyblack_smart_ride_accepter/.MainActivity }
+after:       firstInstallTime=2026-12-13 08:56:00
+a11y bound: 1
+fgs: 1

@@ -1,0 +1,11 @@
+sha256 ca376703527cced4a5a4f9fde7ba3ae678a04d06ee634433d428e6660affd806
+package: name='com.shyblack.shyblack_smart_ride_accepter' versionCode='16' versionName='1.0.14' platformBuildVersionName='16' platformBuildVersionCode='36' compileSdkVersion='36' compileSdkVersionCodename='16'
+
+Verified using v2 scheme (APK Signature Scheme v2): true
+
+
+
+V2 Signer: certificate DN: CN=SIVA, OU=SHYBLACK, O=SHYBLACK, L=CHENNAI, ST=TAMILNADU, C="+91"
+V2 Signer: certificate SHA-256 digest: 9a964a130b9956544510ef6004a94e20c47dbd512fe0ac4dbbbfe29fbf515239
+
+

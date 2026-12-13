@@ -1,0 +1,8 @@
+time: 2026-12-13 08:04:26
+ZN5224DQ2V             device product:mumba_gp model:moto_g57_power device:mumba transport_id:5
+    versionCode=16 minSdk=28 targetSdk=36
+    versionName=1.0.14
+    lastUpdateTime=2026-12-13 07:47:17
+installed apk sha256: 274ecf5330946afd95f3215dcaa09cf0f4abb8d7d3b9339cbb48b8cce430645e
+V2 Signer: certificate DN: CN=SIVA, OU=SHYBLACK, O=SHYBLACK, L=CHENNAI, ST=TAMILNADU, C="+91"
+V2 Signer: certificate SHA-256 digest: 9a964a130b9956544510ef6004a94e20c47dbd512fe0ac4dbbbfe29fbf515239

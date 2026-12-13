@@ -1,0 +1,31 @@
+2026-12-13 07:11:57 +0530
+17
+37
+motorola
+moto g57 power
+--- pkg
+--- storage
+df: 'C:/Program': No such file or directory
+df: 'Files/Git/data': No such file or directory
+Filesystem      Size Used Avail Use% Mounted on
+--- a11y
+null
+     Bound services:{}
+     Enabled services:{}
+--- appops
+Error: No UID for com.shyblack.shyblack_smart_ride_accepter in user 0
+Error: No UID for com.shyblack.shyblack_smart_ride_accepter in user 0
+--- fgs
+--- ride apps
+com.ubercab.driver: package:/data/app/~~E5abXSCfj6FLSljIusxPOQ==/com.ubercab.driver-mO8xPCug3qG1etIxezD9aw==/base.apk     versionName=4.609.10002
+com.rapido.captain:  
+com.olacabs.oladriver: package:/data/app/~~4Yjk9hNyL6cstAeO4wbbLg==/com.olacabs.oladriver-rgh3ReIPwTow6O6DJ5cdBQ==/base.apk     versionName=9.9.2.7.2
+com.olacabs.driver:  
+--- screen/call
+  mWakefulness=Awake
+Display Power: com.android.server.power.PowerManagerService$2@e635231
+mWakefulness=1
+    mCallState=0
+    mCallState=0
+    topResumedActivity=ActivityRecord{242655508 u0 com.google.android.gm/com.google.android.apps.dynamite.features.hub.navigation.PeopleActivity t1774}
+0

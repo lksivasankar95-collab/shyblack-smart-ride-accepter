@@ -1,0 +1,7 @@
+2026-12-13 07:47:05
+List of devices attached
+ZN5224DQ2V             device product:mumba_gp model:moto_g57_power device:mumba transport_id:5
+
+installed: []
+    mCallState=0
+    topResumedActivity=ActivityRecord{254880264 u0 org.videolan.vlc/.gui.video.VideoPlayerActivity t1784}

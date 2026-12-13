@@ -1,0 +1,11 @@
+before:       firstInstallTime=2026-12-13 08:56:00
+11:56:57 install start
+Performing Streamed Install
+Success
+11:57:01 installed
+device sha256 7b9376f07d77a224aa957e208a0ca3315e58322f985a6df7ec6b1a461f036b4b
+Starting: Intent { cmp=com.shyblack.shyblack_smart_ride_accepter/.MainActivity }
+Warning: Activity not started, its current task has been brought to the front
+after:       firstInstallTime=2026-12-13 08:56:00
+a11y bound: 1
+fgs: 1

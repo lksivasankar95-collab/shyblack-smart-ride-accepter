@@ -1,0 +1,9 @@
+install start 2026-12-13 08:08:49
+Performing Streamed Install
+Success
+exit 0 end 2026-12-13 08:08:54
+    versionCode=16 minSdk=28 targetSdk=36
+    versionName=1.0.14
+    lastUpdateTime=2026-12-13 08:08:53
+      firstInstallTime=2026-12-13 07:47:17
+device sha256: 274ecf5330946afd95f3215dcaa09cf0f4abb8d7d3b9339cbb48b8cce430645e

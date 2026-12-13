@@ -57,14 +57,27 @@ class DetectionSchedulingTest {
     // ---- H2: adaptive cadence, unchanged-screen OCR gate, OCR watchdog ----
 
     @Test
-    fun `cadence slows down with ride inactivity and stops`() {
+    fun `cadence slows down with ride inactivity and keeps a quiet watch`() {
+        // Behaviour change 2026-12-13: it used to stop (null) after 10 min and
+        // before any ride event; a quiet-period Uber card was then never seen.
         val c = AdaptiveInspectionCadence
         assertEquals(800L, c.intervalFor(0L))
         assertEquals(800L, c.intervalFor(10_000L))
         assertEquals(2_000L, c.intervalFor(60_000L))
         assertEquals(5_000L, c.intervalFor(5 * 60_000L))
-        assertNull(c.intervalFor(11 * 60_000L))
-        assertNull(c.intervalFor(null))
+        assertEquals(3_000L, c.intervalFor(11 * 60_000L))
+        assertEquals(3_000L, c.intervalFor(54 * 60_000L))
+        assertEquals(3_000L, c.intervalFor(null))
+        assertEquals("active", c.phase(5 * 60_000L))
+        assertEquals("quiet", c.phase(11 * 60_000L))
+        assertEquals("quiet", c.phase(null))
+    }
+
+    @Test
+    fun `a card arriving after a long quiet period is inspected within one quiet tick`() {
+        // Live 10:25:35-10:25:54 (19 s), 54 min after the last ride event.
+        val tick = AdaptiveInspectionCadence.intervalFor(54 * 60_000L)
+        assertTrue(tick < 19_000L / 4)
     }
 
     @Test
@@ -74,11 +87,14 @@ class DetectionSchedulingTest {
         var t = 0L
         var ticks = 0
         while (t < 3_600_000L) {
-            val next = AdaptiveInspectionCadence.intervalFor(t) ?: break
+            val next = AdaptiveInspectionCadence.intervalFor(t)
             ticks++
             t += next
         }
-        assertTrue("ticks=$ticks", ticks < 300)
+        // Old behaviour: 4,500 ticks/h at 800 ms. The quiet watch adds a 3 s
+        // tick after 10 min (window enumeration only unless a large ride
+        // window is visible): about 1,170 ticks/h.
+        assertTrue("ticks=$ticks", ticks < 1_300)
     }
 
     @Test
