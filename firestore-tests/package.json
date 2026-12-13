@@ -1,0 +1,14 @@
+{
+  "name": "shyblack-firestore-rules-tests",
+  "private": true,
+  "description": "Firestore security-rules tests. Run against the local emulator only (demo- project, no network calls to the real project).",
+  "type": "module",
+  "scripts": {
+    "test": "node --test rules.test.mjs",
+    "emulator-test": "firebase emulators:exec --only firestore --project demo-shyblack \"npm --prefix firestore-tests test\""
+  },
+  "devDependencies": {
+    "@firebase/rules-unit-testing": "^4.0.1",
+    "firebase": "^11.10.0"
+  }
+}

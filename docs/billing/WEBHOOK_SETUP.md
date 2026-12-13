@@ -5,13 +5,16 @@ Live Mode without the owner's explicit approval.
 
 ## 1. Create the webhook secret (owner)
 
-1. Generate a long random secret on your own machine, for example
-   `node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"`.
-   Keep it out of chat, Git and logs.
-2. Store it in Secret Manager. Paste the value only at the hidden prompt:
+A random secret (43 characters, no trailing newline) has been prepared outside the
+repository at `%USERPROFILE%\.shyblack-secrets\razorpay-webhook-secret.txt` (folder readable
+by the owner's Windows account only). Keep it out of chat, Git and logs.
+
+1. Store it in Secret Manager straight from the file, so the value never appears on screen:
    ```
-   firebase functions:secrets:set RAZORPAY_WEBHOOK_SECRET --project shyblack-trading-intelli-3ce5b
+   firebase functions:secrets:set RAZORPAY_WEBHOOK_SECRET --project shyblack-trading-intelli-3ce5b --data-file "%USERPROFILE%\.shyblack-secrets\razorpay-webhook-secret.txt"
    ```
+2. Paste the same value into the Razorpay webhook form (step 2): open the file in Notepad,
+   copy, paste, close without saving. Any extra space or newline breaks signature checks.
 
 ## 2. Add the webhook in Razorpay (Test Mode)
 
