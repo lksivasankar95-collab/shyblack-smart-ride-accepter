@@ -155,6 +155,7 @@ class ComplianceHardBlockTest {
                     testMode = testMode,
                     testRealActionsAllowed = true,
                     productionEnabled = switchOn,
+                    entitlementValid = true,
                     complianceAuthorized = false,
                 ),
             )
@@ -162,13 +163,13 @@ class ComplianceHardBlockTest {
         assertTrue(
             DispatchAuthorizationPolicy.isAuthorized(
                 monitoringActive = true, secureAppActive = false, upiProtectionActive = false,
-                testMode = false, testRealActionsAllowed = false, productionEnabled = true,
+                testMode = false, testRealActionsAllowed = false, productionEnabled = true, entitlementValid = true,
             ),
         )
         assertFalse(
             DispatchAuthorizationPolicy.isAuthorized(
                 monitoringActive = true, secureAppActive = false, upiProtectionActive = false,
-                testMode = false, testRealActionsAllowed = false, productionEnabled = false,
+                testMode = false, testRealActionsAllowed = false, productionEnabled = false, entitlementValid = true,
             ),
         )
     }

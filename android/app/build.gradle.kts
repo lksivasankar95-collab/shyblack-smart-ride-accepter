@@ -16,6 +16,12 @@ val releaseSigningConfigured = listOf(
     releaseKeyPassword,
 ).all { !it.isNullOrBlank() }
 
+// Public half of the backend's entitlement-signing key (base64 SPKI, P-256).
+// Public, not a secret. Blank = no token can verify = auto-accept stays OFF.
+val entitlementPublicKey = (System.getenv("SHYBLACK_ENTITLEMENT_PUBLIC_KEY") ?: "")
+    .trim()
+    .also { require(it.matches(Regex("[A-Za-z0-9+/=]*"))) { "SHYBLACK_ENTITLEMENT_PUBLIC_KEY must be base64" } }
+
 android {
     namespace = "com.shyblack.shyblack_smart_ride_accepter"
     compileSdk = flutter.compileSdkVersion
@@ -32,6 +38,11 @@ android {
         targetSdk = flutter.targetSdkVersion
         versionCode = flutter.versionCode
         versionName = flutter.versionName
+        buildConfigField("String", "ENTITLEMENT_PUBLIC_KEY", "\"$entitlementPublicKey\"")
+    }
+
+    buildFeatures {
+        buildConfig = true
     }
 
     signingConfigs {
@@ -72,7 +83,13 @@ kotlin {
 
 dependencies {
     testImplementation("junit:junit:4.13.2")
+    // Real org.json for JVM unit tests (Android's stub throws off-device).
+    testImplementation("org.json:json:20250517")
     implementation("com.google.mlkit:text-recognition:16.0.1")
+    // Same BoM as the firebase_core/firebase_auth Flutter plugins (35.2.0):
+    // the entitlement refresher needs the signed-in user's ID token.
+    implementation(platform("com.google.firebase:firebase-bom:35.2.0"))
+    implementation("com.google.firebase:firebase-auth")
 }
 
 flutter {

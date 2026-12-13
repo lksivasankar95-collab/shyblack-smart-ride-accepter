@@ -26,6 +26,8 @@ import com.shyblack.shyblack_smart_ride_accepter.accessibility.PlatformInteracti
 import com.shyblack.shyblack_smart_ride_accepter.accessibility.PlatformReadiness
 import com.shyblack.shyblack_smart_ride_accepter.accessibility.ShyBlackAccessibilityService
 import com.shyblack.shyblack_smart_ride_accepter.database.DetectionStore
+import com.shyblack.shyblack_smart_ride_accepter.entitlement.EntitlementGate
+import com.shyblack.shyblack_smart_ride_accepter.entitlement.EntitlementRefresher
 import com.shyblack.shyblack_smart_ride_accepter.platform.ComplianceGate
 import com.shyblack.shyblack_smart_ride_accepter.platform.RidePlatform
 import com.shyblack.shyblack_smart_ride_accepter.platform.OperatorControlPolicy
@@ -88,6 +90,31 @@ class MainActivity : FlutterActivity() {
 
     private fun handleMethodCall(call: MethodCall, result: MethodChannel.Result) {
         when (call.method) {
+            // Subscription entitlement. Flutter only relays server data: a
+            // token is stored only after its signature, uid and session verify.
+            "setEntitlementSession" -> {
+                val sessionId = call.argument<String>("sessionId")
+                if (sessionId.isNullOrBlank()) {
+                    result.error("invalid_session", "sessionId required", null)
+                } else {
+                    EntitlementGate.setSession(this, sessionId)
+                    result.success(true)
+                }
+            }
+            "applyEntitlementResult" -> {
+                EntitlementRefresher.applyResult(
+                    this,
+                    entitled = call.argument<Boolean>("entitled") ?: false,
+                    token = call.argument<String>("token"),
+                    reason = call.argument<String>("reason") ?: "",
+                )
+                result.success(entitlementStatusMap())
+            }
+            "clearEntitlement" -> {
+                EntitlementGate.clearAll(this)
+                result.success(true)
+            }
+            "getEntitlementStatus" -> result.success(entitlementStatusMap())
             "getPermissions" -> result.success(permissionMap())
             "consumeLaunchTab" -> {
                 val tab = pendingOpenTab
@@ -404,6 +431,13 @@ class MainActivity : FlutterActivity() {
         )
     }
 
+    private fun entitlementStatusMap(): Map<String, Any?> = mapOf(
+        "valid" to EntitlementGate.isValid(this),
+        "reason" to EntitlementGate.evaluate(this).name,
+        "configured" to EntitlementGate.isConfigured,
+        "sessionRevoked" to EntitlementGate.isSessionRevoked(this),
+    )
+
     private fun diagnosticsForUi(): Map<String, Any?> {
         val diagnostics = store.diagnostics()
         val settings = store.loadSettings()
@@ -413,7 +447,7 @@ class MainActivity : FlutterActivity() {
             testMode = testMode,
             testRealActionsAllowed = settings.realPlatformActionsAllowed,
             productionEnabled = settings.automaticAcceptanceEnabled,
-        )
+        ) && EntitlementGate.isValid(this)
         val lastDecision = latest?.get("autoAcceptDecision") as? Boolean
         val lastDispatch = diagnostics["autoAcceptLastDispatchResult"] as? String
         val lastGate = diagnostics["autoAcceptLastGateResult"] as? String

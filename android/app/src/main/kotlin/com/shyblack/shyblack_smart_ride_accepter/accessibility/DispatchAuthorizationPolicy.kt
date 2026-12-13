@@ -41,9 +41,16 @@ object DispatchAuthorizationPolicy {
         testMode: Boolean,
         testRealActionsAllowed: Boolean,
         productionEnabled: Boolean,
+        /**
+         * Backend-verified paid subscription + valid device session, proved by
+         * a fresh signed token ([com.shyblack.shyblack_smart_ride_accepter.entitlement.EntitlementGate]).
+         * Required (no default) so no caller can forget it.
+         */
+        entitlementValid: Boolean,
         complianceAuthorized: Boolean = ComplianceGate.PLATFORM_ACCEPTANCE_AUTHORIZED,
     ): Boolean {
         if (!complianceAuthorized) return false
+        if (!entitlementValid) return false
         if (!monitoringActive) return false
         if (secureAppActive || upiProtectionActive) return false
         return AutoAcceptPolicy.realActionsAuthorized(

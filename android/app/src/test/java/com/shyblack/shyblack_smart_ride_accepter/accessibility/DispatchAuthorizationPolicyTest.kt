@@ -17,6 +17,7 @@ class DispatchAuthorizationPolicyTest {
         // The mode logic below is verified with a hypothetical authorized
         // build; the shipped value is covered by the compliance tests.
         complianceAuthorized: Boolean = true,
+        entitlementValid: Boolean = true,
     ): Boolean = DispatchAuthorizationPolicy.isAuthorized(
         monitoringActive = monitoringActive,
         secureAppActive = secureAppActive,
@@ -24,6 +25,7 @@ class DispatchAuthorizationPolicyTest {
         testMode = testMode,
         testRealActionsAllowed = testRealActionsAllowed,
         productionEnabled = productionEnabled,
+        entitlementValid = entitlementValid,
         complianceAuthorized = complianceAuthorized,
     )
 
@@ -39,6 +41,7 @@ class DispatchAuthorizationPolicyTest {
                 testMode = false,
                 testRealActionsAllowed = false,
                 productionEnabled = true,
+                entitlementValid = true,
             ),
         )
         assertFalse(
@@ -49,6 +52,7 @@ class DispatchAuthorizationPolicyTest {
                 testMode = false,
                 testRealActionsAllowed = true,
                 productionEnabled = false,
+                entitlementValid = true,
             ),
         )
         assertFalse(authorized(complianceAuthorized = false))

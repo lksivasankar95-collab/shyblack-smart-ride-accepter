@@ -36,6 +36,8 @@ import com.shyblack.shyblack_smart_ride_accepter.database.DetectionRecord
 import com.shyblack.shyblack_smart_ride_accepter.database.DetectionStore
 import com.shyblack.shyblack_smart_ride_accepter.database.MonitoringSettings
 import com.shyblack.shyblack_smart_ride_accepter.database.OfferIdentity
+import com.shyblack.shyblack_smart_ride_accepter.entitlement.EntitlementGate
+import com.shyblack.shyblack_smart_ride_accepter.entitlement.EntitlementRefresher
 import com.shyblack.shyblack_smart_ride_accepter.ocr.TextNormalizer
 import com.shyblack.shyblack_smart_ride_accepter.floating.FloatingControlPanel
 import com.shyblack.shyblack_smart_ride_accepter.platform.ComplianceGate
@@ -57,6 +59,13 @@ class ShyBlackAccessibilityService : AccessibilityService() {
     private val worker = Executors.newSingleThreadExecutor()
     private val store by lazy { DetectionStore.get(this) }
     private val guard = OfferIntakeGuard()
+
+    /** Keeps the 1-minute subscription entitlement token fresh in the background. */
+    private val entitlementRefresher by lazy {
+        EntitlementRefresher(applicationContext) {
+            store.loadSettings().automaticAcceptanceEnabled
+        }
+    }
 
     /** D1: at most one physical action per offer (platform + fare). */
     private val actionGuard by lazy { ActionSingleFlightGuard(store.actionClaimStore) }
@@ -170,6 +179,7 @@ class ShyBlackAccessibilityService : AccessibilityService() {
         store.recordAccessibilityConnected(true)
         store.recordDetectionEngineState("ACTIVE", null)
         applyServiceInfo()
+        entitlementRefresher.start()
         store.lastRideContext()?.let { (packageName, at) ->
             val age = System.currentTimeMillis() - at
             if (age in 0..AdaptiveInspectionCadence.IDLE_STOP_MS) {
@@ -355,6 +365,7 @@ class ShyBlackAccessibilityService : AccessibilityService() {
 
     override fun onDestroy() {
         instance = null
+        entitlementRefresher.stop()
         eventGeneration++
         scheduled = null
         cadence.stop()
@@ -1654,11 +1665,13 @@ class ShyBlackAccessibilityService : AccessibilityService() {
                 pickupKm = pickupDistanceKm,
             )
         }
+        // Subscription entitlement is required for any real action; the
+        // dispatch boundary re-checks it immediately before the tap.
         val realActionsAuthorized = AutoAcceptPolicy.realActionsAuthorized(
             testMode = testMode,
             testRealActionsAllowed = settings.realPlatformActionsAllowed,
             productionEnabled = platformProductionEnabled,
-        )
+        ) && EntitlementGate.isValid(this)
         val autoAccept = AutoAcceptPolicy.evaluate(
             eligibility = eligibility,
             platform = platform,
@@ -3392,6 +3405,9 @@ class ShyBlackAccessibilityService : AccessibilityService() {
                 platform,
                 settings.automaticAcceptanceEnabled,
             ),
+            // Re-verified now (signature, uid, session, boot, 1-minute age):
+            // a cached "true" can never outlive logout, expiry or revocation.
+            entitlementValid = EntitlementGate.isValid(this),
         )
 
     /** Fix 1: AudioManager mode needs no permission; null (unreadable) blocks. */

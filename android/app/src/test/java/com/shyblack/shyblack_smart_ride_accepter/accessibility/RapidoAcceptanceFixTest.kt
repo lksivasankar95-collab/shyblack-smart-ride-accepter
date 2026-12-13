@@ -189,7 +189,7 @@ class RapidoAcceptanceFixTest {
         assertTrue(
             DispatchAuthorizationPolicy.isAuthorized(
                 monitoringActive = true, secureAppActive = false, upiProtectionActive = false,
-                testMode = false, testRealActionsAllowed = false, productionEnabled = flag,
+                testMode = false, testRealActionsAllowed = false, productionEnabled = flag, entitlementValid = true,
             ),
         )
         // Switch OFF: nothing is dispatched.

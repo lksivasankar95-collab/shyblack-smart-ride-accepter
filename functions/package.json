@@ -1,0 +1,23 @@
+{
+  "name": "shyblack-functions",
+  "private": true,
+  "description": "ShyBlack subscription, payment verification and device-session backend (Firebase Cloud Functions).",
+  "main": "lib/src/index.js",
+  "engines": {
+    "node": "22"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "test": "npm run build && node --test \"lib/test/**/*.test.js\"",
+    "lint": "tsc -p tsconfig.json --noEmit"
+  },
+  "dependencies": {
+    "firebase-admin": "^14.6.0",
+    "firebase-functions": "^7.4.0",
+    "razorpay": "^2.9.8"
+  },
+  "devDependencies": {
+    "@types/node": "^22.20.8",
+    "typescript": "^7.0.2"
+  }
+}

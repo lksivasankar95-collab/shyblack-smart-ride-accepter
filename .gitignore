@@ -104,3 +104,12 @@ desktop.ini
 # Oversized raw logcat (exceeds GitHub 100MB file limit)
 evidence/**/logcat_full.txt
 
+
+# Real ride-offer captures contain passengers' pickup/drop addresses.
+# The repository is public: keep this evidence on the local machine only.
+reports/**/uber_shots/
+reports/**/screens/
+reports/**/live_logcat*.txt
+
+# Firebase CLI deploy cache
+.firebase/

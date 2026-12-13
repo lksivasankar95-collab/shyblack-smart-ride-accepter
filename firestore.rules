@@ -1,0 +1,28 @@
+rules_version = '2';
+// ShyBlack: clients may only READ their own session, entitlement and payment
+// documents. Every write goes through Cloud Functions (Admin SDK), so a
+// client can never grant itself a subscription or revive a revoked session.
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /users/{uid} {
+      allow read: if request.auth != null && request.auth.uid == uid;
+      allow write: if false;
+    }
+    match /sessions/{sessionId} {
+      allow read: if request.auth != null && resource.data.uid == request.auth.uid;
+      allow write: if false;
+    }
+    match /entitlements/{uid} {
+      allow read: if request.auth != null && request.auth.uid == uid;
+      allow write: if false;
+    }
+    match /payments/{orderId} {
+      allow read: if request.auth != null && resource.data.uid == request.auth.uid;
+      allow write: if false;
+    }
+    // webhookEvents, auditLog and everything else: no client access.
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}
