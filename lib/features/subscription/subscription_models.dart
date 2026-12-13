@@ -25,6 +25,7 @@ class SubscriptionStatus {
     required this.entitled,
     required this.reason,
     required this.serverNow,
+    this.clockOffset = Duration.zero,
     required this.subscriptionStatus,
     required this.activatedAt,
     required this.expiresAt,
@@ -44,10 +45,15 @@ class SubscriptionStatus {
     final manual = asStringMap(map['manualPayment']);
     final m = map['mandate'] == null ? null : asStringMap(map['mandate']);
     final r = map['renewal'] == null ? null : asStringMap(map['renewal']);
+    // Phone clock at the moment the server answered: the offset is fixed
+    // here, not when a screen is later built from this (cached) status.
+    final receivedAt = DateTime.now();
+    final serverNow = _time(map['serverNow']) ?? receivedAt;
     return SubscriptionStatus(
       entitled: map['entitled'] == true,
       reason: _str(map['reason']),
-      serverNow: _time(map['serverNow']) ?? DateTime.now(),
+      serverNow: serverNow,
+      clockOffset: serverNow.difference(receivedAt),
       subscriptionStatus: _str(sub['status']) ?? 'none',
       activatedAt: _time(sub['activatedAt']),
       expiresAt: _time(sub['expiresAt']),
@@ -82,6 +88,17 @@ class SubscriptionStatus {
   /// expired or revoked.
   final String? reason;
   final DateTime serverNow;
+
+  /// Server clock minus phone clock, measured when the response arrived.
+  final Duration clockOffset;
+
+  /// Time left on the server clock at phone time [now]; never negative.
+  Duration timeLeft(DateTime now) {
+    final end = expiresAt;
+    if (end == null) return Duration.zero;
+    final left = end.difference(now.add(clockOffset));
+    return left.isNegative ? Duration.zero : left;
+  }
 
   /// active, expired, revoked or none.
   final String subscriptionStatus;

@@ -188,7 +188,7 @@ class _AccessCard extends StatelessWidget {
           ),
           const SizedBox(height: 10),
           if (s.entitled && s.expiresAt != null) ...[
-            _Countdown(expiresAt: s.expiresAt!, serverNow: s.serverNow),
+            _Countdown(status: s),
             const SizedBox(height: 4),
             Text(
               'Access ends ${_when.format(s.expiresAt!)}',
@@ -229,18 +229,17 @@ String _paymentText(String status) => switch (status) {
   _ => status,
 };
 
-/// Time left, counted on the server clock (offset applied once per load).
+/// Time left on the server clock. The clock offset is the one measured when
+/// the status was fetched, so reopening the screen later stays correct.
 class _Countdown extends StatefulWidget {
-  const _Countdown({required this.expiresAt, required this.serverNow});
-  final DateTime expiresAt;
-  final DateTime serverNow;
+  const _Countdown({required this.status});
+  final SubscriptionStatus status;
 
   @override
   State<_Countdown> createState() => _CountdownState();
 }
 
 class _CountdownState extends State<_Countdown> {
-  late final Duration _offset = widget.serverNow.difference(DateTime.now());
   Timer? _timer;
 
   @override
@@ -259,8 +258,7 @@ class _CountdownState extends State<_Countdown> {
 
   @override
   Widget build(BuildContext context) {
-    var left = widget.expiresAt.difference(DateTime.now().add(_offset));
-    if (left.isNegative) left = Duration.zero;
+    final left = widget.status.timeLeft(DateTime.now());
     String two(int n) => n.toString().padLeft(2, '0');
     final text =
         '${two(left.inHours)}:${two(left.inMinutes % 60)}:${two(left.inSeconds % 60)}';
@@ -410,7 +408,9 @@ String _mandateText(SubscriptionStatus s) {
   final m = s.mandate;
   if (m == null) return 'Not set up.';
   return switch (m.status) {
-    'authorizing' => 'Waiting for your bank to confirm the mandate.',
+    'authorizing' =>
+      'AutoPay set-up not completed. It turns on only after you approve the '
+          'mandate in your UPI app and your bank confirms it.',
     'active' => 'Active: ₹69 per 24-hour period.',
     'paused' => 'Paused in your UPI app. No debits until you resume it there.',
     'rejected' => 'Mandate set-up failed. You can try again.',
