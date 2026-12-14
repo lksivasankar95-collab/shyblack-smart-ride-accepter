@@ -48,6 +48,7 @@ import com.shyblack.shyblack_smart_ride_accepter.platform.SecureAppPolicy
 import com.shyblack.shyblack_smart_ride_accepter.platform.SecureAppSession
 import com.shyblack.shyblack_smart_ride_accepter.service.MonitoringActions
 import com.shyblack.shyblack_smart_ride_accepter.service.MonitoringForegroundService
+import com.shyblack.shyblack_smart_ride_accepter.service.AutoAcceptStatusText
 import com.shyblack.shyblack_smart_ride_accepter.service.NotificationHelper
 import com.shyblack.shyblack_smart_ride_accepter.service.OfferNotificationPolicy
 import java.util.UUID
@@ -2014,6 +2015,20 @@ class ShyBlackAccessibilityService : AccessibilityService() {
                     notificationId = notificationId,
                     minimumPaise = settings.minimumFarePaise,
                     pickupKm = pickupDistanceKm,
+                    // NT1: say whether a tap is really coming for this offer.
+                    acceptLineOverride = AutoAcceptStatusText.eligibleOfferLine(
+                        state = AutoAcceptStatusText.state(
+                            platformAuthorized = ComplianceGate.PLATFORM_ACCEPTANCE_AUTHORIZED,
+                            testMode = testMode,
+                            switchOn = platformProductionEnabled,
+                            entitled = EntitlementGate.isValid(this),
+                        ),
+                        tapRequested = earlyDispatch ||
+                            (AcceptancePipeline.dispatchOutcome(autoAccept, hasActionTarget)?.realDispatch == true &&
+                                hasActionTarget),
+                        platformIgnoresTaps = !uberTapsAllowed(platform),
+                        platformName = platform.displayName,
+                    ),
                 )
             }
             if (status == OfferNotificationPolicy.Status.POSTED) {
@@ -2251,6 +2266,19 @@ class ShyBlackAccessibilityService : AccessibilityService() {
         expectedFarePaise: Long? = null,
         confidence: Double? = null,
     ) {
+        // UC1: Uber has left the card on screen after the last taps on this app
+        // version; another synthetic tap is futile. No claim is taken.
+        if (!uberTapsAllowed(platform)) {
+            actionNode?.recycle()
+            Log.w(
+                TIMING_TAG,
+                "accept-platform-rejected offerId=$recordId platform=${platform.wireName} " +
+                    "streak=${store.uberCapabilityState().rejectedStreak} " +
+                    "reason=${UberInteractionCapabilityPolicy.BLOCK_REASON}",
+            )
+            recordDispatchBlocked(recordId, UberInteractionCapabilityPolicy.BLOCK_REASON)
+            return
+        }
         // D1: claim the offer before anything else. A refused claim means this
         // offer (same platform and fare, seen within the hold window) already
         // had an action attempt; the attempt is recorded, never repeated.
@@ -3451,6 +3479,18 @@ class ShyBlackAccessibilityService : AccessibilityService() {
     }
 
     /** AR1: ends this record's own single-flight claim (see [ActionClaimLifecyclePolicy]). */
+    /** UC1: versionCode of the installed Uber driver app; -1 if unknown. */
+    private fun uberVersionCode(): Long = RidePlatform.UBER.packageNames.firstNotNullOfOrNull { pkg ->
+        runCatching {
+            val info = packageManager.getPackageInfo(pkg, 0)
+            if (android.os.Build.VERSION.SDK_INT >= 28) info.longVersionCode else @Suppress("DEPRECATION") info.versionCode.toLong()
+        }.getOrNull()
+    } ?: -1L
+
+    private fun uberTapsAllowed(platform: RidePlatform): Boolean =
+        platform != RidePlatform.UBER ||
+            UberInteractionCapabilityPolicy.mayDispatch(store.uberCapabilityState(), platform, uberVersionCode())
+
     private fun releaseActionClaim(recordId: String, why: String) {
         val (key, eventId) = heldActionClaims.remove(recordId) ?: return
         val released = actionGuard.release(key, eventId)
@@ -4077,6 +4117,20 @@ class ShyBlackAccessibilityService : AccessibilityService() {
                 releaseActionClaim(recordId, "verify_${outcome.name.lowercase()}")
             } else {
                 heldActionClaims.remove(recordId)
+            }
+            if (platform == RidePlatform.UBER) {
+                // UC1: learn whether Uber honours the taps it receives.
+                val version = uberVersionCode()
+                val next = UberInteractionCapabilityPolicy.afterVerification(
+                    store.uberCapabilityState(), platform, version, outcome,
+                )
+                store.saveUberCapabilityState(next)
+                Log.i(
+                    TIMING_TAG,
+                    "uber-capability offerId=$recordId outcome=$outcome streak=${next.rejectedStreak} " +
+                        "versionCode=$version capability=" +
+                        UberInteractionCapabilityPolicy.capability(next, platform, version),
+                )
             }
             val state = AcceptancePipeline.verificationState(outcome)
             store.updatePendingAcceptanceState(

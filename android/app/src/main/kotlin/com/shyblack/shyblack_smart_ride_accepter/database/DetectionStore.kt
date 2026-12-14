@@ -590,7 +590,11 @@ class DetectionStore private constructor(context: Context) {
      */
     @Synchronized
     fun armAutomaticAcceptanceEnable(nowMs: Long = android.os.SystemClock.elapsedRealtime()) {
-        prefs.edit().putLong(KEY_AUTO_ACCEPT_ENABLE_ARMED_AT, nowMs).commit()
+        prefs.edit().putLong(KEY_AUTO_ACCEPT_ENABLE_ARMED_AT, nowMs)
+            // UC1: re-confirming auto accept gives Uber a fresh trial.
+            .remove(KEY_UBER_REJECTED_STREAK)
+            .remove(KEY_UBER_STREAK_VERSION)
+            .commit()
     }
 
     /** Resolves the auto-accept value a settings sync may store. */
@@ -1407,6 +1411,24 @@ class DetectionStore private constructor(context: Context) {
         editor.apply()
     }
 
+    /** UC1: Uber tap-rejection streak (see UberInteractionCapabilityPolicy). */
+    @Synchronized
+    fun uberCapabilityState(): com.shyblack.shyblack_smart_ride_accepter.accessibility.UberInteractionCapabilityPolicy.State =
+        com.shyblack.shyblack_smart_ride_accepter.accessibility.UberInteractionCapabilityPolicy.State(
+            rejectedStreak = prefs.getInt(KEY_UBER_REJECTED_STREAK, 0),
+            appVersionCode = prefs.getLong(KEY_UBER_STREAK_VERSION, -1L),
+        )
+
+    @Synchronized
+    fun saveUberCapabilityState(
+        state: com.shyblack.shyblack_smart_ride_accepter.accessibility.UberInteractionCapabilityPolicy.State,
+    ) {
+        prefs.edit()
+            .putInt(KEY_UBER_REJECTED_STREAK, state.rejectedStreak)
+            .putLong(KEY_UBER_STREAK_VERSION, state.appVersionCode)
+            .commit()
+    }
+
     @Synchronized
     fun recordDuplicatePrevented() {
         prefs.edit().putLong(
@@ -1816,6 +1838,8 @@ class DetectionStore private constructor(context: Context) {
         private const val KEY_PROTECTED_MODE = "protected_mode_enabled"
         private const val KEY_AUTOMATIC_ACCEPTANCE = "automatic_acceptance_enabled"
         private const val KEY_AUTO_ACCEPT_ENABLE_ARMED_AT = "auto_accept_enable_armed_at"
+        private const val KEY_UBER_REJECTED_STREAK = "uber_tap_rejected_streak"
+        private const val KEY_UBER_STREAK_VERSION = "uber_tap_streak_version_code"
         private const val KEY_TEST_MODE = "auto_accept_test_mode"
         private const val KEY_TEST_DECISION = "auto_accept_decision_enabled"
         private const val KEY_REAL_PLATFORM_ACTIONS_ALLOWED =

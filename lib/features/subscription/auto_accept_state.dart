@@ -38,6 +38,30 @@ AutoAcceptState autoAcceptState({
   return AutoAcceptState.active;
 }
 
+/// SB1 (2026-12-14): what the dashboard may say about the switch.
+///
+/// The stored setting is the driver's choice; native
+/// `productionAutoAcceptEnabled` is what actually executes (an update or
+/// reboot forces it OFF, M6). ON is shown only when both say ON and native
+/// has been read at least once; never from stale cached data.
+enum AutoAcceptDisplay { off, checking, on }
+
+AutoAcceptDisplay autoAcceptDisplay({
+  /// Stored switch; null while settings are still loading.
+  required bool? storedOn,
+  /// True once a native snapshot has been read in this app session.
+  required bool nativeSynced,
+  required bool nativeOn,
+}) {
+  if (storedOn != true) return AutoAcceptDisplay.off;
+  if (!nativeSynced) return AutoAcceptDisplay.checking;
+  return nativeOn ? AutoAcceptDisplay.on : AutoAcceptDisplay.off;
+}
+
+const autoAcceptCheckingMessage =
+    'Checking automatic acceptance status with Android… Nothing is accepted '
+    'automatically until this finishes.';
+
 /// Dashboard banner text while the switch is ON. Never claims acceptance
 /// unless every gate allows it.
 String autoAcceptBannerMessage(AutoAcceptState state) => switch (state) {

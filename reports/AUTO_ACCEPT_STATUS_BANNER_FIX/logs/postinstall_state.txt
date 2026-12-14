@@ -1,0 +1,20 @@
+== 2026-12-14 03:35:29 post-install
+/data/app/~~wxA-nA9Sp25RmYOp9JYKXA==/com.shyblack.shyblack_smart_ride_accepter-L9f_JH9mIKk3u51q-S495w==/base.apk: 1 file pulled, 0 skipped. 35.9 MB/s (91604263 bytes in 2.432s)
+\c07af92e94830e5dd3dd3cd46d6ac26599b6b7711c41d20829ff4107c74907c0 *C:\\Users\\acer\\AppData\\Local\\Temp/inst_after2.apk
+    versionCode=16 minSdk=28 targetSdk=36
+    versionName=1.0.14
+    lastUpdateTime=2026-12-14 03:35:26
+      dataDir=/data/user/0/com.shyblack.shyblack_smart_ride_accepter
+      firstInstallTime=2026-12-13 08:56:00
+package:com.shyblack.shyblack_smart_ride_accepter uid:10507
+-- a11y
+com.shyblack.shyblack_smart_ride_accepter/com.shyblack.shyblack_smart_ride_accepter.accessibility.ShyBlackAccessibilityService
+     Bound services:{Service[label=ShyBlack Smart Ride Accepter, feedbackType[FEEDBACK_GENERIC], capabilities=161, event
+-- services
+  * ServiceRecord{4860874 u0 com.shyblack.shyblack_smart_ride_accepter/.accessibility.ShyBlackAccessibilityService c:android}
+  * ServiceRecord{6015e05 u0 com.shyblack.shyblack_smart_ride_accepter/.service.MonitoringForegroundService c:com.shyblack.shyblack_smart_ride_accepter}
+-- logcat since install
+12-14 03:35:27.141 I/ShyBlackRestart(21074): auto-accept-forced-off action=android.intent.action.MY_PACKAGE_REPLACED notified=true
+12-14 03:35:27.147 I/ShyBlackRestart(21074): restart-broadcast action=android.intent.action.MY_PACKAGE_REPLACED status=running platforms=3
+12-14 03:35:27.169 I/ShyBlackService(21074): service-created status=running restart=true
+12-14 03:35:27.171 I/ShyBlackService(21074): restore-request status=running

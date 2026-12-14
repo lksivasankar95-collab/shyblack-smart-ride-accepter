@@ -1,0 +1,6 @@
+Sun, Dec 13, 2026 11:08:19 PM
+    versionCode=16 minSdk=28 targetSdk=36
+    lastUpdateTime=2026-12-13 22:58:07
+      dataDir=/data/user/0/com.shyblack.shyblack_smart_ride_accepter
+      firstInstallTime=2026-12-13 08:56:00
+du: /data/data/com.shyblack.shyblack_smart_ride_accepter: Permission denied

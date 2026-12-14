@@ -18,7 +18,17 @@ class MonitoringRestartReceiver : BroadcastReceiver() {
         val action = intent?.action ?: "unknown"
         val store = DetectionStore.get(context)
         // M6: a reboot or update never turns production auto-accept on.
+        val wasOn = store.loadSettings().automaticAcceptanceEnabled
         store.forceAutomaticAcceptanceOff()
+        // NT1: say so, or the driver waits for taps that never come.
+        if (AutoAcceptStatusText.notifyForcedOff(
+                wasOn = wasOn,
+                platformAuthorized = com.shyblack.shyblack_smart_ride_accepter.platform.ComplianceGate.PLATFORM_ACCEPTANCE_AUTHORIZED,
+            )
+        ) {
+            val posted = NotificationHelper.showAutoAcceptForcedOff(context)
+            Log.i(TAG, "auto-accept-forced-off action=$action notified=$posted")
+        }
         val status = store.status()
         val settings = store.loadSettings()
         Log.i(

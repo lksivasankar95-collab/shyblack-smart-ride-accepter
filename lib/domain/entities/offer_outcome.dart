@@ -206,6 +206,11 @@ abstract final class OutcomeReasonText {
     // (same app and fare) that another attempt already claimed.
     'blocked_duplicate_action':
         'Not tapped: this offer (same app and fare) already had a tap attempt',
+    // UC1: Uber left the card on screen after the last automatic taps on
+    // this Uber version; no further tap is sent until it changes or the
+    // driver re-confirms auto accept in Settings.
+    'blocked_platform_ignored_taps':
+        'Not tapped: Uber ignored the last automatic taps on this phone. Accept it yourself',
   };
 
   /// Shown wherever an offer was not tapped because of the build-level

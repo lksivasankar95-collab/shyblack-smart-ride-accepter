@@ -1,0 +1,32 @@
+== 2026-12-14 03:34:53 pre-install
+c07af92e94830e5dd3dd3cd46d6ac26599b6b7711c41d20829ff4107c74907c0 *build/app/outputs/flutter-apk/app-release.apk
+-rw-r--r-- 1 acer 197121 91604263 2026-12-14 03:34:33.023733400 +0530 build/app/outputs/flutter-apk/app-release.apk
+-- new signer
+V2 Signer: certificate DN: CN=SIVA, OU=SHYBLACK, O=SHYBLACK, L=CHENNAI, ST=TAMILNADU, C="+91"
+V2 Signer: certificate SHA-256 digest: 9a964a130b9956544510ef6004a94e20c47dbd512fe0ac4dbbbfe29fbf515239
+-- entitlement key embedded
+classes.dex
+-- installed APK
+/data/app/~~2otfNsYh8c0JEqkd_Cf35g==/com.shyblack.shyblack_smart_ride_accepter-_2Mh9EI7iUXambCvLjPHBA==/base.apk: 1 file pulled, 0 skipped. 35.7 MB/s (91604263 bytes in 2.444s)
+\a8a54263fedb8673224801e5201c3c38f89a3c3e2828f54295aca1756dcd0d0c *C:\\Users\\acer\\AppData\\Local\\Temp/inst_before2.apk
+V2 Signer: certificate SHA-256 digest: 9a964a130b9956544510ef6004a94e20c47dbd512fe0ac4dbbbfe29fbf515239
+-- devices
+List of devices attached
+ZN5224DQ2V             device product:mumba_gp model:moto_g57_power device:mumba transport_id:27
+
+-- package
+    versionCode=16 minSdk=28 targetSdk=36
+    versionName=1.0.14
+    lastUpdateTime=2026-12-14 03:14:54
+      dataDir=/data/user/0/com.shyblack.shyblack_smart_ride_accepter
+      firstInstallTime=2026-12-13 08:56:00
+package:com.shyblack.shyblack_smart_ride_accepter uid:10507
+-- a11y
+com.shyblack.shyblack_smart_ride_accepter/com.shyblack.shyblack_smart_ride_accepter.accessibility.ShyBlackAccessibilityService
+-- services
+  * ServiceRecord{b1e1c35 u0 com.shyblack.shyblack_smart_ride_accepter/.accessibility.ShyBlackAccessibilityService c:android}
+  * ServiceRecord{5e0f408 u0 com.shyblack.shyblack_smart_ride_accepter/.service.MonitoringForegroundService c:com.shyblack.shyblack_smart_ride_accepter}
+-- phone state
+  mWakefulness=Awake
+    mCallState=0
+    topResumedActivity=ActivityRecord{42358801 u0 com.android.chrome/org.chromium.chrome.browser.customtabs.CustomTabActivity t1966}

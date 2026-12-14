@@ -1,7 +1,9 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../core/dependencies.dart';
+import '../../core/providers.dart';
 import '../../core/theme/app_colors.dart';
 import '../dashboard/dashboard_page.dart';
 import '../ride_history/ride_history_page.dart';
@@ -36,7 +38,11 @@ class _HomeShellState extends ConsumerState<HomeShell>
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state == AppLifecycleState.resumed) _openRequestedTab();
+    if (state == AppLifecycleState.resumed) {
+      _openRequestedTab();
+      // SB1: re-read native state on return (e.g. auto accept forced OFF).
+      unawaited(ref.read(monitoringProvider.notifier).syncNow());
+    }
   }
 
   /// An eligible-offer notification opens History (native intent extra).

@@ -204,3 +204,11 @@ logcat. Real-device validation under the lock cannot use the History screen. Evi
 - OPEN (by design): the action key is still platform + fare. A different same-fare offer within 60 s after a delivered tap is refused (D1 trade-off, owner's call).
 - OPEN: Uber identity includes OCR'd addresses, so one card splits into several records ~7 s apart (device 11:11/11:24/11:28). The guard correctly refuses them.
 - Device: installed 2026-12-13 22:58 (release APK `2079fce4…`, QA cert, data kept; the update forced auto-accept OFF per M6). Live acceptance NOT VERIFIED. The ₹108 predecessor claim is unproven (logcat rotated).
+
+## 2026-12-13/14 — NT1, UC1, Ola status
+
+- **NT1 (fixed, UNIT):** eligible-offer alerts and the monitoring notification claimed a tap was coming while auto accept was forced OFF by update/reboot (REAL DEVICE 23:15:01, Rapido ₹109). Wording now states the real state; a notice is posted when M6 forces auto accept OFF. Text only.
+- **UC1 (new, UNIT):** Uber ignores accessibility gestures (0/9 confirmed, 5 STILL_OFFERING, U8 overlay fix already installed; no Match node exists). After 3 STILL_OFFERING Uber taps further Uber taps are withheld (`blocked_platform_ignored_taps`); reset on Uber versionCode change or Settings re-confirm. Do not "fix" with Shizuku/ADB injection — platform-restriction bypass.
+- **Ola:** no genuine Ola offer captured yet (0 `platform=ola` log lines). Ola path is the shared one, unverified.
+- Reports: `reports/UBER_OLA_AUTOMATION_RESEARCH/`. APK `a8a54263…` installed 2026-12-14 03:14 (adb install -r).
+- **SB1 (fixed 2026-12-14, UNIT + REAL DEVICE):** dashboard showed "Automatic acceptance is switched ON" after an update forced native OFF (launch sync ran before settings loaded; no resync while monitoring stopped). Banner now derives from stored AND native (`autoAcceptDisplay`, fail closed); controller syncs after every settings push and on resume. APK `c07af92e…` installed 03:35. Report: `reports/AUTO_ACCEPT_STATUS_BANNER_FIX/REPORT.md`.

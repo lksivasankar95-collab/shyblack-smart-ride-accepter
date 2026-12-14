@@ -1,0 +1,40 @@
+== 2026-12-14 03:14:19 pre-install
+-- APK
+a8a54263fedb8673224801e5201c3c38f89a3c3e2828f54295aca1756dcd0d0c *build/app/outputs/flutter-apk/app-release.apk
+-rw-r--r-- 1 acer 197121 91604263 2026-12-14 00:04:01.498527200 +0530 build/app/outputs/flutter-apk/app-release.apk
+-- new APK signer
+-- installed APK signer
+/data/app/~~14-_8csO4Zcts3Ti0ELEkA==/com.shyblack.shyblack_smart_ride_accepter-1oRFvQbwMH58W43nwxXAvg==/base.apk
+/data/app/~~14-_8csO4Zcts3Ti0ELEkA==/com.shyblack.shyblack_smart_ride_accepter-1oRFvQbwMH58W43nwxXAvg==/base.apk: 1 file pulled, 0 skipped. 35.8 MB/s (91604263 bytes in 2.441s)
+\2079fce4485517cbaf87e083493c9a8ade7ef1d7a5f6c009cd356f0a01f1a04c *C:\\Users\\acer\\AppData\\Local\\Temp/installed_before.apk
+-- devices
+List of devices attached
+ZN5224DQ2V             device product:mumba_gp model:moto_g57_power device:mumba transport_id:27
+
+-- package state
+    versionCode=16 minSdk=28 targetSdk=36
+    versionName=1.0.14
+    lastUpdateTime=2026-12-13 23:08:30
+      dataDir=/data/user/0/com.shyblack.shyblack_smart_ride_accepter
+      firstInstallTime=2026-12-13 08:56:00
+-- data dir size
+package:com.shyblack.shyblack_smart_ride_accepter uid:10507
+-- a11y
+com.shyblack.shyblack_smart_ride_accepter/com.shyblack.shyblack_smart_ride_accepter.accessibility.ShyBlackAccessibilityService
+1
+-- services
+  * ServiceRecord{26105f0 u0 com.shyblack.shyblack_smart_ride_accepter/.accessibility.ShyBlackAccessibilityService c:android}
+-- screen/call
+  mWakefulness=Awake
+mWakefulness=1
+    mCallState=0
+    mCallState=0
+    topResumedActivity=ActivityRecord{42358801 u0 com.android.chrome/org.chromium.chrome.browser.customtabs.CustomTabActivity t1966}
+-- signer (new)
+V2 Signer: certificate DN: CN=SIVA, OU=SHYBLACK, O=SHYBLACK, L=CHENNAI, ST=TAMILNADU, C="+91"
+V2 Signer: certificate SHA-256 digest: 9a964a130b9956544510ef6004a94e20c47dbd512fe0ac4dbbbfe29fbf515239
+-- signer (installed 2079fce4)
+V2 Signer: certificate DN: CN=SIVA, OU=SHYBLACK, O=SHYBLACK, L=CHENNAI, ST=TAMILNADU, C="+91"
+V2 Signer: certificate SHA-256 digest: 9a964a130b9956544510ef6004a94e20c47dbd512fe0ac4dbbbfe29fbf515239
+-- disk stats before
+appSize 87619072 dataSize 630784 cacheSize 389120

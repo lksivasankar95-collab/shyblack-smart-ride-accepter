@@ -15,6 +15,7 @@ import '../ride_history/offers_controller.dart';
 class MonitoringController extends Notifier<MonitoringState> {
   Timer? _timer;
   bool _syncing = false;
+  bool _resyncRequested = false;
   int _generation = 0;
   // M6 reconciliation: native is authoritative for production auto accept
   // (it is forced OFF after reboot/update). These guard against reading a
@@ -30,7 +31,11 @@ class MonitoringController extends Notifier<MonitoringState> {
     ref.listen(settingsProvider, (previous, next) {
       final settings = next.value;
       if (settings != null) {
-        unawaited(_pushSettings(settings));
+        // SB1: read native back after every push. This runs the reconcile
+        // once settings have loaded (a native forced-OFF after an update is
+        // mirrored without monitoring running) and shows the confirmed state
+        // right after the Settings dialog. Event-driven, no polling.
+        unawaited(_pushSettings(settings).then((_) => syncNow()));
       }
     });
     Future.microtask(syncNow);
@@ -170,7 +175,12 @@ class MonitoringController extends Notifier<MonitoringState> {
   Future<void> emergencyStop() => stop();
 
   Future<void> syncNow() async {
-    if (_syncing) return;
+    if (_syncing) {
+      // SB1: a sync already in flight may hold a snapshot read before the
+      // latest push; run once more after it instead of dropping the request.
+      _resyncRequested = true;
+      return;
+    }
     _syncing = true;
     final generation = _generation;
     final bridge = ref.read(nativeBridgeProvider);
@@ -239,6 +249,10 @@ class MonitoringController extends Notifier<MonitoringState> {
       );
     } finally {
       _syncing = false;
+      if (_resyncRequested) {
+        _resyncRequested = false;
+        unawaited(syncNow());
+      }
     }
   }
 

@@ -14,12 +14,15 @@ import com.shyblack.shyblack_smart_ride_accepter.MainActivity
 import com.shyblack.shyblack_smart_ride_accepter.R
 import com.shyblack.shyblack_smart_ride_accepter.database.DetectionStore
 import com.shyblack.shyblack_smart_ride_accepter.database.MonitoringSettings
+import com.shyblack.shyblack_smart_ride_accepter.entitlement.EntitlementGate
 import com.shyblack.shyblack_smart_ride_accepter.platform.ComplianceGate
 import com.shyblack.shyblack_smart_ride_accepter.platform.RidePlatform
 
 object NotificationHelper {
     const val CHANNEL_MONITORING = "shyblack_monitoring"
     const val CHANNEL_ELIGIBLE = "shyblack_eligible"
+    const val CHANNEL_STATUS = "shyblack_status"
+    const val AUTO_ACCEPT_FORCED_OFF_NOTIFICATION_ID = 1002
     const val MONITORING_NOTIFICATION_ID = 1001
     const val EXTRA_OPEN_TAB = "shyblack_open_tab"
     const val TAB_HISTORY = "history"
@@ -52,6 +55,15 @@ object NotificationHelper {
 
         manager.createNotificationChannel(monitoring)
         manager.createNotificationChannel(eligible)
+        manager.createNotificationChannel(
+            NotificationChannel(
+                CHANNEL_STATUS,
+                "Auto-accept status",
+                NotificationManager.IMPORTANCE_DEFAULT,
+            ).apply {
+                description = "Tells you when automatic acceptance was turned off."
+            },
+        )
     }
 
     fun buildMonitoringNotification(
@@ -62,6 +74,8 @@ object NotificationHelper {
         secureAppActive: Boolean = false,
     ): Notification {
         val fare = formatPaise(settings.minimumFarePaise)
+        // NT1: the real auto-accept state (refreshed by the 5 s heartbeat).
+        val autoLine = AutoAcceptStatusText.monitoringLine(autoAcceptState(context, settings))
         val platforms = if (settings.platforms.isEmpty()) {
             "No platforms"
         } else {
@@ -85,18 +99,14 @@ object NotificationHelper {
                     "Overlay and offer capture resume automatically when you return."
             else ->
                 "Minimum fare $fare. Watching: $platforms. " +
-                    "Offers are filtered on-device. " + if (ComplianceGate.PLATFORM_ACCEPTANCE_AUTHORIZED) {
-                        "Automatic acceptance follows your Settings."
-                    } else {
-                        "You accept offers yourself."
-                    }
+                    "Offers are filtered on-device. $autoLine."
         }
 
         val builder = NotificationCompat.Builder(context, CHANNEL_MONITORING)
             .setSmallIcon(R.drawable.ic_stat_shyblack)
             .setColor(ACCENT)
             .setContentTitle("ShyBlack • $statusLabel")
-            .setContentText("Min $fare • $platforms")
+            .setContentText("Min $fare • $autoLine")
             .setStyle(
                 NotificationCompat.BigTextStyle().bigText(
                     detailText,
@@ -147,6 +157,7 @@ object NotificationHelper {
         notificationId: Int,
         minimumPaise: Long? = null,
         pickupKm: Double? = null,
+        acceptLineOverride: String? = null,
     ): OfferNotificationPolicy.Status {
         val manager = NotificationManagerCompat.from(context)
         val channelEnabled = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
@@ -166,8 +177,9 @@ object NotificationHelper {
         val title = "$fareLabel eligible offer \u2022 ${platform.displayName}"
         val historyIntent = historyIntent(context)
         val rideIntent = rideAppIntent(context, sourcePackage)
-        val acceptLine = if (ComplianceGate.PLATFORM_ACCEPTANCE_AUTHORIZED) {
-            "With automatic acceptance on, ShyBlack taps Accept/Match/Confirm for you."
+        // NT1: the line says what will really happen to this offer.
+        val acceptLine = acceptLineOverride ?: if (ComplianceGate.PLATFORM_ACCEPTANCE_AUTHORIZED) {
+            "Accept it yourself if ShyBlack does not tap it."
         } else {
             AUTO_ACCEPT_UNAVAILABLE
         }
@@ -277,6 +289,42 @@ object NotificationHelper {
      * be the configured minimum the offer was evaluated against (the single
      * MonitoringSettings.minimumFarePaise); pure, so it is unit-tested.
      */
+    /** NT1: the driver-facing auto-accept state (no effect on taps). */
+    fun autoAcceptState(context: Context, settings: MonitoringSettings): AutoAcceptStatusText.State =
+        AutoAcceptStatusText.state(
+            platformAuthorized = ComplianceGate.PLATFORM_ACCEPTANCE_AUTHORIZED,
+            testMode = settings.autoAcceptTestMode,
+            switchOn = settings.automaticAcceptanceEnabled,
+            entitled = runCatching { EntitlementGate.isValid(context) }.getOrDefault(false),
+        )
+
+    /**
+     * NT1: a reboot or update forced auto-accept OFF (M6). Tell the driver once,
+     * so they do not wait for taps that will not come. Never turns it back on.
+     */
+    fun showAutoAcceptForcedOff(context: Context): Boolean {
+        ensureChannels(context)
+        val manager = NotificationManagerCompat.from(context)
+        if (!manager.areNotificationsEnabled()) return false
+        val notification = NotificationCompat.Builder(context, CHANNEL_STATUS)
+            .setSmallIcon(R.drawable.ic_stat_shyblack)
+            .setColor(ACCENT)
+            .setContentTitle(AutoAcceptStatusText.FORCED_OFF_TITLE)
+            .setContentText(AutoAcceptStatusText.FORCED_OFF_TEXT)
+            .setStyle(NotificationCompat.BigTextStyle().bigText(AutoAcceptStatusText.FORCED_OFF_TEXT))
+            .setContentIntent(openAppIntent(context))
+            .setAutoCancel(true)
+            .setCategory(NotificationCompat.CATEGORY_STATUS)
+            .setPriority(NotificationCompat.PRIORITY_DEFAULT)
+            .build()
+        return try {
+            manager.notify(AUTO_ACCEPT_FORCED_OFF_NOTIFICATION_ID, notification)
+            true
+        } catch (_: SecurityException) {
+            false
+        }
+    }
+
     internal fun eligibleOfferFacts(
         platformName: String,
         farePaise: Long,

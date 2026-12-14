@@ -59,7 +59,8 @@ object ActionClaimLifecyclePolicy {
      * actionBlocked ("Action blocked") instead of acceptanceFailed.
      */
     fun blockedState(reason: String): String =
-        if (reason == REFUSED_REASON) {
+        // UC1: a refused tap was never sent, like a single-flight refusal.
+        if (reason == REFUSED_REASON || reason == UberInteractionCapabilityPolicy.BLOCK_REASON) {
             AcceptanceLifecycle.ACTION_BLOCKED.wireName
         } else {
             AcceptanceLifecycle.ACCEPTANCE_FAILED.wireName

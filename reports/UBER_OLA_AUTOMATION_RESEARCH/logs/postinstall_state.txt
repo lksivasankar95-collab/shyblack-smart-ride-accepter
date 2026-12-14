@@ -1,0 +1,25 @@
+== 2026-12-14 03:15:02 post-install
+/data/app/~~2otfNsYh8c0JEqkd_Cf35g==/com.shyblack.shyblack_smart_ride_accepter-_2Mh9EI7iUXambCvLjPHBA==/base.apk
+/data/app/~~2otfNsYh8c0JEqkd_Cf35g==/com.shyblack.shyblack_smart_ride_accepter-_2Mh9EI7iUXambCvLjPHBA==/base.apk: 1 file pulled, 0 skipped. 35.3 MB/s (91604263 bytes in 2.474s)
+\a8a54263fedb8673224801e5201c3c38f89a3c3e2828f54295aca1756dcd0d0c *C:\\Users\\acer\\AppData\\Local\\Temp/installed_after.apk
+    versionCode=16 minSdk=28 targetSdk=36
+    versionName=1.0.14
+    lastUpdateTime=2026-12-14 03:14:54
+      dataDir=/data/user/0/com.shyblack.shyblack_smart_ride_accepter
+      firstInstallTime=2026-12-13 08:56:00
+package:com.shyblack.shyblack_smart_ride_accepter uid:10507
+-- a11y
+com.shyblack.shyblack_smart_ride_accepter/com.shyblack.shyblack_smart_ride_accepter.accessibility.ShyBlackAccessibilityService
+     Bound services:{Service[label=ShyBlack Smart Ride Accepter, feedbackType[FEEDBACK_GENERIC], capabilities=161, eventTypes=[TYPE_VIEW_CLICKED, TYPE_WINDOW_STATE_CHANGED, TYPE_WINDOW_CONTENT_CHANGED, TYPE_VIEW_SCROLLED, TYPE_WINDOWS_CHANGED], notificationTimeout=0, requestA11yBtn=false]}
+     Enabled services:{{com.shyblack.shyblack_smart_ride_accepter/com.shyblack.shyblack_smart_ride_accepter.accessibility.ShyBlackAccessibilityService}}
+-- services
+  * ServiceRecord{b1e1c35 u0 com.shyblack.shyblack_smart_ride_accepter/.accessibility.ShyBlackAccessibilityService c:android}
+-- logcat since install
+12-14 03:14:55.550 I/ShyBlackRestart(31772): auto-accept-forced-off action=android.intent.action.MY_PACKAGE_REPLACED notified=true
+12-14 03:14:55.550 I/ShyBlackRestart(31772): restart-broadcast action=android.intent.action.MY_PACKAGE_REPLACED status=stopped platforms=3
+-- notifications
+    NotificationRecord(0x08b6bde0: pkg=com.shyblack.shyblack_smart_ride_accepter user=UserHandle{0} id=1002 tag=null importance=3 key=0|com.shyblack.shyblack_smart_ride_accepter|1002|null|10507: Notification(channel=shyblack_status shortcut=null contentView=null vibrate=null sound=null defaults=0 flags=AUTO_CANCEL color=0xff3bff8f category=status vis=PRIVATE))
+## 0x08b6bde0: pkg=com.shyblack.shyblack_smart_ride_accepter user=UserHandle{0} id=1002 tag=null importance=3 key=0|com.shy
+   android.title=String (Automatic acceptance turned OFF)
+   android.text=String (For safety, auto-accept turns off after an app update or phone restart. Offers are not tapped until you turn it on again in ShyBlack Settings.)
+   android.bigText=String (For safety, auto-accept turns off after an app update or phone restart. Offers are not tapped until you turn it on again in ShyBlack Settings.)

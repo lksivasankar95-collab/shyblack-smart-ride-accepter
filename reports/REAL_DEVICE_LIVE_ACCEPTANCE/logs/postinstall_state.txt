@@ -1,0 +1,7 @@
+Sun, Dec 13, 2026 11:08:34 PM
+    versionCode=16 minSdk=28 targetSdk=36
+    lastUpdateTime=2026-12-13 23:08:30
+      firstInstallTime=2026-12-13 08:56:00
+installedSha256=2079fce4485517cbaf87e083493c9a8ade7ef1d7a5f6c009cd356f0a01f1a04c
+1
+  * ServiceRecord{26105f0 u0 com.shyblack.shyblack_smart_ride_accepter/.accessibility.ShyBlackAccessibilityService c:android}

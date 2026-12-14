@@ -38,6 +38,16 @@ class DashboardPage extends ConsumerWidget {
       entitled: settings?.automaticAcceptanceEnabled == true &&
           ref.watch(nativeEntitlementProvider).value?.valid == true,
     );
+    // SB1: fail closed — ON only after native confirms it this session.
+    final display = autoAcceptDisplay(
+      storedOn: settings?.automaticAcceptanceEnabled,
+      nativeSynced: monitoring.lastSyncAt != null,
+      nativeOn: monitoring.nativeAutoAcceptEnabled,
+    );
+    // Without platform authorization native is always OFF; the stored choice
+    // still gets the existing "execution BLOCKED" banner (never claims ON).
+    final showAutoAcceptBanner = settings?.automaticAcceptanceEnabled == true &&
+        (!kPlatformAcceptanceAuthorized || display != AutoAcceptDisplay.off);
     final platforms = settings?.enabledPlatforms ?? {};
 
     return Scaffold(
@@ -86,16 +96,20 @@ class DashboardPage extends ConsumerWidget {
                   onAction: () => _open(context, const UpiSafetyPage()),
                 ),
               ],
-              if (settings?.automaticAcceptanceEnabled == true) ...[
+              if (showAutoAcceptBanner) ...[
                 const SizedBox(height: 12),
                 InfoBanner(
                   icon: Icons.bolt_rounded,
-                  color: autoAccept == AutoAcceptState.active
+                  color: autoAccept == AutoAcceptState.active &&
+                          display == AutoAcceptDisplay.on
                       ? AppColors.danger
                       : AppColors.warning,
                   // Never claim acceptance while execution is blocked
                   // (platform authorization or no verified subscription).
-                  message: autoAcceptBannerMessage(autoAccept),
+                  message: kPlatformAcceptanceAuthorized &&
+                          display == AutoAcceptDisplay.checking
+                      ? autoAcceptCheckingMessage
+                      : autoAcceptBannerMessage(autoAccept),
                   actionLabel: 'TURN OFF',
                   onAction: () async {
                     await ref
