@@ -10,15 +10,21 @@ package com.shyblack.shyblack_smart_ride_accepter.accessibility
  * screen is hidden by the keyguard once the ride is accepted (live 22:21:54).
  * When the fast phase ends with no platform window at all, keep checking every
  * [LATE_RETRY_MS] until [LATE_WINDOW_MS] after the action, so the driver
- * unlocking the phone lets the real screen be classified. A visible platform
- * window ends the late phase: only CONFIRMED/FAILED text or a final
- * UNVERIFIED/STILL_OFFERING reading is recorded, never a guess.
+ * unlocking the phone lets the real screen be classified.
+ *
+ * Fix 2 (2026-12-14): a visible platform window whose text proves nothing
+ * (UNVERIFIED, e.g. Rapido's 11-character loading screen, live ₹76 07:55:35)
+ * no longer ends the check after the fast phase: it is re-read every
+ * [LATE_RETRY_MS] until [LATE_VISIBLE_WINDOW_MS] after the action. A final
+ * STILL_OFFERING reading still ends at once. Only CONFIRMED/FAILED text or a
+ * timed-out UNVERIFIED reading is recorded, never a guess.
  */
 object VerificationRetryPolicy {
     const val FAST_ATTEMPTS = 10
     const val FAST_RETRY_MS = 300L
     const val LATE_RETRY_MS = 2_000L
     const val LATE_WINDOW_MS = 60_000L
+    const val LATE_VISIBLE_WINDOW_MS = 20_000L
 
     /** Delay before the next check, or null when [outcome] is final. */
     fun nextDelayMs(
@@ -33,13 +39,33 @@ object VerificationRetryPolicy {
             return null
         }
         if (attempt + 1 < FAST_ATTEMPTS) return FAST_RETRY_MS
-        val noPlatformWindow = outcome == AcceptanceConfirmationPolicy.Outcome.UNVERIFIED &&
-            platformWindowCount == 0
-        if (noPlatformWindow && sinceActionMs >= 0 && sinceActionMs + LATE_RETRY_MS <= LATE_WINDOW_MS) {
-            return LATE_RETRY_MS
-        }
-        return null
+        if (outcome != AcceptanceConfirmationPolicy.Outcome.UNVERIFIED || sinceActionMs < 0) return null
+        val limit = if (platformWindowCount == 0) LATE_WINDOW_MS else LATE_VISIBLE_WINDOW_MS
+        return if (sinceActionMs + LATE_RETRY_MS <= limit) LATE_RETRY_MS else null
     }
+
+    /**
+     * Fix 2: whether this node-path attempt is one that may OCR, so it must
+     * run on the main thread (window candidates, screenshot). Every other
+     * node-path attempt reads accessibility text off the main thread.
+     */
+    fun isNodeOcrAttempt(attempt: Int): Boolean =
+        attempt >= NODE_OCR_FIRST_ATTEMPT && attempt % NODE_OCR_EVERY == 0
+
+    /**
+     * Fix 2: the reason recorded for a final outcome. A final UNVERIFIED is
+     * always the end of the allowed time, so it is recorded as a timeout,
+     * never as acceptance.
+     */
+    fun finalReason(outcome: AcceptanceConfirmationPolicy.Outcome): String =
+        if (outcome == AcceptanceConfirmationPolicy.Outcome.UNVERIFIED) {
+            REASON_TIMEOUT
+        } else {
+            "verify_${outcome.name.lowercase()}"
+        }
+
+    const val REASON_TIMEOUT = "verify_timeout"
+    const val REASON_SUPERSEDED = "verify_superseded"
 
     /** First fast attempt (≈1 s after the action) that may OCR a visible window. */
     const val NODE_OCR_FIRST_ATTEMPT = 3
@@ -61,8 +87,6 @@ object VerificationRetryPolicy {
     ): Boolean {
         if (outcome != AcceptanceConfirmationPolicy.Outcome.UNVERIFIED) return false
         if (gestureOcr) return true
-        return platformWindowCount > 0 &&
-            attempt >= NODE_OCR_FIRST_ATTEMPT &&
-            attempt % NODE_OCR_EVERY == 0
+        return platformWindowCount > 0 && isNodeOcrAttempt(attempt)
     }
 }

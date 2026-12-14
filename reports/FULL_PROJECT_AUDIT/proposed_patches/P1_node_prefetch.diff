@@ -1,0 +1,71 @@
+--- android/app/src/main/kotlin/com/shyblack/shyblack_smart_ride_accepter/accessibility/ShyBlackAccessibilityService.kt	2026-12-14 07:57:07.284798700 +0530
++++ C:/Users/acer/AppData/Local/Temp/claude/s/927531207937/scratchpad/svc_with_p1.kt	2026-12-14 07:57:07.058647300 +0530
+@@ -25,6 +25,7 @@
+ import android.view.WindowManager
+ import android.view.accessibility.AccessibilityEvent
+ import android.view.accessibility.AccessibilityNodeInfo
++import android.view.accessibility.AccessibilityWindowInfo
+ import androidx.core.content.ContextCompat
+ import com.google.mlkit.vision.common.InputImage
+ import com.google.mlkit.vision.text.Text
+@@ -601,7 +602,8 @@
+             // L2 (diagnostics only): main-thread time spent reading windows.
+             Log.i(
+                 DIAG_TAG,
+-                "slow-inspection ms=$inspectionMs trigger=$trigger roots=${captured.roots.size}",
++                "slow-inspection ms=$inspectionMs trigger=$trigger roots=${captured.roots.size} " +
++                    "nodes=$inspectedNodeCount",
+             )
+         }
+         store.recordWindowInspection(
+@@ -3016,7 +3018,30 @@
+         val failureReason: String?,
+     )
+ 
++    /**
++     * P1 (latency): one request returns the window's whole subtree (API 33+)
++     * instead of one request per child. Same nodes, same text, same checks.
++     */
++    private fun prefetchedRoot(window: AccessibilityWindowInfo): AccessibilityNodeInfo? =
++        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
++            window.getRoot(AccessibilityNodeInfo.FLAG_PREFETCH_DESCENDANTS_HYBRID)
++        } else {
++            window.root
++        }
++
++    /** P1: a cache miss below the prefetched batch fetches that child's subtree at once. */
++    private fun prefetchedChild(node: AccessibilityNodeInfo, index: Int): AccessibilityNodeInfo? =
++        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
++            node.getChild(index, AccessibilityNodeInfo.FLAG_PREFETCH_DESCENDANTS_HYBRID)
++        } else {
++            node.getChild(index)
++        }
++
++    /** P1 diagnostics: nodes visited by the last inspection (main thread only). */
++    private var inspectedNodeCount = 0
++
+     private fun inspectRelevantWindows(): WindowInspection {
++        inspectedNodeCount = 0
+         val snapshots = mutableListOf<WindowSnapshot>()
+         val candidates = mutableListOf<WindowCandidate>()
+         val metadata = mutableListOf<WindowMeta>()
+@@ -3039,7 +3064,7 @@
+                             null
+                         }
+                         val root = try {
+-                            window.root
++                            prefetchedRoot(window)
+                         } catch (error: Exception) {
+                             failureReason = "Window root unavailable: ${error.message}"
+                             null
+@@ -4256,8 +4281,9 @@
+             appendText(output, node.hintText)
+         }
+ 
++        inspectedNodeCount++
+         for (index in 0 until node.childCount) {
+-            val child = node.getChild(index) ?: continue
++            val child = prefetchedChild(node, index) ?: continue
+             try {
+                 collectText(
+                     child,

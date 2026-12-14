@@ -93,9 +93,12 @@ object AcceptanceConfirmationPolicy {
         return phrases.count { lower.contains(it) } >= 2
     }
 
-    fun isFailed(text: String): Boolean {
+    fun isFailed(text: String): Boolean = failurePhrase(text) != null
+
+    /** The fixed failure phrase found in [text], or null. Never returns screen text. */
+    fun failurePhrase(text: String): String? {
         val lower = text.lowercase()
-        return failurePhrases.any { lower.contains(it) }
+        return failurePhrases.firstOrNull { lower.contains(it) }
     }
 
     fun actionStillVisible(text: String, action: String): Boolean {

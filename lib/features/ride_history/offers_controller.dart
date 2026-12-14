@@ -65,9 +65,11 @@ class OffersController extends AsyncNotifier<List<RideOffer>> {
         id: event.recordId,
         state: state,
         detail: eventDetail(event),
+        eventAt: event.at,
       );
       switch (result) {
         case NativeStateApplyResult.applied:
+        case NativeStateApplyResult.detailMerged:
           changed = true;
           acknowledged.add(event.eventId);
         case NativeStateApplyResult.ignored:

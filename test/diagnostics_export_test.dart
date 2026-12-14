@@ -159,4 +159,35 @@ void main() {
       expect(scrubbed, startsWith('x '));
     });
   });
+
+  test('Fix 3: journal lines export without ids or long numbers', () {
+    const id = '3f2b8c1e-1a2b-4c3d-9e8f-0123456789ab';
+    final export = DiagnosticsExport.build(
+      deviceReport: {
+        'eventJournalCritical': [
+          '{"t":1765700135000,"e":"accept-dispatch","id":"$id","platform":"rapido"}',
+          '{"t":1765700137000,"e":"accept-verify","id":"$id","outcome":"FAILED","final":"true","reason":"verify_failed"}',
+          '{"t":1765700138000,"e":"detect","id":"other","farePaise":"98765432101"}',
+          'not json',
+        ],
+        'eventJournalBytes': 2048,
+      },
+      settings: const AppSettings(),
+      diagnostics: const DiagnosticsSnapshot(),
+      offers: const [],
+      now: now,
+    );
+    final journal = export['eventJournal']! as List;
+    expect(journal, hasLength(3));
+    final first = journal[0] as Map;
+    final second = journal[1] as Map;
+    expect(first['offer'], 'o1');
+    expect(second['offer'], 'o1');
+    expect(second['reason'], 'verify_failed');
+    expect((journal[2] as Map)['offer'], 'o2');
+    expect((journal[2] as Map).containsKey('farePaise'), isFalse);
+    final text = DiagnosticsExport.encode(export);
+    expect(text.contains(id), isFalse);
+    expect(DiagnosticsRedactor.findLeaks(text), isEmpty);
+  });
 }

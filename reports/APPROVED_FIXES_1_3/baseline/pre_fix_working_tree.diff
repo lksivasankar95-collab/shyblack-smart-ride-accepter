@@ -1,0 +1,164 @@
+diff --git a/android/app/src/main/kotlin/com/shyblack/shyblack_smart_ride_accepter/accessibility/AcceptanceConfirmationPolicy.kt b/android/app/src/main/kotlin/com/shyblack/shyblack_smart_ride_accepter/accessibility/AcceptanceConfirmationPolicy.kt
+index 4830ce2..a2a736d 100644
+--- a/android/app/src/main/kotlin/com/shyblack/shyblack_smart_ride_accepter/accessibility/AcceptanceConfirmationPolicy.kt
++++ b/android/app/src/main/kotlin/com/shyblack/shyblack_smart_ride_accepter/accessibility/AcceptanceConfirmationPolicy.kt
+@@ -93,9 +93,12 @@ object AcceptanceConfirmationPolicy {
+         return phrases.count { lower.contains(it) } >= 2
+     }
+ 
+-    fun isFailed(text: String): Boolean {
++    fun isFailed(text: String): Boolean = failurePhrase(text) != null
++
++    /** The fixed failure phrase found in [text], or null. Never returns screen text. */
++    fun failurePhrase(text: String): String? {
+         val lower = text.lowercase()
+-        return failurePhrases.any { lower.contains(it) }
++        return failurePhrases.firstOrNull { lower.contains(it) }
+     }
+ 
+     fun actionStillVisible(text: String, action: String): Boolean {
+diff --git a/android/app/src/main/kotlin/com/shyblack/shyblack_smart_ride_accepter/accessibility/ShyBlackAccessibilityService.kt b/android/app/src/main/kotlin/com/shyblack/shyblack_smart_ride_accepter/accessibility/ShyBlackAccessibilityService.kt
+index d76dfe8..8e5d35d 100644
+--- a/android/app/src/main/kotlin/com/shyblack/shyblack_smart_ride_accepter/accessibility/ShyBlackAccessibilityService.kt
++++ b/android/app/src/main/kotlin/com/shyblack/shyblack_smart_ride_accepter/accessibility/ShyBlackAccessibilityService.kt
+@@ -247,6 +247,19 @@ class ShyBlackAccessibilityService : AccessibilityService() {
+ 
+     private fun handleAccessibilityEvent(event: AccessibilityEvent?) {
+         val source = event ?: return
++        // L1 (diagnostics only): Android stamps the moment a window is added.
++        // Correlating windowId with rapido-target/accept-dispatch lines gives
++        // the true card-appearance -> tap latency. Numbers only, no text.
++        if (source.eventType == AccessibilityEvent.TYPE_WINDOWS_CHANGED &&
++            (source.windowChanges and AccessibilityEvent.WINDOWS_CHANGE_ADDED) != 0 &&
++            source.eventTime > 0L
++        ) {
++            Log.i(
++                DIAG_TAG,
++                "win-added windowId=${source.windowId} " +
++                    "deliveryMs=${(SystemClock.uptimeMillis() - source.eventTime).coerceAtLeast(0L)}",
++            )
++        }
+         val packageName = source.packageName?.toString()
+             ?.trim()
+             ?.lowercase()
+@@ -349,6 +362,16 @@ class ShyBlackAccessibilityService : AccessibilityService() {
+         } else {
+             -1L
+         }
++        // L2 (diagnostics only): a slow hand-over of a ride-app event means
++        // the main thread was busy; logged only when it is large.
++        if (eventPlatform == RidePlatform.RAPIDO &&
++            scheduledEventDeliveryMs >= SLOW_EVENT_DELIVERY_LOG_MS
++        ) {
++            Log.i(
++                DIAG_TAG,
++                "rapido-event-late deliveryMs=$scheduledEventDeliveryMs type=${source.eventType}",
++            )
++        }
+         val generation = ++eventGeneration
+         scheduled?.let { handler.removeCallbacks(it) }
+         val runnable = Runnable {
+@@ -574,6 +597,13 @@ class ShyBlackAccessibilityService : AccessibilityService() {
+         val inspectionStart = SystemClock.elapsedRealtime()
+         val captured = inspectRelevantWindows()
+         val inspectionMs = SystemClock.elapsedRealtime() - inspectionStart
++        if (inspectionMs >= SLOW_INSPECTION_LOG_MS) {
++            // L2 (diagnostics only): main-thread time spent reading windows.
++            Log.i(
++                DIAG_TAG,
++                "slow-inspection ms=$inspectionMs trigger=$trigger roots=${captured.roots.size}",
++            )
++        }
+         store.recordWindowInspection(
+             healthy = captured.failureReason == null,
+             durationMs = inspectionMs,
+@@ -4016,6 +4046,7 @@ class ShyBlackAccessibilityService : AccessibilityService() {
+         val a11yOutcome = AcceptanceConfirmationPolicy.classify(
+             platform, platformTexts, action, confirmableTexts,
+         )
++        logFailurePhrase(recordId, platformTexts, "a11y")
+         roots.forEach { it.actionNode?.recycle() }
+         // Uber's offer card has no accessibility text: after a gesture, OCR
+         // only the offer platform's own window region (M4 scope unchanged).
+@@ -4034,6 +4065,7 @@ class ShyBlackAccessibilityService : AccessibilityService() {
+             )
+             if (plan != null && plan.platform == platform) {
+                 ocrRegion(plan.crop.toRect(), plan.masks.map { it.toRect() }) { ok, _, text, _, _ ->
++                    if (ok && text != null) logFailurePhrase(recordId, listOf(text), "ocr")
+                     val outcome = if (ok && text != null) {
+                         AcceptanceConfirmationPolicy.classify(
+                             platform,
+@@ -4060,6 +4092,13 @@ class ShyBlackAccessibilityService : AccessibilityService() {
+         )
+     }
+ 
++    /** L3 (diagnostics only): which fixed failure phrase ended an attempt. */
++    private fun logFailurePhrase(recordId: String, texts: List<String>, source: String) {
++        val phrase = texts.firstNotNullOfOrNull { AcceptanceConfirmationPolicy.failurePhrase(it) }
++            ?: return
++        Log.i(TIMING_TAG, "accept-verify-failure-phrase offerId=$recordId phrase=\"$phrase\" source=$source")
++    }
++
+     private fun completeVerify(
+         outcome: AcceptanceConfirmationPolicy.Outcome,
+         action: String,
+@@ -4347,6 +4386,8 @@ class ShyBlackAccessibilityService : AccessibilityService() {
+         private const val MIN_TEXT_LENGTH = 6
+         private const val TIMING_TAG = "ShyBlackTiming"
+         private const val DIAG_TAG = "ShyBlackDiag"
++        private const val SLOW_EVENT_DELIVERY_LOG_MS = 100L
++        private const val SLOW_INSPECTION_LOG_MS = 40L
+         private const val AUTO_ACCEPT_TEST_TAG = "ShyBlackAutoAcceptTest"
+ 
+         fun refreshEventFilter() {
+diff --git a/android/app/src/test/java/com/shyblack/shyblack_smart_ride_accepter/accessibility/AcceptanceConfirmationPolicyTest.kt b/android/app/src/test/java/com/shyblack/shyblack_smart_ride_accepter/accessibility/AcceptanceConfirmationPolicyTest.kt
+index d52f83a..0bd6c0a 100644
+--- a/android/app/src/test/java/com/shyblack/shyblack_smart_ride_accepter/accessibility/AcceptanceConfirmationPolicyTest.kt
++++ b/android/app/src/test/java/com/shyblack/shyblack_smart_ride_accepter/accessibility/AcceptanceConfirmationPolicyTest.kt
+@@ -1,6 +1,8 @@
+ package com.shyblack.shyblack_smart_ride_accepter.accessibility
+ 
++import org.junit.Assert.assertEquals
+ import org.junit.Assert.assertFalse
++import org.junit.Assert.assertNull
+ import org.junit.Assert.assertTrue
+ import org.junit.Test
+ 
+@@ -49,4 +51,37 @@ class AcceptanceConfirmationPolicyTest {
+             ),
+         )
+     }
++
++    // L3: Rapido 5.104 strings (from its own resources) name the phrase only.
++    @Test
++    fun `failure phrase names the fixed phrase not the screen text`() {
++        assertEquals(
++            "accepted by another",
++            AcceptanceConfirmationPolicy.failurePhrase(
++                "Sorry, this order was accepted by another captain. Rider A 4.9",
++            ),
++        )
++        assertEquals(
++            "no longer available",
++            AcceptanceConfirmationPolicy.failurePhrase("Order is no longer available"),
++        )
++        assertEquals(
++            "you missed",
++            AcceptanceConfirmationPolicy.failurePhrase("You missed the order!"),
++        )
++        assertNull(AcceptanceConfirmationPolicy.failurePhrase("Go to pickup  Message customer"))
++        assertNull(AcceptanceConfirmationPolicy.failurePhrase(""))
++    }
++
++    @Test
++    fun `isFailed still agrees with failurePhrase`() {
++        listOf(
++            "Sorry, this order was accepted by another captain",
++            "Offer expired",
++            "Go to pickup",
++            "",
++        ).forEach { text ->
++            assertEquals(AcceptanceConfirmationPolicy.failurePhrase(text) != null, AcceptanceConfirmationPolicy.isFailed(text))
++        }
++    }
+ }

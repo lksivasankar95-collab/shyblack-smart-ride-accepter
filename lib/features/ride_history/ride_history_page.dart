@@ -322,7 +322,10 @@ class _OfferDetailsSheet extends StatelessWidget {
         offer.driverConfirmation == DriverConfirmation.pending &&
         !offer.isExpiredAt(now);
     final decisionText = OutcomeReasonText.describe(evidence.decisionCode);
-    final actionText = OutcomeReasonText.describe(evidence.outcomeReason);
+    final actionText = OutcomeReasonText.describe(evidence.outcomeReason) ??
+        (AcceptanceMethodText.evidenceMissingFor(offer)
+            ? 'Not recorded — reason unavailable'
+            : null);
     return Container(
       decoration: const BoxDecoration(
         color: AppColors.surface,

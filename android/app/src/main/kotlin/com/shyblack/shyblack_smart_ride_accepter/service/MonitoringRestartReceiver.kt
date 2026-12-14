@@ -6,6 +6,7 @@ import android.content.Intent
 import android.util.Log
 import androidx.core.content.ContextCompat
 import com.shyblack.shyblack_smart_ride_accepter.database.DetectionStore
+import com.shyblack.shyblack_smart_ride_accepter.database.EventJournal
 
 /**
  * Restarts an already-enabled monitoring session after a device reboot or an
@@ -28,6 +29,9 @@ class MonitoringRestartReceiver : BroadcastReceiver() {
         ) {
             val posted = NotificationHelper.showAutoAcceptForcedOff(context)
             Log.i(TAG, "auto-accept-forced-off action=$action notified=$posted")
+            // Fix 3: keep this on the phone; logcat loses it within minutes.
+            EventJournal(java.io.File(context.filesDir, EventJournal.DIRECTORY_NAME), synchronous = true)
+                .recordLogLine("auto-accept-forced-off action=${action.substringAfterLast('.')} notified=$posted")
         }
         val status = store.status()
         val settings = store.loadSettings()

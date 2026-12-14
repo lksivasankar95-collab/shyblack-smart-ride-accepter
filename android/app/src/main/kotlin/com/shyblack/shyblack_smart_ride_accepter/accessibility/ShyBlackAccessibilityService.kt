@@ -17,6 +17,7 @@ import android.content.Context
 import android.media.AudioManager
 import android.os.Build
 import android.os.Handler
+import android.os.HandlerThread
 import android.os.Looper
 import android.os.PowerManager
 import android.os.SystemClock
@@ -34,6 +35,7 @@ import com.google.mlkit.vision.text.latin.TextRecognizerOptions
 import com.shyblack.shyblack_smart_ride_accepter.database.AutoAcceptTestResult
 import com.shyblack.shyblack_smart_ride_accepter.database.DetectionRecord
 import com.shyblack.shyblack_smart_ride_accepter.database.DetectionStore
+import com.shyblack.shyblack_smart_ride_accepter.database.EventJournal
 import com.shyblack.shyblack_smart_ride_accepter.database.MonitoringSettings
 import com.shyblack.shyblack_smart_ride_accepter.database.OfferIdentity
 import com.shyblack.shyblack_smart_ride_accepter.entitlement.EntitlementGate
@@ -58,6 +60,30 @@ import java.util.concurrent.Executors
 class ShyBlackAccessibilityService : AccessibilityService() {
     private val handler = Handler(Looper.getMainLooper())
     private val worker = Executors.newSingleThreadExecutor()
+
+    // Fix 2 (2026-12-14): result checks read the platform's accessibility
+    // text on this one thread, so a check never holds the main thread that
+    // receives offers and sends taps. One thread, one pending read per check.
+    private val verifyThread = HandlerThread("shyblack-verify").also { it.start() }
+    private val verifyHandler = Handler(verifyThread.looper)
+    private val verificationSessions = VerificationSessions()
+
+    // Fix 2 crash guard: set first in onDestroy. A read already running on
+    // [verifyThread] may still post its result afterwards; that result, and
+    // any final record, is dropped instead of reaching a shut-down worker.
+    @Volatile
+    private var destroyed = false
+
+    // Fix 3 (2026-12-14): bounded on-phone offer journal + log rate limits.
+    @Volatile
+    private var journal: EventJournal? = null
+    private val eventLateSummary = DiagnosticRateLimiter.LatencySummary(
+        "rapido-event-late", outlierMs = EVENT_LATE_OUTLIER_MS,
+    )
+    private val inspectionSummary = DiagnosticRateLimiter.LatencySummary(
+        "slow-inspection", outlierMs = INSPECTION_OUTLIER_MS,
+    )
+    private val rapidoTargetChanges = DiagnosticRateLimiter.ChangeOnly()
     private val store by lazy { DetectionStore.get(this) }
     private val guard = OfferIntakeGuard()
 
@@ -183,6 +209,9 @@ class ShyBlackAccessibilityService : AccessibilityService() {
     }
 
     override fun onServiceConnected() {
+        if (journal == null) {
+            journal = EventJournal(java.io.File(filesDir, EventJournal.DIRECTORY_NAME))
+        }
         super.onServiceConnected()
         instance = this
         store.recordAccessibilityConnected(true)
@@ -229,7 +258,7 @@ class ShyBlackAccessibilityService : AccessibilityService() {
             val intent = Intent(this, MonitoringForegroundService::class.java)
                 .setAction(MonitoringActions.ACTION_RESTORE)
             ContextCompat.startForegroundService(this, intent)
-            Log.i(TIMING_TAG, "service-heal requested")
+            timingLog("service-heal requested")
         } catch (error: Exception) {
             store.recordError("service heal: ${error.message}")
             Log.w(TIMING_TAG, "Unable to restart monitoring service", error)
@@ -247,6 +276,19 @@ class ShyBlackAccessibilityService : AccessibilityService() {
 
     private fun handleAccessibilityEvent(event: AccessibilityEvent?) {
         val source = event ?: return
+        // L1 (diagnostics only): Android stamps the moment a window is added.
+        // Correlating windowId with rapido-target/accept-dispatch lines gives
+        // the true card-appearance -> tap latency. Numbers only, no text.
+        if (source.eventType == AccessibilityEvent.TYPE_WINDOWS_CHANGED &&
+            (source.windowChanges and AccessibilityEvent.WINDOWS_CHANGE_ADDED) != 0 &&
+            source.eventTime > 0L
+        ) {
+            Log.i(
+                DIAG_TAG,
+                "win-added windowId=${source.windowId} " +
+                    "deliveryMs=${(SystemClock.uptimeMillis() - source.eventTime).coerceAtLeast(0L)}",
+            )
+        }
         val packageName = source.packageName?.toString()
             ?.trim()
             ?.lowercase()
@@ -349,6 +391,21 @@ class ShyBlackAccessibilityService : AccessibilityService() {
         } else {
             -1L
         }
+        // L2 (diagnostics only): a slow hand-over of a ride-app event means
+        // the main thread was busy; logged only when it is large.
+        if (eventPlatform == RidePlatform.RAPIDO &&
+            scheduledEventDeliveryMs >= SLOW_EVENT_DELIVERY_LOG_MS
+        ) {
+            // Fix 3: outliers on their own line, the rest as a 5 s summary.
+            if (eventLateSummary.isOutlier(scheduledEventDeliveryMs)) {
+                Log.i(
+                    DIAG_TAG,
+                    "rapido-event-late deliveryMs=$scheduledEventDeliveryMs type=${source.eventType}",
+                )
+            }
+            eventLateSummary.add(scheduledEventDeliveryMs, SystemClock.elapsedRealtime())
+                ?.let { diagJournalLog(it) }
+        }
         val generation = ++eventGeneration
         scheduled?.let { handler.removeCallbacks(it) }
         val runnable = Runnable {
@@ -373,7 +430,11 @@ class ShyBlackAccessibilityService : AccessibilityService() {
     }
 
     override fun onDestroy() {
+        destroyed = true
         instance = null
+        journal?.recordLogLine("service-destroyed")
+        journal?.close()
+        journal = null
         entitlementRefresher.stop()
         eventGeneration++
         scheduled = null
@@ -386,6 +447,9 @@ class ShyBlackAccessibilityService : AccessibilityService() {
         // H5: drop every pending runnable (retries, verification, secure exit,
         // periodic tick) so nothing runs against a destroyed service.
         handler.removeCallbacksAndMessages(null)
+        verifyHandler.removeCallbacksAndMessages(null)
+        verifyThread.quitSafely()
+        verificationSessions.clear()
         secureExit = null
         textRecognizer?.close()
         textRecognizer = null
@@ -574,6 +638,18 @@ class ShyBlackAccessibilityService : AccessibilityService() {
         val inspectionStart = SystemClock.elapsedRealtime()
         val captured = inspectRelevantWindows()
         val inspectionMs = SystemClock.elapsedRealtime() - inspectionStart
+        if (inspectionMs >= SLOW_INSPECTION_LOG_MS) {
+            // L2 (diagnostics only): main-thread time spent reading windows.
+            // Fix 3: outliers on their own line, the rest as a 5 s summary.
+            if (inspectionSummary.isOutlier(inspectionMs)) {
+                Log.i(
+                    DIAG_TAG,
+                    "slow-inspection ms=$inspectionMs trigger=$trigger roots=${captured.roots.size}",
+                )
+            }
+            inspectionSummary.add(inspectionMs, SystemClock.elapsedRealtime())
+                ?.let { diagJournalLog(it) }
+        }
         store.recordWindowInspection(
             healthy = captured.failureReason == null,
             durationMs = inspectionMs,
@@ -1924,8 +2000,7 @@ class ShyBlackAccessibilityService : AccessibilityService() {
         // Privacy: no screen text, addresses or identity keys in logcat.
         // Info level so every release-build decision (including fail-closed
         // non-dispatches) is auditable; only numbers, flags and enums.
-        Log.i(
-            DIAG_TAG,
+        diagJournalLog(
             "detect offerId=${record.id} platform=${platform.wireName} " +
                 "ocr=$ocrSource farePaise=${reading.farePaise} " +
                 "minimumPaise=${settings.minimumFarePaise} " +
@@ -2105,9 +2180,7 @@ class ShyBlackAccessibilityService : AccessibilityService() {
                         ),
                     )
                 }
-                Log.i(
-                    TIMING_TAG,
-                    "accept-simulated offerId=${record.id} state=${outcome.state.wireName} " +
+                timingLog("accept-simulated offerId=${record.id} state=${outcome.state.wireName} " +
                         "reason=${outcome.reason} target=$target",
                 )
                 abandon()
@@ -2296,9 +2369,7 @@ class ShyBlackAccessibilityService : AccessibilityService() {
             recordDispatchBlocked(recordId, SINGLE_FLIGHT_REFUSED_REASON)
             return
         }
-        Log.i(
-            TIMING_TAG,
-            "accept-single-flight-granted offerId=$recordId platform=${platform.wireName} " +
+        timingLog("accept-single-flight-granted offerId=$recordId platform=${platform.wireName} " +
                 "farePaise=$expectedFarePaise actionEventId=${claim.actionEventId}",
         )
         heldActionClaims[recordId] = actionKey to claim.actionEventId
@@ -2501,9 +2572,7 @@ class ShyBlackAccessibilityService : AccessibilityService() {
                     recheck = recheck,
                 )
             }
-            Log.i(
-                TIMING_TAG,
-                "accept-settle offerId=$recordId recheck=$recheck ok=$ok decision=$decision " +
+            timingLog("accept-settle offerId=$recordId recheck=$recheck ok=$ok decision=$decision " +
                     "prevX=${target.x} prevY=${target.y} curX=${current?.x} curY=${current?.y} " +
                     "fareMatch=${currentFare != null && currentFare == expectedFarePaise} " +
                     "locatedToNowMs=${SystemClock.elapsedRealtime() - locatedAt}",
@@ -2740,9 +2809,7 @@ class ShyBlackAccessibilityService : AccessibilityService() {
                     staleDetail = "attempt=$attempt callbackAgeMs=$callbackAgeMs",
                     onStale = if (attempt < MAX_CONFIRMATION_ATTEMPTS) {
                         {
-                            Log.i(
-                                TIMING_TAG,
-                                "accept-reconfirm offerId=$recordId attempt=${attempt + 1} callbackAgeMs=$callbackAgeMs",
+                            timingLog("accept-reconfirm offerId=$recordId attempt=${attempt + 1} callbackAgeMs=$callbackAgeMs",
                             )
                             confirmLabelThenTap(
                                 target, actionLabel, recordId, platform, timing, label, reference, attempt + 1,
@@ -2826,9 +2893,7 @@ class ShyBlackAccessibilityService : AccessibilityService() {
                         } else null
                         val measured = current?.let { measureButton(it.labelBox, region, bitmap) }
                         if (current == null || measured == null) {
-                            Log.i(
-                                TIMING_TAG,
-                                "manual-target offerId=$recordId platform=${platform.wireName} " +
+                            timingLog("manual-target offerId=$recordId platform=${platform.wireName} " +
                                     "outcome=target_not_found ok=$ok",
                             )
                         } else {
@@ -2863,9 +2928,7 @@ class ShyBlackAccessibilityService : AccessibilityService() {
         if (store.isSecureAppActive() || !store.isMonitoringActive()) return
         val startedAt = SystemClock.elapsedRealtime()
         targetIndicator.show(recordId, box, x, y, header) { shown ->
-            Log.i(
-                TIMING_TAG,
-                "manual-target offerId=$recordId platform=${platform.wireName} boundsSource=$source " +
+            timingLog("manual-target offerId=$recordId platform=${platform.wireName} boundsSource=$source " +
                     "left=${box.left} top=${box.top} right=${box.right} bottom=${box.bottom} " +
                     "w=${box.width} h=${box.height} x=$x y=$y indicator=${if (shown) "shown" else "failed"}",
             )
@@ -2903,9 +2966,7 @@ class ShyBlackAccessibilityService : AccessibilityService() {
             targetIndicator.update(recordId, "$reason +${elapsed}ms", DRIVER_HIGHLIGHT_LINGER_MS)
             // Not an acceptance claim: the card closing may be a driver tap,
             // a decline or Uber's own timeout.
-            Log.i(
-                TIMING_TAG,
-                "manual-target-end offerId=$recordId platform=${platform.wireName} reason=$reason elapsedMs=$elapsed",
+            timingLog("manual-target-end offerId=$recordId platform=${platform.wireName} reason=$reason elapsedMs=$elapsed",
             )
         }, DRIVER_HIGHLIGHT_POLL_MS)
     }
@@ -2922,9 +2983,7 @@ class ShyBlackAccessibilityService : AccessibilityService() {
     /** Main thread. Logs the full target record and updates the on-screen strip. */
     private fun reportTargetOutcome(recordId: String, outcome: String, dispatchWallMs: Long?) {
         val details = indicatorDetails.remove(recordId) ?: return
-        Log.i(
-            TIMING_TAG,
-            "accept-target offerId=$recordId $details dispatchWall=${dispatchWallMs ?: -1} outcome=$outcome",
+        timingLog("accept-target offerId=$recordId $details dispatchWall=${dispatchWallMs ?: -1} outcome=$outcome",
         )
         if (targetIndicator.isShowingFor(recordId)) {
             val line = if (dispatchWallMs != null) {
@@ -3494,9 +3553,7 @@ class ShyBlackAccessibilityService : AccessibilityService() {
     private fun releaseActionClaim(recordId: String, why: String) {
         val (key, eventId) = heldActionClaims.remove(recordId) ?: return
         val released = actionGuard.release(key, eventId)
-        Log.i(
-            TIMING_TAG,
-            "accept-single-flight-released offerId=$recordId key=${key.value} " +
+        timingLog("accept-single-flight-released offerId=$recordId key=${key.value} " +
                 "actionEventId=$eventId released=$released why=${StateEventDetail.sanitize(why)}",
         )
     }
@@ -3677,9 +3734,7 @@ class ShyBlackAccessibilityService : AccessibilityService() {
                 )
                 val executedAt = SystemClock.elapsedRealtime()
                 val timingLine = timing.describe(dispatchStartAt, executedAt)
-                Log.i(
-                    TIMING_TAG,
-                    "accept-dispatch offerId=$recordId action=$action path=node " +
+                timingLog("accept-dispatch offerId=$recordId action=$action path=node " +
                         "pkg=$nodePackage active=$activePackage clicked=$clicked $timingLine",
                 )
                 // Bookkeeping (synchronous prefs commits) runs off the main
@@ -3871,9 +3926,7 @@ class ShyBlackAccessibilityService : AccessibilityService() {
             if (onStale != null) {
                 // Nothing was tapped: release this offer's one-tap slot for the re-confirmation.
                 gestureDispatchedOffers.remove(recordId)
-                Log.i(
-                    TIMING_TAG,
-                    "accept-confirmation-stale offerId=$recordId ageMs=${confirmationAgeMs ?: -1} ${staleDetail.orEmpty()}",
+                timingLog("accept-confirmation-stale offerId=$recordId ageMs=${confirmationAgeMs ?: -1} ${staleDetail.orEmpty()}",
                 )
                 onStale()
                 return
@@ -3890,9 +3943,7 @@ class ShyBlackAccessibilityService : AccessibilityService() {
                 object : GestureResultCallback() {
                     override fun onCompleted(gestureDescription: GestureDescription?) {
                         val completedAt = SystemClock.elapsedRealtime()
-                        Log.i(
-                            TIMING_TAG,
-                            "accept-gesture-completed offerId=$recordId " +
+                        timingLog("accept-gesture-completed offerId=$recordId " +
                                 "dispatchToCompletedMs=${completedAt - dispatchStartAt}",
                         )
                         worker.execute {
@@ -3940,9 +3991,7 @@ class ShyBlackAccessibilityService : AccessibilityService() {
             false
         }
         val executedAt = SystemClock.elapsedRealtime()
-        Log.i(
-            TIMING_TAG,
-            "accept-dispatch offerId=$recordId action=$action path=gesture x=$x y=$y " +
+        timingLog("accept-dispatch offerId=$recordId action=$action path=gesture x=$x y=$y " +
                 "dispatched=$dispatched confirmationAgeMs=$confirmationAgeMs pressMs=$tapDurationMs " +
                 timing.describe(dispatchStartAt, executedAt),
         )
@@ -3992,6 +4041,18 @@ class ShyBlackAccessibilityService : AccessibilityService() {
      * offer, never other apps. CONFIRMED requires a strong post-acceptance
      * phrase; anything else is FAILED (explicit failure text) or UNVERIFIED.
      */
+    /**
+     * Fix 2 (2026-12-14): one result-check attempt.
+     *
+     * Node path (Rapido/Ola): the accessibility text of the platform's own
+     * windows is read on [verifyThread]; only the classification (a few
+     * string checks) and the next scheduling run on the main thread. Attempts
+     * that may OCR, and the Uber gesture path (OCR every attempt), still need
+     * window candidates and a screenshot and run [verifyOnMain] as before.
+     * Every step first checks that this record still owns the platform's
+     * screen ([VerificationSessions]); a superseded check ends as "result
+     * unknown".
+     */
     private fun verifyAcceptAction(
         action: String,
         recordId: String,
@@ -4000,6 +4061,158 @@ class ShyBlackAccessibilityService : AccessibilityService() {
         attempt: Int = 0,
         ocrVerify: Boolean = false,
         offerWindowId: Int? = null,
+    ) {
+        if (destroyed) return
+        if (attempt == 0) {
+            verificationSessions.begin(platform, recordId, executedAt)?.let { previous ->
+                timingLog("accept-verify-superseded offerId=$previous by=$recordId platform=${platform.wireName}",
+                )
+            }
+        }
+        if (endIfSuperseded(action, recordId, platform, executedAt, attempt)) return
+        if (ocrVerify || VerificationRetryPolicy.isNodeOcrAttempt(attempt)) {
+            verifyOnMain(action, recordId, platform, executedAt, attempt, ocrVerify, offerWindowId)
+            return
+        }
+        val posted = verifyHandler.post {
+            if (destroyed) return@post
+            val read = readPlatformTexts(platform)
+            if (destroyed) return@post
+            handler.post {
+                onVerificationRead(read, action, recordId, platform, executedAt, attempt, offerWindowId)
+            }
+        }
+        if (!posted) verifyOnMain(action, recordId, platform, executedAt, attempt, ocrVerify, offerWindowId)
+    }
+
+    /** Fix 2: what the off-main reader saw (window id → normalized text). */
+    private class VerifyRead(
+        val windows: List<Pair<Int, String>>,
+        val startedAt: Long,
+        val error: String?,
+    )
+
+    /**
+     * Fix 2: runs on [verifyThread]. Reads only windows whose root belongs to
+     * [platform] (never ShyBlack's own or another app's text), and touches no
+     * main-thread state. Accessibility node calls are thread-safe IPC.
+     */
+    private fun readPlatformTexts(platform: RidePlatform): VerifyRead {
+        val startedAt = SystemClock.elapsedRealtime()
+        val found = mutableListOf<Pair<Int, String>>()
+        val seen = mutableSetOf<Int>()
+        fun readRoot(windowId: Int, root: AccessibilityNodeInfo) {
+            val packageName = root.packageName?.toString()?.trim()?.lowercase()
+            if (RidePlatform.fromPackage(packageName) != platform || isSelfPackage(packageName)) return
+            if (!seen.add(windowId)) return
+            val builder = StringBuilder()
+            collectText(root, builder, 0, onConfirmNode = {}, onActionNode = { _, _ -> })
+            found += windowId to TextNormalizer.normalize(builder.toString())
+        }
+        return try {
+            for (window in windows.orEmpty()) {
+                try {
+                    val root = window.root ?: continue
+                    try {
+                        readRoot(window.id, root)
+                    } finally {
+                        root.recycle()
+                    }
+                } finally {
+                    window.recycle()
+                }
+            }
+            rootInActiveWindow?.let { active ->
+                try {
+                    readRoot(active.windowId, active)
+                } finally {
+                    active.recycle()
+                }
+            }
+            VerifyRead(found, startedAt, null)
+        } catch (error: Exception) {
+            VerifyRead(emptyList(), startedAt, error.javaClass.simpleName)
+        }
+    }
+
+    /** Fix 2: main thread, after an off-main read. Classification only. */
+    private fun onVerificationRead(
+        read: VerifyRead,
+        action: String,
+        recordId: String,
+        platform: RidePlatform,
+        executedAt: Long,
+        attempt: Int,
+        offerWindowId: Int?,
+    ) {
+        if (destroyed) return
+        if (endIfSuperseded(action, recordId, platform, executedAt, attempt)) return
+        if (read.error != null) {
+            // Never guess from a failed read: fall back to the original path.
+            timingLog("accept-verify-read-error offerId=$recordId error=${read.error}")
+            verifyOnMain(action, recordId, platform, executedAt, attempt, false, offerWindowId)
+            return
+        }
+        read.windows.forEach { (windowId, _) -> windowFirstSeen.note(windowId, read.startedAt) }
+        val texts = read.windows.map { it.second }
+        val confirmable = read.windows.filter { (windowId, _) ->
+            ConfirmationWindowPolicy.mayConfirm(
+                windowId = windowId,
+                offerWindowId = offerWindowId,
+                firstSeenAt = windowFirstSeen.firstSeenAt(windowId),
+                actionAt = executedAt,
+            )
+        }.map { it.second }
+        val outcome = AcceptanceConfirmationPolicy.classify(platform, texts, action, confirmable)
+        logFailurePhrase(recordId, texts, "a11y")
+        completeVerify(
+            outcome, action, recordId, platform, executedAt, attempt,
+            read.startedAt, texts.size, source = "a11y", ocrVerify = false,
+            offerWindowId = offerWindowId, offMain = true,
+        )
+    }
+
+    /**
+     * Fix 2: a check whose platform screen now belongs to a newer tap ends
+     * here, once, as "result unknown". Returns true when it ended.
+     */
+    private fun endIfSuperseded(
+        action: String,
+        recordId: String,
+        platform: RidePlatform,
+        executedAt: Long,
+        attempt: Int,
+    ): Boolean {
+        if (verificationSessions.status(platform, recordId) != VerificationSessions.Status.SUPERSEDED) {
+            return false
+        }
+        verificationSessions.end(platform, recordId)
+        val executedToObservedMs = SystemClock.elapsedRealtime() - executedAt
+        if (targetIndicator.isShowingFor(recordId)) {
+            targetIndicator.hideBox(recordId)
+            targetIndicator.update(recordId, "verify #${attempt + 1}: newer tap — result unknown  FINAL")
+        }
+        timingLog("accept-verify offerId=$recordId action=$action outcome=UNVERIFIED final=true " +
+                "reason=${VerificationRetryPolicy.REASON_SUPERSEDED} " +
+                "executedToObservedMs=$executedToObservedMs attempt=$attempt",
+        )
+        finalizeVerification(
+            AcceptanceConfirmationPolicy.Outcome.UNVERIFIED,
+            VerificationRetryPolicy.REASON_SUPERSEDED,
+            action, recordId, platform, executedToObservedMs, attempt,
+            windowCount = 0, source = "none", learnUber = false,
+        )
+        return true
+    }
+
+    private fun verifyOnMain(
+        action: String,
+        recordId: String,
+        platform: RidePlatform,
+        executedAt: Long,
+        attempt: Int,
+        ocrVerify: Boolean,
+        offerWindowId: Int?,
     ) {
         val verifyStart = SystemClock.elapsedRealtime()
         val captured = inspectRelevantWindows()
@@ -4016,6 +4229,7 @@ class ShyBlackAccessibilityService : AccessibilityService() {
         val a11yOutcome = AcceptanceConfirmationPolicy.classify(
             platform, platformTexts, action, confirmableTexts,
         )
+        logFailurePhrase(recordId, platformTexts, "a11y")
         roots.forEach { it.actionNode?.recycle() }
         // Uber's offer card has no accessibility text: after a gesture, OCR
         // only the offer platform's own window region (M4 scope unchanged).
@@ -4034,6 +4248,7 @@ class ShyBlackAccessibilityService : AccessibilityService() {
             )
             if (plan != null && plan.platform == platform) {
                 ocrRegion(plan.crop.toRect(), plan.masks.map { it.toRect() }) { ok, _, text, _, _ ->
+                    if (ok && text != null) logFailurePhrase(recordId, listOf(text), "ocr")
                     val outcome = if (ok && text != null) {
                         AcceptanceConfirmationPolicy.classify(
                             platform,
@@ -4060,6 +4275,25 @@ class ShyBlackAccessibilityService : AccessibilityService() {
         )
     }
 
+    /** Fix 3: a timing line to logcat and to the bounded offer journal. */
+    private fun timingLog(message: String) {
+        Log.i(TIMING_TAG, message)
+        journal?.recordLogLine(message)
+    }
+
+    /** Fix 3: a diagnostic line that is also offer evidence (journaled). */
+    private fun diagJournalLog(message: String) {
+        Log.i(DIAG_TAG, message)
+        journal?.recordLogLine(message)
+    }
+
+    /** L3 (diagnostics only): which fixed failure phrase ended an attempt. */
+    private fun logFailurePhrase(recordId: String, texts: List<String>, source: String) {
+        val phrase = texts.firstNotNullOfOrNull { AcceptanceConfirmationPolicy.failurePhrase(it) }
+            ?: return
+        timingLog("accept-verify-failure-phrase offerId=$recordId phrase=\"$phrase\" source=$source")
+    }
+
     private fun completeVerify(
         outcome: AcceptanceConfirmationPolicy.Outcome,
         action: String,
@@ -4072,7 +4306,10 @@ class ShyBlackAccessibilityService : AccessibilityService() {
         source: String,
         ocrVerify: Boolean = true,
         offerWindowId: Int? = null,
+        offMain: Boolean = false,
     ) {
+        if (destroyed) return
+        if (endIfSuperseded(action, recordId, platform, executedAt, attempt)) return
         // The screen is usually mid-transition right after the tap, so both
         // STILL_OFFERING and UNVERIFIED are re-polled; CONFIRMED and FAILED are
         // final immediately. Cadence: VerificationRetryPolicy (300 ms fast, 2 s late).
@@ -4097,11 +4334,11 @@ class ShyBlackAccessibilityService : AccessibilityService() {
                     if (!retry) "  FINAL" else "",
             )
         }
-        Log.i(
-            TIMING_TAG,
-            "accept-verify offerId=$recordId action=$action outcome=$outcome " +
+        timingLog("accept-verify offerId=$recordId action=$action outcome=$outcome " +
                 "final=${!retry} executedToObservedMs=$executedToObservedMs " +
-                "verifyMs=$duration attempt=$attempt windows=$windowCount source=$source",
+                "verifyMs=$duration attempt=$attempt windows=$windowCount source=$source" +
+                (if (offMain) " offMain=true" else "") +
+                if (!retry) " reason=${VerificationRetryPolicy.finalReason(outcome)}" else "",
         )
         if (retryDelayMs != null) {
             handler.postDelayed(
@@ -4110,7 +4347,49 @@ class ShyBlackAccessibilityService : AccessibilityService() {
             )
             return
         }
-        worker.execute {
+        verificationSessions.end(platform, recordId)
+        finalizeVerification(
+            outcome, VerificationRetryPolicy.finalReason(outcome),
+            action, recordId, platform, executedToObservedMs, attempt,
+            windowCount, source, learnUber = true,
+        )
+    }
+
+    /** The final record of a result check (worker thread). */
+    private fun finalizeVerification(
+        outcome: AcceptanceConfirmationPolicy.Outcome,
+        reason: String,
+        action: String,
+        recordId: String,
+        platform: RidePlatform,
+        executedToObservedMs: Long,
+        attempt: Int,
+        windowCount: Int,
+        source: String,
+        learnUber: Boolean,
+    ) {
+        if (destroyed) return
+        try {
+            worker.execute { finalizeOnWorker(outcome, reason, action, recordId, platform, executedToObservedMs, attempt, windowCount, source, learnUber) }
+        } catch (_: java.util.concurrent.RejectedExecutionException) {
+            // Service shutting down: the record keeps its last durable state.
+            timingLog("accept-verify-dropped offerId=$recordId reason=service_stopping")
+        }
+    }
+
+    private fun finalizeOnWorker(
+        outcome: AcceptanceConfirmationPolicy.Outcome,
+        reason: String,
+        action: String,
+        recordId: String,
+        platform: RidePlatform,
+        executedToObservedMs: Long,
+        attempt: Int,
+        windowCount: Int,
+        source: String,
+        learnUber: Boolean,
+    ) {
+        run {
             // AR1: only an explicit platform failure ends the claim early; any
             // other final outcome keeps it until the offer is gone.
             if (ActionClaimLifecyclePolicy.releaseAfterVerification(outcome)) {
@@ -4118,16 +4397,14 @@ class ShyBlackAccessibilityService : AccessibilityService() {
             } else {
                 heldActionClaims.remove(recordId)
             }
-            if (platform == RidePlatform.UBER) {
+            if (learnUber && platform == RidePlatform.UBER) {
                 // UC1: learn whether Uber honours the taps it receives.
                 val version = uberVersionCode()
                 val next = UberInteractionCapabilityPolicy.afterVerification(
                     store.uberCapabilityState(), platform, version, outcome,
                 )
                 store.saveUberCapabilityState(next)
-                Log.i(
-                    TIMING_TAG,
-                    "uber-capability offerId=$recordId outcome=$outcome streak=${next.rejectedStreak} " +
+                timingLog("uber-capability offerId=$recordId outcome=$outcome streak=${next.rejectedStreak} " +
                         "versionCode=$version capability=" +
                         UberInteractionCapabilityPolicy.capability(next, platform, version),
                 )
@@ -4138,7 +4415,7 @@ class ShyBlackAccessibilityService : AccessibilityService() {
                 state.wireName,
                 StateEventDetail(
                     stage = OutcomeStage.VERIFICATION,
-                    reason = "verify_${outcome.name.lowercase()}",
+                    reason = reason,
                     verificationSource = StateEventDetail.sanitize(source),
                     verificationResult = outcome.name,
                     evidence = "attempt=$attempt executedToObservedMs=$executedToObservedMs " +
@@ -4147,7 +4424,7 @@ class ShyBlackAccessibilityService : AccessibilityService() {
             )
             store.recordAcceptanceAttempt(
                 attemptedAt = System.currentTimeMillis(),
-                verification = "verify:${outcome.name.lowercase()}:$action:" +
+                verification = "verify:${reason.removePrefix("verify_")}:$action:" +
                     "executedToObservedMs=$executedToObservedMs attempt=$attempt",
             )
         }
@@ -4256,7 +4533,13 @@ class ShyBlackAccessibilityService : AccessibilityService() {
                 "hasText=${!n.text.isNullOrBlank()} hasDesc=${!n.contentDescription.isNullOrBlank()} " +
                 "bounds=${c.boundsKey}"
         }
-        Log.i(DIAG_TAG, "rapido-target result=$result window=$windowId candidates=[$detail]")
+        // Fix 3: the same selection is re-logged on every pass; log changes only.
+        val repeats = rapidoTargetChanges.changed(windowId, "$result|$detail") ?: return
+        Log.i(
+            DIAG_TAG,
+            "rapido-target result=$result window=$windowId candidates=[$detail]" +
+                if (repeats > 0) " unchangedRepeats=$repeats" else "",
+        )
     }
 
     private fun actionLabelFor(combined: String): String? =
@@ -4346,7 +4629,11 @@ class ShyBlackAccessibilityService : AccessibilityService() {
         private const val MAX_DEPTH = 48
         private const val MIN_TEXT_LENGTH = 6
         private const val TIMING_TAG = "ShyBlackTiming"
+        private const val EVENT_LATE_OUTLIER_MS = 1_000L
+        private const val INSPECTION_OUTLIER_MS = 200L
         private const val DIAG_TAG = "ShyBlackDiag"
+        private const val SLOW_EVENT_DELIVERY_LOG_MS = 100L
+        private const val SLOW_INSPECTION_LOG_MS = 40L
         private const val AUTO_ACCEPT_TEST_TAG = "ShyBlackAutoAcceptTest"
 
         fun refreshEventFilter() {

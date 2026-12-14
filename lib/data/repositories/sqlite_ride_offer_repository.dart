@@ -238,11 +238,12 @@ class SqliteRideOfferRepository implements RideOfferRepository {
     required String id,
     required AcceptanceState state,
     OutcomeEvidence? detail,
+    int? eventAt,
   }) async {
     return _db.transaction((txn) async {
       final rows = await txn.query(
         'offers',
-        columns: ['acceptance_state', 'eligibility'],
+        columns: ['acceptance_state', 'eligibility', ..._mergeColumns],
         where: 'id = ?',
         whereArgs: [id],
         limit: 1,
@@ -252,7 +253,23 @@ class SqliteRideOfferRepository implements RideOfferRepository {
         rows.first['acceptance_state'] as String?,
         eligible: rows.first['eligibility'] == 'eligible',
       );
-      if (!current.canAdvanceTo(state)) return NativeStateApplyResult.ignored;
+      if (!current.canAdvanceTo(state)) {
+        final merge = lateDetailColumns(
+          current: current,
+          event: state,
+          detail: detail,
+          row: rows.first,
+          eventAt: eventAt ?? DateTime.now().millisecondsSinceEpoch,
+        );
+        if (merge.isEmpty) return NativeStateApplyResult.ignored;
+        await txn.update(
+          'offers',
+          merge,
+          where: 'id = ?',
+          whereArgs: [id],
+        );
+        return NativeStateApplyResult.detailMerged;
+      }
       final now = DateTime.now().millisecondsSinceEpoch;
       await txn.update(
         'offers',
@@ -280,6 +297,84 @@ class SqliteRideOfferRepository implements RideOfferRepository {
       );
       return NativeStateApplyResult.applied;
     });
+  }
+
+  static const _mergeColumns = [
+    'action_method',
+    'outcome_stage',
+    'outcome_reason',
+    'verification_source',
+    'verification_result',
+    'verification_evidence',
+    'acceptance_attempted_at',
+    'failure_reason',
+    'acceptance_method',
+  ];
+
+  /// Fix 1 (2026-12-14): the columns a refused event may still fill.
+  ///
+  /// A native event is refused when the row already holds that state or a
+  /// later one, which happens when the offer reached Flutter after the native
+  /// state had changed. Its detail (tap method, tap time, stage, reason,
+  /// verification) used to be dropped, so History showed "No automatic tap"
+  /// and no reason. Rules:
+  ///  - the row's state never changes here;
+  ///  - an earlier step (lower rank) only fills columns that are still NULL;
+  ///  - the step that produced the row's state (same rank) records its own
+  ///    stage, reason and verification, like a normal transition would;
+  ///  - an event that is *ahead* of the row (an invalid jump), any event for
+  ///    a row outside the native lifecycle (e.g. dismissed) and plain replays
+  ///    with nothing new change nothing.
+  /// Only values that differ from the row are returned, so replays are
+  /// idempotent.
+  static Map<String, Object?> lateDetailColumns({
+    required AcceptanceState current,
+    required AcceptanceState event,
+    required OutcomeEvidence? detail,
+    required Map<String, Object?> row,
+    required int eventAt,
+  }) {
+    final currentRank = current.lifecycleRank;
+    final eventRank = event.lifecycleRank;
+    if (currentRank == null || eventRank == null || eventRank > currentRank) {
+      return const {};
+    }
+    // Same rank but a different state (e.g. blocked vs executed) is not the
+    // step that produced the row: it may only fill gaps.
+    final sameStep = event == current;
+    final candidate = <String, Object?>{};
+    if (detail != null) {
+      for (final entry in detail.toColumns().entries) {
+        if (entry.value != null && _eventColumns.contains(entry.key)) {
+          candidate[entry.key] = entry.value;
+        }
+      }
+    }
+    if (event == AcceptanceState.actionAttempted ||
+        event == AcceptanceState.actionExecuted) {
+      candidate['acceptance_attempted_at'] = eventAt;
+    }
+    if (sameStep &&
+        event == AcceptanceState.acceptanceFailed &&
+        detail?.outcomeReason != null) {
+      candidate['failure_reason'] = detail!.outcomeReason;
+    }
+    if (sameStep && event == AcceptanceState.acceptedConfirmed) {
+      candidate['acceptance_method'] = 'native-verified';
+    }
+    final result = <String, Object?>{};
+    for (final entry in candidate.entries) {
+      final existing = row[entry.key];
+      // The tap method and the first tap time are never replaced.
+      final fillOnly = !sameStep ||
+          entry.key == 'action_method' ||
+          entry.key == 'acceptance_attempted_at' ||
+          entry.key == 'acceptance_method';
+      if (fillOnly && existing != null) continue;
+      if (existing == entry.value) continue;
+      result[entry.key] = entry.value;
+    }
+    return result;
   }
 
   static const _eventColumns = {

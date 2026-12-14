@@ -3,7 +3,9 @@ package com.shyblack.shyblack_smart_ride_accepter.accessibility
 import com.shyblack.shyblack_smart_ride_accepter.accessibility.AcceptanceConfirmationPolicy.Outcome
 import com.shyblack.shyblack_smart_ride_accepter.platform.RidePlatform
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /** Rapido acceptance seen live 2026-12-11 22:21:54 (phone locked; name/address omitted). */
@@ -56,11 +58,69 @@ class RapidoVerificationTest {
         assertNull(VerificationRetryPolicy.nextDelayMs(Outcome.UNVERIFIED, 30, 0, 58_001))
     }
 
+    /**
+     * Fix 2 (2026-12-14), intentional behaviour change: this test used to
+     * assert that a visible platform window ends the check after the fast
+     * phase (`assertNull(nextDelayMs(UNVERIFIED, 9, 1, 3_583))`). Live ₹76
+     * (07:55:35) ended UNVERIFIED at attempt 9 while Rapido showed an
+     * 11-character loading screen. A visible but inconclusive window is now
+     * re-read every 2 s up to LATE_VISIBLE_WINDOW_MS (20 s).
+     */
     @Test
-    fun visibleWindowEndsLatePhase() {
-        assertNull(VerificationRetryPolicy.nextDelayMs(Outcome.UNVERIFIED, 9, 1, 3_583))
+    fun visibleInconclusiveWindowContinuesUpTo20s() {
+        assertEquals(2_000L, VerificationRetryPolicy.nextDelayMs(Outcome.UNVERIFIED, 9, 1, 5_567))
+        assertEquals(2_000L, VerificationRetryPolicy.nextDelayMs(Outcome.UNVERIFIED, 15, 1, 18_000))
+        assertNull(VerificationRetryPolicy.nextDelayMs(Outcome.UNVERIFIED, 16, 1, 18_001))
+        // No window at all keeps the 60 s lock-screen window.
+        assertEquals(2_000L, VerificationRetryPolicy.nextDelayMs(Outcome.UNVERIFIED, 16, 0, 18_001))
+    }
+
+    @Test
+    fun stillOfferingAndFinalOutcomesStillEndTheCheck() {
         assertNull(VerificationRetryPolicy.nextDelayMs(Outcome.STILL_OFFERING, 9, 0, 3_583))
+        assertNull(VerificationRetryPolicy.nextDelayMs(Outcome.STILL_OFFERING, 9, 1, 3_583))
         assertNull(VerificationRetryPolicy.nextDelayMs(Outcome.CONFIRMED, 15, 0, 20_000))
+        assertNull(VerificationRetryPolicy.nextDelayMs(Outcome.FAILED, 15, 1, 6_000))
+        assertNull(VerificationRetryPolicy.nextDelayMs(Outcome.UNVERIFIED, 9, 1, -1))
+    }
+
+    @Test
+    fun timeoutIsNeverRecordedAsAcceptance() {
+        assertEquals("verify_timeout", VerificationRetryPolicy.finalReason(Outcome.UNVERIFIED))
+        assertEquals("verify_confirmed", VerificationRetryPolicy.finalReason(Outcome.CONFIRMED))
+        assertEquals("verify_failed", VerificationRetryPolicy.finalReason(Outcome.FAILED))
+        assertEquals("verify_still_offering", VerificationRetryPolicy.finalReason(Outcome.STILL_OFFERING))
+        assertEquals(
+            AcceptanceLifecycle.ACCEPTANCE_UNVERIFIED,
+            AcceptancePipeline.verificationState(Outcome.UNVERIFIED),
+        )
+        // Timeout/superseded reasons keep the action claim (a tap was sent).
+        assertFalse(ActionClaimLifecyclePolicy.releaseAfterBlock(VerificationRetryPolicy.REASON_TIMEOUT))
+        assertFalse(ActionClaimLifecyclePolicy.releaseAfterBlock(VerificationRetryPolicy.REASON_SUPERSEDED))
+    }
+
+    @Test
+    fun onlyOcrAttemptsStayOnTheMainThread() {
+        val ocr = (0..20).filter { VerificationRetryPolicy.isNodeOcrAttempt(it) }
+        assertEquals(listOf(3, 6, 9, 12, 15, 18), ocr)
+    }
+
+    @Test
+    fun visibleWindowLatePhaseIsBounded() {
+        // Simulated chain: fast phase then late phase with a window that never
+        // becomes conclusive. Total attempts and OCR attempts stay bounded.
+        var attempt = 0
+        var since = 200L
+        var ocr = 0
+        while (true) {
+            if (VerificationRetryPolicy.isNodeOcrAttempt(attempt)) ocr++
+            val delay = VerificationRetryPolicy.nextDelayMs(Outcome.UNVERIFIED, attempt, 1, since) ?: break
+            since += delay
+            attempt++
+        }
+        assertTrue("attempts=$attempt", attempt <= 20)
+        assertTrue("ocr=$ocr", ocr <= 6)
+        assertTrue("since=$since", since <= VerificationRetryPolicy.LATE_VISIBLE_WINDOW_MS)
     }
 
     @Test

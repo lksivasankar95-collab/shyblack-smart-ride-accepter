@@ -150,11 +150,53 @@ class DiagnosticsExport {
       },
       'recentDecisionCodes': decisionCodes,
       'recentActionReasons': actionReasons,
+      // Fix 3: newest critical offer-journal lines (native, sanitized).
+      'eventJournal': _journal(deviceReport['eventJournalCritical']),
+      'eventJournalBytes': _scalar(deviceReport['eventJournalBytes']),
       'recentOffers': [
         for (var index = 0; index < window.length; index++)
           _offer(index + 1, window[index], now),
       ],
     };
+  }
+
+  /// Fix 3: native journal lines as structured entries. Offer ids become
+  /// per-export aliases (o1, o2, …) so events of one offer stay correlated
+  /// without exporting the id; times become ISO strings; any value that
+  /// still looks like personal data is dropped.
+  static List<Map<String, Object?>> _journal(Object? raw) {
+    if (raw is! List) return const [];
+    final aliases = <String, String>{};
+    final entries = <Map<String, Object?>>[];
+    for (final line in raw.take(100)) {
+      if (line is! String) continue;
+      Object? decoded;
+      try {
+        decoded = jsonDecode(line);
+      } on FormatException {
+        continue;
+      }
+      if (decoded is! Map) continue;
+      final entry = <String, Object?>{};
+      final at = decoded['t'];
+      if (at is int) {
+        entry['at'] = DateTime.fromMillisecondsSinceEpoch(at, isUtc: true)
+            .toIso8601String();
+      }
+      final id = decoded['id'];
+      if (id is String) {
+        entry['offer'] = aliases.putIfAbsent(id, () => 'o${aliases.length + 1}');
+      }
+      for (final MapEntry(:key, :value) in decoded.entries) {
+        if (key == 't' || key == 'id' || key is! String) continue;
+        if (value is! String && value is! num) continue;
+        final text = '$value';
+        if (DiagnosticsRedactor.findLeaks('"$text"').isNotEmpty) continue;
+        entry[key] = value;
+      }
+      entries.add(entry);
+    }
+    return entries;
   }
 
   static String encode(Map<String, Object?> export) =>

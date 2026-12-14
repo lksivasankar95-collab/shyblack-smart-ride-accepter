@@ -661,7 +661,26 @@ class MainActivity : FlutterActivity() {
             "platforms" to platforms,
             "accessibilityBound" to ShyBlackAccessibilityService.isBound(),
             "screenContext" to screenContextMap(),
-        ) + capabilityMap()
+        ) + capabilityMap() + eventJournalMap()
+    }
+
+    /**
+     * Fix 3: the newest critical journal lines (already sanitized: ids,
+     * numbers and enum codes only) for the Diagnostics export.
+     */
+    private fun eventJournalMap(): Map<String, Any?> = try {
+        val journal = com.shyblack.shyblack_smart_ride_accepter.database.EventJournal(
+            java.io.File(filesDir, com.shyblack.shyblack_smart_ride_accepter.database.EventJournal.DIRECTORY_NAME),
+            synchronous = true,
+        )
+        val critical = com.shyblack.shyblack_smart_ride_accepter.database.EventJournal.Tier.CRITICAL
+        mapOf(
+            "eventJournalCritical" to journal.tail(critical, EVENT_JOURNAL_EXPORT_LINES),
+            "eventJournalBytes" to journal.tierBytes(critical) +
+                journal.tierBytes(com.shyblack.shyblack_smart_ride_accepter.database.EventJournal.Tier.ROUTINE),
+        )
+    } catch (_: Exception) {
+        emptyMap()
     }
 
     /** Explicit monitoring state: ACTIVE only when every required component runs. */
@@ -789,6 +808,7 @@ class MainActivity : FlutterActivity() {
     }
 
     companion object {
+        private const val EVENT_JOURNAL_EXPORT_LINES = 100
         private const val CHANNEL_NAME = "com.shyblack.ride/control"
         private const val NOTIFICATION_PERMISSION_REQUEST = 9001
         private const val TEST_TAG = "ShyBlackAutoAcceptTest"

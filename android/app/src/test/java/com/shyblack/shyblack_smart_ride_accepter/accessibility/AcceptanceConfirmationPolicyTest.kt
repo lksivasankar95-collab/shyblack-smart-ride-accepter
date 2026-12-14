@@ -1,6 +1,8 @@
 package com.shyblack.shyblack_smart_ride_accepter.accessibility
 
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -48,5 +50,38 @@ class AcceptanceConfirmationPolicyTest {
                 "CONFIRM",
             ),
         )
+    }
+
+    // L3: Rapido 5.104 strings (from its own resources) name the phrase only.
+    @Test
+    fun `failure phrase names the fixed phrase not the screen text`() {
+        assertEquals(
+            "accepted by another",
+            AcceptanceConfirmationPolicy.failurePhrase(
+                "Sorry, this order was accepted by another captain. Rider A 4.9",
+            ),
+        )
+        assertEquals(
+            "no longer available",
+            AcceptanceConfirmationPolicy.failurePhrase("Order is no longer available"),
+        )
+        assertEquals(
+            "you missed",
+            AcceptanceConfirmationPolicy.failurePhrase("You missed the order!"),
+        )
+        assertNull(AcceptanceConfirmationPolicy.failurePhrase("Go to pickup  Message customer"))
+        assertNull(AcceptanceConfirmationPolicy.failurePhrase(""))
+    }
+
+    @Test
+    fun `isFailed still agrees with failurePhrase`() {
+        listOf(
+            "Sorry, this order was accepted by another captain",
+            "Offer expired",
+            "Go to pickup",
+            "",
+        ).forEach { text ->
+            assertEquals(AcceptanceConfirmationPolicy.failurePhrase(text) != null, AcceptanceConfirmationPolicy.isFailed(text))
+        }
     }
 }

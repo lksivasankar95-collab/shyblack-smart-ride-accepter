@@ -195,6 +195,9 @@ abstract final class OutcomeReasonText {
     'verify_confirmed': 'App screen changed to an accepted state',
     'verify_failed': 'App showed a failure — not accepted',
     'verify_unverified': 'No clear evidence either way',
+    // Fix 2 (2026-12-14): explicit result-check endings, never acceptance.
+    'verify_timeout': 'Result check timed out — acceptance not confirmed',
+    'verify_superseded': 'Result unknown — a newer offer was tapped during the check',
     'verify_still_offering': 'Offer still showing after the tap',
     'failed_action_node_package': 'Blocked: button belonged to another app',
     'failed_confirmation_stale': 'Blocked: confirmation screen went stale',
@@ -282,6 +285,10 @@ abstract final class AcceptanceMethodText {
   static const manualAfterTap =
       'Automatic tap sent, not confirmed — you reported accepting';
   static const noTap = 'No automatic tap — notification for manual action';
+  /// Fix 1: a failed row with no recorded stage or method (e.g. its native
+  /// detail was lost before Fix 1). Whether a tap was sent is unknown; the
+  /// sheet must not claim "No automatic tap".
+  static const notRecorded = 'Not recorded — tap evidence unavailable';
   static const none = 'None';
 
   static String of(RideOffer offer, {DateTime? now}) {
@@ -300,6 +307,16 @@ abstract final class AcceptanceMethodText {
       return automaticUnverified;
     }
     if (driverSaidAccepted) return manualReported;
+    if (evidenceMissingFor(offer)) return notRecorded;
     return offer.isEligible ? noTap : none;
   }
+
+  /// A native failure without any stage, reason or method: the History row
+  /// cannot say what happened (Fix 1, explicit unknown instead of a guess).
+  static bool evidenceMissingFor(RideOffer offer) =>
+      offer.acceptanceState == AcceptanceState.acceptanceFailed &&
+      offer.evidence.outcomeStage == null &&
+      offer.evidence.outcomeReason == null &&
+      offer.evidence.actionMethod == null &&
+      (offer.failureReason == null || offer.failureReason!.isEmpty);
 }

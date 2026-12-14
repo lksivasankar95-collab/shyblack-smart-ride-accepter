@@ -3,7 +3,11 @@ import '../entities/ride_offer.dart';
 import '../entities/ride_platform.dart';
 
 /// Result of applying a native acceptance-state event (H4).
-enum NativeStateApplyResult { applied, ignored, missing }
+///
+/// [detailMerged] (Fix 1, 2026-12-14): the row already had this state or a
+/// later one (it reached Flutter after the native state changed), so the
+/// state was left alone but the event's missing detail was recorded.
+enum NativeStateApplyResult { applied, detailMerged, ignored, missing }
 
 abstract class RideOfferRepository {
   Future<void> insert(RideOffer offer);
@@ -17,10 +21,14 @@ abstract class RideOfferRepository {
   /// replayed or older states are [NativeStateApplyResult.ignored].
   /// [detail] (Phase 2) carries the event's stage, reason, action method and
   /// verification evidence; only its non-null fields are written.
+  ///
+  /// [eventAt] is when the native event happened (epoch ms); it dates a
+  /// merged tap when the row arrived after the tap.
   Future<NativeStateApplyResult> applyNativeState({
     required String id,
     required AcceptanceState state,
     OutcomeEvidence? detail,
+    int? eventAt,
   });
 
   Future<List<RideOffer>> query({
