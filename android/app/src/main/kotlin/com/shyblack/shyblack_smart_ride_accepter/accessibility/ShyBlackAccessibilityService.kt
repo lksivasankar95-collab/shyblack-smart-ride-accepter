@@ -2379,6 +2379,14 @@ class ShyBlackAccessibilityService : AccessibilityService() {
             return
         }
         when {
+            // Ola only: step-by-step fallback chain (OlaAcceptStrategy).
+            // Uber and Rapido keep the single node click below.
+            actionNode != null && platform == RidePlatform.OLA -> executeOlaAccept(
+                node = actionNode,
+                label = actionLabel,
+                recordId = recordId,
+                timing = timing,
+            )
             actionNode != null -> executeAcceptAction(
                 actionNode = actionNode,
                 actionLabel = actionLabel,
@@ -3794,6 +3802,552 @@ class ShyBlackAccessibilityService : AccessibilityService() {
                 actionNode.recycle()
                 Log.w(TIMING_TAG, "Accept action execution failed", error)
             }
+        }
+    }
+
+    /** Ola fallback chain state (OlaAcceptStrategy). Main thread only. */
+    private class OlaChain(
+        val node: AccessibilityNodeInfo,
+        val label: String?,
+        val action: String,
+        val recordId: String,
+        val timing: AcceptTiming,
+        val plan: List<OlaAcceptStrategy.OlaAcceptStep>,
+        val startedAt: Long,
+        val offerWindowId: Int,
+    ) {
+        var firstExecutedAt = -1L
+        var lastExecutedAt = -1L
+        var stepsRun = 0
+        var finished = false
+        private var recycled = false
+        val anyRan: Boolean get() = stepsRun > 0
+
+        fun recycleOnce() {
+            if (recycled) return
+            recycled = true
+            try {
+                node.recycle()
+            } catch (_: Exception) {
+                // Already recycled by the platform.
+            }
+        }
+    }
+
+    /**
+     * Ola only: tries accept steps a–f one at a time (see [OlaAcceptStrategy]).
+     * Every step re-runs the whole dispatch gate first; the chain stops for
+     * good once the offer is confirmed, fails explicitly, or leaves the screen.
+     * The single-flight claim was taken by [dispatchRealAccept] and covers the
+     * whole chain, so no second chain can start for the same offer.
+     */
+    private fun executeOlaAccept(
+        node: AccessibilityNodeInfo,
+        label: String?,
+        recordId: String,
+        timing: AcceptTiming,
+    ) {
+        // Compliance hard stop (see executeAcceptAction).
+        if (!ComplianceGate.PLATFORM_ACCEPTANCE_AUTHORIZED) {
+            recordDispatchBlocked(recordId, ComplianceGate.BLOCKED_REASON)
+            node.recycle()
+            return
+        }
+        handler.postAtFrontOfQueue {
+            val chain = try {
+                val swipe = OlaAcceptStrategy.isSwipeLabel(label, node.text, node.contentDescription)
+                OlaChain(
+                    node = node,
+                    label = label,
+                    action = olaActionLabel(label),
+                    recordId = recordId,
+                    timing = timing,
+                    plan = OlaAcceptStrategy.plan(swipe),
+                    startedAt = SystemClock.elapsedRealtime(),
+                    offerWindowId = node.windowId,
+                ).also {
+                    timingLog("ola-accept-start offerId=$recordId swipe=$swipe " +
+                        "plan=${it.plan.joinToString(",") { step -> step.wireName }}",
+                    )
+                }
+            } catch (error: Exception) {
+                Log.w(TIMING_TAG, "ola-accept-start-failed offerId=$recordId", error)
+                node.recycle()
+                recordDispatchBlocked(recordId, "failed_ola_chain_setup")
+                return@postAtFrontOfQueue
+            }
+            runOlaStep(chain, 0)
+        }
+    }
+
+    private fun olaActionLabel(label: String?): String {
+        val upper = label?.uppercase().orEmpty()
+        return when {
+            "ACCEPT" in upper -> "ACCEPT"
+            "CONFIRM" in upper -> "CONFIRM"
+            else -> normalizeActionLabel(label)
+        }
+    }
+
+    /** Service gone: drop the chain silently (nothing may be recorded or tapped). */
+    private fun olaAbortIfDestroyed(chain: OlaChain): Boolean {
+        if (!destroyed) return false
+        chain.finished = true
+        chain.recycleOnce()
+        return true
+    }
+
+    private fun olaWorker(recordId: String, block: () -> Unit) {
+        try {
+            worker.execute(block)
+        } catch (_: java.util.concurrent.RejectedExecutionException) {
+            timingLog("ola-accept-dropped offerId=$recordId reason=service_stopping")
+        }
+    }
+
+    private fun runOlaStep(chain: OlaChain, index: Int) {
+        if (chain.finished || olaAbortIfDestroyed(chain)) return
+        val step = chain.plan[index]
+        try {
+            val gate = olaGateFailure(chain, step)
+            if (gate != null) {
+                stopOlaOnGate(chain, index, step, gate)
+                return
+            }
+            if (step == OlaAcceptStrategy.OlaAcceptStep.RETRY_TAP_AND_CLICK) {
+                // Step f waits first, then re-runs the gate: the screen may have changed.
+                handler.postDelayed({
+                    if (chain.finished || olaAbortIfDestroyed(chain)) return@postDelayed
+                    try {
+                        val again = olaGateFailure(chain, step)
+                        if (again != null) {
+                            stopOlaOnGate(chain, index, step, again)
+                        } else {
+                            afterOlaStep(chain, index, step, performOlaStep(chain, step))
+                        }
+                    } catch (error: Exception) {
+                        failOlaChain(chain, step, error)
+                    }
+                }, OlaAcceptStrategy.RETRY_DELAY_MS)
+                return
+            }
+            afterOlaStep(chain, index, step, performOlaStep(chain, step))
+        } catch (error: Exception) {
+            failOlaChain(chain, step, error)
+        }
+    }
+
+    /**
+     * The full pre-dispatch gate, re-run before every Ola step. Returns the
+     * block reason, or null when the step may run. Main thread.
+     */
+    private fun olaGateFailure(chain: OlaChain, step: OlaAcceptStrategy.OlaAcceptStep): String? {
+        val platform = RidePlatform.OLA
+        if (!ComplianceGate.PLATFORM_ACCEPTANCE_AUTHORIZED) return ComplianceGate.BLOCKED_REASON
+        if (!isDispatchAuthorized(store.loadSettings(), platform)) return "failed_dispatch_not_authorized"
+        if (phoneCallBlocks()) return CallSafetyPolicy.BLOCK_REASON
+        val activePackage = activeWindowPackage()
+        if (DispatchAuthorizationPolicy.foregroundConflicts(activePackage, platform)) {
+            return "failed_foreground_platform_conflict:$activePackage"
+        }
+        val node = chain.node
+        if (!node.refresh()) return "failed_stale_action_node"
+        val nodePackage = node.packageName?.toString()
+        if (!DispatchAuthorizationPolicy.nodeMatchesPlatform(nodePackage, platform)) {
+            return "failed_action_node_package:$nodePackage"
+        }
+        if (!node.isVisibleToUser || !node.isEnabled) return "failed_node_not_actionable"
+        if (step.requiresClickableNode && !node.isClickable) return "failed_node_not_actionable"
+        if (node.windowId != chain.offerWindowId) return "failed_stale_offer_window"
+        val label = ActionLabelPolicy.labelForNode(
+            node.text?.toString(),
+            node.contentDescription?.toString(),
+            MAX_ACTION_LABEL_LENGTH,
+        ) ?: chain.label?.takeIf { clickableAncestorStillLabelled(node) }
+        if (label == null) return "failed_action_label_stale"
+        if (step.isGesture) {
+            val bounds = Rect().also { node.getBoundsInScreen(it) }
+            if (!OlaAcceptStrategy.usableBounds(bounds.left, bounds.top, bounds.right, bounds.bottom)) {
+                return "failed_node_bounds_empty"
+            }
+            val windows = currentDispatchWindows()
+            val points = OlaAcceptStrategy.gesturePoints(step, bounds.left, bounds.top, bounds.right, bounds.bottom)
+            if (points.any { point ->
+                    !DispatchAuthorizationPolicy.gestureWindowStillPresent(
+                        windows = windows,
+                        platform = platform,
+                        targetWindowId = node.windowId,
+                        x = point.x,
+                        y = point.y,
+                    )
+                }
+            ) {
+                return "failed_stale_offer_window"
+            }
+        }
+        return null
+    }
+
+    private fun stopOlaOnGate(
+        chain: OlaChain,
+        index: Int,
+        step: OlaAcceptStrategy.OlaAcceptStep,
+        reason: String,
+    ) {
+        timingLog("ola-accept-step offerId=${chain.recordId} step=${step.wireName} index=$index " +
+            "ran=false gate=${StateEventDetail.sanitize(reason)}",
+        )
+        olaWorker(chain.recordId) {
+            store.recordAcceptanceAttempt(
+                attemptedAt = System.currentTimeMillis(),
+                verification = "ola_gate_blocked:$reason ola_step=${step.wireName}",
+            )
+        }
+        if (!chain.anyRan) {
+            // Nothing was tapped: a pre-tap block, recorded like every other path.
+            chain.finished = true
+            chain.recycleOnce()
+            timingLog("ola-accept-finish offerId=${chain.recordId} result=blocked " +
+                "reason=${StateEventDetail.sanitize(reason)} lastStep=${step.wireName} stepsRun=0 " +
+                "elapsedMs=${SystemClock.elapsedRealtime() - chain.startedAt}",
+            )
+            recordDispatchBlocked(chain.recordId, reason)
+            return
+        }
+        // A step already reached Ola: the gate failing now usually means the
+        // offer card closed. Never tap again; let the result check decide.
+        finishOla(
+            chain, step,
+            OlaAcceptStrategy.Decision.StopUnverified("ola_gate_after_tap:$reason"),
+            OlaAcceptStrategy.StepOutcome.OFFER_GONE,
+            windowCount = 0,
+        )
+    }
+
+    /** Runs one step. True when the action was delivered (not proof of acceptance). */
+    private fun performOlaStep(chain: OlaChain, step: OlaAcceptStrategy.OlaAcceptStep): Boolean {
+        val node = chain.node
+        return when (step) {
+            OlaAcceptStrategy.OlaAcceptStep.NODE_CLICK ->
+                node.performAction(AccessibilityNodeInfo.ACTION_CLICK)
+            OlaAcceptStrategy.OlaAcceptStep.FOCUS_SELECT_CLICK -> {
+                val focused = node.performAction(AccessibilityNodeInfo.ACTION_FOCUS)
+                val selected = node.performAction(AccessibilityNodeInfo.ACTION_SELECT)
+                val clicked = node.performAction(AccessibilityNodeInfo.ACTION_CLICK)
+                timingLog("ola-accept-step-detail offerId=${chain.recordId} step=${step.wireName} " +
+                    "focus=$focused select=$selected click=$clicked",
+                )
+                clicked
+            }
+            OlaAcceptStrategy.OlaAcceptStep.PARENT_CLICK -> clickOlaParent(chain, node)
+            OlaAcceptStrategy.OlaAcceptStep.CENTER_TAP,
+            OlaAcceptStrategy.OlaAcceptStep.SWIPE -> olaGesture(chain, step, node)
+            OlaAcceptStrategy.OlaAcceptStep.RETRY_TAP_AND_CLICK -> {
+                val tapped = olaGesture(chain, step, node)
+                val clicked = node.performAction(AccessibilityNodeInfo.ACTION_CLICK)
+                timingLog("ola-accept-step-detail offerId=${chain.recordId} step=${step.wireName} " +
+                    "tap=$tapped click=$clicked",
+                )
+                tapped || clicked
+            }
+        }
+    }
+
+    /**
+     * Step c: ACTION_CLICK on the nearest clickable ancestor, at most
+     * [OlaAcceptStrategy.MAX_PARENT_LEVELS] levels up, that belongs to Ola,
+     * is visible and enabled, and contains the accept node. Every ancestor
+     * fetched is recycled.
+     */
+    private fun clickOlaParent(chain: OlaChain, node: AccessibilityNodeInfo): Boolean {
+        val nodeBounds = Rect().also { node.getBoundsInScreen(it) }
+        val fetched = mutableListOf<AccessibilityNodeInfo>()
+        try {
+            var current: AccessibilityNodeInfo? = node.parent
+            var depth = 1
+            while (current != null) {
+                val candidate: AccessibilityNodeInfo = current
+                fetched += candidate
+                if (depth > OlaAcceptStrategy.MAX_PARENT_LEVELS) break
+                val bounds = Rect().also { candidate.getBoundsInScreen(it) }
+                if (candidate.isClickable &&
+                    candidate.isVisibleToUser &&
+                    candidate.isEnabled &&
+                    DispatchAuthorizationPolicy.nodeMatchesPlatform(
+                        candidate.packageName?.toString(),
+                        RidePlatform.OLA,
+                    ) &&
+                    bounds.contains(nodeBounds)
+                ) {
+                    val clicked = candidate.performAction(AccessibilityNodeInfo.ACTION_CLICK)
+                    timingLog("ola-accept-step-detail offerId=${chain.recordId} " +
+                        "step=${OlaAcceptStrategy.OlaAcceptStep.PARENT_CLICK.wireName} " +
+                        "parentDepth=$depth click=$clicked",
+                    )
+                    return clicked
+                }
+                current = candidate.parent
+                depth++
+            }
+            return false
+        } finally {
+            fetched.forEach { parent ->
+                try {
+                    parent.recycle()
+                } catch (_: Exception) {
+                    // Already recycled.
+                }
+            }
+        }
+    }
+
+    /** Steps d, e, f: one tap or swipe inside the node bounds. True when dispatched. */
+    private fun olaGesture(
+        chain: OlaChain,
+        step: OlaAcceptStrategy.OlaAcceptStep,
+        node: AccessibilityNodeInfo,
+    ): Boolean {
+        val bounds = Rect().also { node.getBoundsInScreen(it) }
+        val points = OlaAcceptStrategy.gesturePoints(step, bounds.left, bounds.top, bounds.right, bounds.bottom)
+        if (points.isEmpty()) return false
+        val path = Path().apply {
+            moveTo(points.first().x.toFloat(), points.first().y.toFloat())
+            points.drop(1).forEach { lineTo(it.x.toFloat(), it.y.toFloat()) }
+        }
+        val gesture = GestureDescription.Builder()
+            .addStroke(GestureDescription.StrokeDescription(path, 0L, OlaAcceptStrategy.gestureDurationMs(step)))
+            .build()
+        return try {
+            dispatchGesture(
+                gesture,
+                object : GestureResultCallback() {
+                    override fun onCompleted(gestureDescription: GestureDescription?) {
+                        timingLog("ola-accept-gesture offerId=${chain.recordId} step=${step.wireName} result=completed")
+                    }
+
+                    override fun onCancelled(gestureDescription: GestureDescription?) {
+                        timingLog("ola-accept-gesture offerId=${chain.recordId} step=${step.wireName} result=cancelled")
+                    }
+                },
+                handler,
+            )
+        } catch (error: Exception) {
+            Log.w(TIMING_TAG, "ola-accept-gesture-exception offerId=${chain.recordId} step=${step.wireName}", error)
+            false
+        }
+    }
+
+    private fun afterOlaStep(
+        chain: OlaChain,
+        index: Int,
+        step: OlaAcceptStrategy.OlaAcceptStep,
+        ran: Boolean,
+    ) {
+        val now = SystemClock.elapsedRealtime()
+        val firstRun = ran && !chain.anyRan
+        if (ran) {
+            chain.stepsRun++
+            if (chain.firstExecutedAt < 0) chain.firstExecutedAt = now
+            chain.lastExecutedAt = now
+        }
+        timingLog("ola-accept-step offerId=${chain.recordId} step=${step.wireName} index=$index " +
+            "ran=$ran elapsedMs=${now - chain.startedAt}",
+        )
+        if (firstRun) {
+            timingLog("accept-dispatch offerId=${chain.recordId} action=${chain.action} path=ola_chain " +
+                "step=${step.wireName} ${chain.timing.describe(chain.startedAt, now)}",
+            )
+        }
+        val method = if (step.isGesture) ActionMethod.GESTURE else ActionMethod.NODE
+        val recordId = chain.recordId
+        val action = chain.action
+        olaWorker(recordId) {
+            if (firstRun) markActionClaim(recordId, true)
+            store.recordAcceptanceAttempt(
+                attemptedAt = System.currentTimeMillis(),
+                verification = "ola_step=${step.wireName} ran=$ran:$action",
+            )
+            if (ran) {
+                store.updatePendingAcceptanceState(
+                    recordId,
+                    AcceptanceLifecycle.ACTION_ATTEMPTED.wireName,
+                    StateEventDetail.dispatch(method, "ola_step=${step.wireName} started"),
+                )
+                store.updatePendingAcceptanceState(
+                    recordId,
+                    AcceptanceLifecycle.ACTION_EXECUTED.wireName,
+                    StateEventDetail.dispatch(method, "ola_step=${step.wireName} executed"),
+                )
+            }
+        }
+        if (ran) {
+            handler.postDelayed({ verifyOlaStep(chain, index, step) }, OlaAcceptStrategy.verifyWaitMs(step))
+        } else {
+            decideOla(chain, index, step, OlaAcceptStrategy.StepOutcome.NOT_RUN, windowCount = -1)
+        }
+    }
+
+    /** Reads the Ola windows after a step and decides the next move. Main thread. */
+    private fun verifyOlaStep(chain: OlaChain, index: Int, step: OlaAcceptStrategy.OlaAcceptStep) {
+        if (chain.finished || olaAbortIfDestroyed(chain)) return
+        try {
+            val captured = inspectRelevantWindows()
+            val olaRoots = captured.roots.filter { it.platform == RidePlatform.OLA }
+            val texts = olaRoots.map { it.text }
+            val confirmable = olaRoots.filter {
+                ConfirmationWindowPolicy.mayConfirm(
+                    windowId = it.windowId,
+                    offerWindowId = chain.offerWindowId,
+                    firstSeenAt = windowFirstSeen.firstSeenAt(it.windowId),
+                    actionAt = chain.firstExecutedAt,
+                )
+            }.map { it.text }
+            captured.roots.forEach { it.actionNode?.recycle() }
+            val classified = AcceptanceConfirmationPolicy.classify(RidePlatform.OLA, texts, chain.action, confirmable)
+            logFailurePhrase(chain.recordId, texts, "a11y")
+            val outcome = OlaAcceptStrategy.fromVerification(classified, olaRoots.size)
+            timingLog("ola-accept-verify offerId=${chain.recordId} step=${step.wireName} index=$index " +
+                "classified=$classified outcome=$outcome windows=${olaRoots.size} " +
+                "sinceStepMs=${SystemClock.elapsedRealtime() - chain.lastExecutedAt}",
+            )
+            decideOla(chain, index, step, outcome, olaRoots.size)
+        } catch (error: Exception) {
+            failOlaChain(chain, step, error)
+        }
+    }
+
+    private fun decideOla(
+        chain: OlaChain,
+        index: Int,
+        step: OlaAcceptStrategy.OlaAcceptStep,
+        outcome: OlaAcceptStrategy.StepOutcome,
+        windowCount: Int,
+    ) {
+        val elapsed = SystemClock.elapsedRealtime() - chain.startedAt
+        when (val decision = OlaAcceptStrategy.next(outcome, index, chain.plan.size, elapsed)) {
+            is OlaAcceptStrategy.Decision.RunNext -> runOlaStep(chain, decision.index)
+            else -> finishOla(chain, step, decision, outcome, windowCount)
+        }
+    }
+
+    private fun finishOla(
+        chain: OlaChain,
+        lastStep: OlaAcceptStrategy.OlaAcceptStep,
+        decision: OlaAcceptStrategy.Decision,
+        outcome: OlaAcceptStrategy.StepOutcome,
+        windowCount: Int,
+    ) {
+        if (chain.finished) return
+        chain.finished = true
+        chain.recycleOnce()
+        val now = SystemClock.elapsedRealtime()
+        val (result, reason) = when (decision) {
+            is OlaAcceptStrategy.Decision.StopConfirmed -> "confirmed" to decision.reason
+            is OlaAcceptStrategy.Decision.StopUnverified -> "unverified" to decision.reason
+            is OlaAcceptStrategy.Decision.StopFailed -> "failed" to decision.reason
+            is OlaAcceptStrategy.Decision.RunNext -> return
+        }
+        val detailReason = "$reason ola_step=${lastStep.wireName}"
+        timingLog("ola-accept-finish offerId=${chain.recordId} result=$result " +
+            "reason=${StateEventDetail.sanitize(reason)} lastStep=${lastStep.wireName} " +
+            "stepsRun=${chain.stepsRun} elapsedMs=${now - chain.startedAt}",
+        )
+        val recordId = chain.recordId
+        if (!chain.anyRan) {
+            // No step reached Ola: nothing was tapped (claim released as a pre-tap block).
+            recordDispatchBlocked(recordId, "failed_ola_no_step_ran:$reason")
+            return
+        }
+        val executedToObservedMs = now - chain.lastExecutedAt
+        when {
+            decision is OlaAcceptStrategy.Decision.StopConfirmed -> finalizeVerification(
+                AcceptanceConfirmationPolicy.Outcome.CONFIRMED, detailReason,
+                chain.action, recordId, RidePlatform.OLA, executedToObservedMs, chain.stepsRun,
+                windowCount, source = "a11y", learnUber = false,
+            )
+            // Explicit Ola failure text (expired / taken): same handling as the
+            // standard result check, which also ends the claim.
+            outcome == OlaAcceptStrategy.StepOutcome.PLATFORM_FAILED -> finalizeVerification(
+                AcceptanceConfirmationPolicy.Outcome.FAILED, detailReason,
+                chain.action, recordId, RidePlatform.OLA, executedToObservedMs, chain.stepsRun,
+                windowCount, source = "a11y", learnUber = false,
+            )
+            decision is OlaAcceptStrategy.Decision.StopFailed -> olaWorker(recordId) {
+                // Every step ran and the offer is still showing (or time ran out).
+                // The claim stays held so the same offer is never chained again.
+                heldActionClaims.remove(recordId)
+                store.updatePendingAcceptanceState(
+                    recordId,
+                    AcceptanceLifecycle.ACCEPTANCE_FAILED.wireName,
+                    StateEventDetail(
+                        stage = OutcomeStage.VERIFICATION,
+                        reason = StateEventDetail.sanitize(detailReason),
+                        verificationSource = "a11y",
+                        verificationResult = outcome.name,
+                        evidence = "stepsRun=${chain.stepsRun} executedToObservedMs=$executedToObservedMs",
+                    ),
+                )
+                store.recordAcceptanceAttempt(
+                    attemptedAt = System.currentTimeMillis(),
+                    verification = "ola_chain_failed:$detailReason",
+                )
+            }
+            else -> {
+                // Offer left the screen without a confirmation: unverified, never
+                // tapped again. The standard result check keeps watching and may
+                // still upgrade it to confirmed or failed (it never taps).
+                olaWorker(recordId) {
+                    store.updatePendingAcceptanceState(
+                        recordId,
+                        AcceptanceLifecycle.ACCEPTANCE_UNVERIFIED.wireName,
+                        StateEventDetail(
+                            stage = OutcomeStage.VERIFICATION,
+                            reason = StateEventDetail.sanitize(detailReason),
+                            verificationSource = "a11y",
+                            verificationResult = outcome.name,
+                            evidence = "stepsRun=${chain.stepsRun} executedToObservedMs=$executedToObservedMs",
+                        ),
+                    )
+                    store.recordAcceptanceAttempt(
+                        attemptedAt = System.currentTimeMillis(),
+                        verification = "ola_chain_unverified:$detailReason",
+                    )
+                }
+                val action = chain.action
+                val executedAt = chain.lastExecutedAt
+                val offerWindowId = chain.offerWindowId
+                handler.postDelayed({
+                    verifyAcceptAction(action, recordId, RidePlatform.OLA, executedAt, offerWindowId = offerWindowId)
+                }, ACCEPTANCE_VERIFY_DELAY_MS)
+            }
+        }
+    }
+
+    private fun failOlaChain(chain: OlaChain, step: OlaAcceptStrategy.OlaAcceptStep, error: Exception) {
+        if (chain.finished) return
+        chain.finished = true
+        chain.recycleOnce()
+        Log.w(TIMING_TAG, "ola-accept-exception offerId=${chain.recordId} step=${step.wireName}", error)
+        timingLog("ola-accept-finish offerId=${chain.recordId} result=exception " +
+            "error=${error.javaClass.simpleName} lastStep=${step.wireName} stepsRun=${chain.stepsRun}",
+        )
+        val recordId = chain.recordId
+        val anyRan = chain.anyRan
+        olaWorker(recordId) {
+            // Unknown whether the step reached Ola: keep holding the claim.
+            if (!anyRan) markActionClaim(recordId, false)
+            store.recordAcceptanceAttempt(
+                attemptedAt = System.currentTimeMillis(),
+                verification = "failed_exception:ola_step=${step.wireName}",
+            )
+            store.updatePendingAcceptanceState(
+                recordId,
+                AcceptanceLifecycle.ACCEPTANCE_FAILED.wireName,
+                StateEventDetail.dispatch(
+                    if (step.isGesture) ActionMethod.GESTURE else ActionMethod.NODE,
+                    "failed_exception ola_step=${step.wireName}",
+                ),
+            )
         }
     }
 
