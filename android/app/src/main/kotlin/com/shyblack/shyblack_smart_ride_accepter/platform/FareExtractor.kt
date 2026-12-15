@@ -135,7 +135,20 @@ object FareExtractor {
         platform.fareKeywords,
         allowMisreadRecovery,
         rejectMeasureAfterLineBreak = platform == RidePlatform.RAPIDO,
+        rateOnlyWhenAttached = platform == RidePlatform.OLA,
     )
+
+    /**
+     * OLA-1 (2026-12-15, real Ola card "₹149 | ₹31/km"): the ±14-char negative
+     * window around ₹149 reached the "/km" of the neighbouring rate, so both
+     * amounts scored negative and the offer was rejected ("—", 15%). With
+     * [rateOnlyWhenAttached] the rate keywords "/km" and "per km" penalise an
+     * amount only when the rate directly follows THAT amount. Every other
+     * negative keyword and the window are unchanged. Ola only, so Rapido and
+     * the generic extraction keep their exact behaviour.
+     */
+    private val rateKeywords = setOf("per km", "/km")
+    private val attachedRate = Regex("""^\s*(?:/|per)\s*(?:km|kms)\b""")
 
     /**
      * R2 (RAPIDO FIRST, 2026-12-12): on a Rapido card whose fare digits are
@@ -161,6 +174,7 @@ object FareExtractor {
         fareKeywords: List<String>,
         allowMisreadRecovery: Boolean = true,
         rejectMeasureAfterLineBreak: Boolean = false,
+        rateOnlyWhenAttached: Boolean = false,
     ): FareReading {
         if (text.isBlank()) {
             return FareReading(null, 0.0, "Empty screen text")
@@ -272,7 +286,14 @@ object FareExtractor {
             ) {
                 score += 1
             }
-            if (negativeKeywords.any { containsNegative(negativeContext, it) }) {
+            val negativeHit = negativeKeywords.any { keyword ->
+                if (rateOnlyWhenAttached && keyword in rateKeywords) {
+                    false
+                } else {
+                    containsNegative(negativeContext, keyword)
+                }
+            } || (rateOnlyWhenAttached && attachedRate.containsMatchIn(afterContext))
+            if (negativeHit) {
                 score -= 6
             }
             if (candidate.fare > 200000) {

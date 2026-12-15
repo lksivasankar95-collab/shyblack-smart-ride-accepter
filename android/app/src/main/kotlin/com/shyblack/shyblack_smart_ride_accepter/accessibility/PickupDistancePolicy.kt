@@ -96,6 +96,18 @@ object PickupDistancePolicy {
      */
     const val ZERO_KM_MAX_ETA_MIN = 3
 
+    /**
+     * OLA-2 (2026-12-15): Ola prints the ETA after the distance on the same
+     * row ("0 km · 1 mins"). allowZeroWithEtaAfter (Ola only) also limits pair
+     * inference to such rows. With it a zero is trusted when
+     * that row shows an ETA of at most [ZERO_KM_MAX_ETA_MIN] minutes right after
+     * the unit. Negative, unparsable or bare zeros stay invalid (fail closed).
+     */
+    private val etaAfterRegex = Regex(
+        """^\s*[·•|,\-–]?\s*\(?\s*([0-9]{1,2})\s*(?:min(?:ute)?s?|mins)\b""",
+        RegexOption.IGNORE_CASE,
+    )
+
     private data class DistanceMention(
         val value: Double?,
         val raw: String,
@@ -106,6 +118,8 @@ object PickupDistancePolicy {
         val hasPickupLabel: Boolean,
         val hasDropLabel: Boolean,
         val hasAwayCue: Boolean,
+        /** OLA-2: the row reads "<n> km · <m> mins" (ETA right after the unit). */
+        val hasEtaAfter: Boolean = false,
     )
 
     private enum class LabelKind {
@@ -146,6 +160,7 @@ object PickupDistancePolicy {
         extractedPickupDistance: String?,
         allowUnlabeledPairInference: Boolean = false,
         pickupRequired: Boolean = true,
+        allowZeroWithEtaAfter: Boolean = false,
     ): PickupDistanceResult {
         if (!pickupRequired) {
             return PickupDistanceResult(
@@ -162,7 +177,9 @@ object PickupDistancePolicy {
         // repaired row still has to pass the short-ETA zero-km rule.
         val repaired = repairZeroKmRows(text)
         if (repaired != text) {
-            return resolveResult(repaired, extractedPickupDistance, allowUnlabeledPairInference, pickupRequired)
+            return resolveResult(
+                repaired, extractedPickupDistance, allowUnlabeledPairInference, pickupRequired, allowZeroWithEtaAfter,
+            )
         }
 
         val extracted = extractedPickupDistance?.trim()
@@ -189,6 +206,7 @@ object PickupDistancePolicy {
                         text,
                         extractedPickupDistance = null,
                         allowUnlabeledPairInference = allowUnlabeledPairInference,
+                        allowZeroWithEtaAfter = allowZeroWithEtaAfter,
                     )
                     if (fromText.status == PickupDistanceStatus.KNOWN_DISTANCE) fromText else invalid
                 }
@@ -205,10 +223,10 @@ object PickupDistancePolicy {
         // Fast path: a distance on the same line as an explicit pickup label.
         val labeled = findLabeledPickup(text)
         if (labeled != null) {
-            return resultFromMatch(labeled, "text", text)
+            return resultFromMatch(labeled, "text", text, allowZeroWithEtaAfter)
         }
 
-        val mentions = collectDistances(text)
+        val mentions = collectDistances(text, allowZeroWithEtaAfter)
         val labeledMention = mentions.firstOrNull { it.hasPickupLabel && !it.isRate }
         if (labeledMention != null) {
             return resultFromMention(labeledMention, "text")
@@ -222,7 +240,9 @@ object PickupDistancePolicy {
         }
 
         if (allowUnlabeledPairInference) {
-            val inferred = inferUnlabeledPickup(mentions)
+            // Ola: only its own "<n> km · <m> mins" route rows form the pair, so
+            // bare unlabelled distances on an Ola screen still fail closed.
+            val inferred = inferUnlabeledPickup(mentions, requireEtaRows = allowZeroWithEtaAfter)
             if (inferred != null) {
                 return resultFromMention(inferred, "pair_order")
             }
@@ -269,11 +289,21 @@ object PickupDistancePolicy {
         return null
     }
 
-    private fun resultFromMatch(match: MatchResult, source: String, text: String): PickupDistanceResult {
+    private fun resultFromMatch(
+        match: MatchResult,
+        source: String,
+        text: String,
+        allowZeroWithEtaAfter: Boolean = false,
+    ): PickupDistanceResult {
         val raw = match.value.trim().take(MAX_RAW_TEXT)
         val amount = match.groups[1]
         val parsed = toPositiveKm(match.groupValues[1])
             ?: amount?.let { zeroKmWithShortEta(it.value, text, it.range.first) }
+            ?: if (allowZeroWithEtaAfter && amount != null) {
+                zeroKmWithShortEtaAfter(amount.value, text, match.range.last + 1)
+            } else {
+                null
+            }
         return if (parsed != null) {
             PickupDistanceResult(
                 distanceKm = parsed,
@@ -315,7 +345,7 @@ object PickupDistancePolicy {
         }
     }
 
-    private fun collectDistances(text: String): List<DistanceMention> {
+    private fun collectDistances(text: String, allowZeroWithEtaAfter: Boolean = false): List<DistanceMention> {
         val mentions = mutableListOf<DistanceMention>()
         for (match in valueRegex.findAll(text)) {
             val start = match.range.first
@@ -338,6 +368,7 @@ object PickupDistancePolicy {
                 else -> labelKind(previousText)
             }
             val hasAwayCue = awayRegex.containsMatchIn(sameLineAfter)
+            val hasEtaAfter = etaAfterRegex.containsMatchIn(sameLineAfter)
             val snippet = text.substring(
                 (start - SNIPPET_BEFORE).coerceAtLeast(0),
                 (end + SNIPPET_AFTER).coerceAtMost(text.length),
@@ -345,7 +376,12 @@ object PickupDistancePolicy {
             mentions.add(
                 DistanceMention(
                     value = toPositiveKm(match.groupValues[1])
-                        ?: zeroKmWithShortEta(match.groupValues[1], text, start),
+                        ?: zeroKmWithShortEta(match.groupValues[1], text, start)
+                        ?: if (allowZeroWithEtaAfter) {
+                            zeroKmWithShortEtaAfter(match.groupValues[1], text, end)
+                        } else {
+                            null
+                        },
                     raw = raw,
                     start = start,
                     end = end,
@@ -354,6 +390,7 @@ object PickupDistancePolicy {
                     hasPickupLabel = kind == LabelKind.PICKUP,
                     hasDropLabel = kind == LabelKind.DROP,
                     hasAwayCue = hasAwayCue,
+                    hasEtaAfter = hasEtaAfter,
                 ),
             )
         }
@@ -396,10 +433,13 @@ object PickupDistancePolicy {
      * Picks the first plausible pickup row when both route distances are
      * unlabelled. Explicit drop/trip rows and per-km rates are excluded.
      */
-    private fun inferUnlabeledPickup(mentions: List<DistanceMention>): DistanceMention? {
+    private fun inferUnlabeledPickup(
+        mentions: List<DistanceMention>,
+        requireEtaRows: Boolean = false,
+    ): DistanceMention? {
         // M5: order-based inference needs explicit pair evidence. A single
         // visible route distance may be the trip distance, so it is unknown.
-        val routeRows = mentions.filter { !it.isRate }
+        val routeRows = mentions.filter { !it.isRate && (!requireEtaRows || it.hasEtaAfter) }
         if (routeRows.size < 2) return null
         val candidate = routeRows.firstOrNull { !it.hasDropLabel } ?: return null
         // The pickup row precedes the drop row; an unlabelled row that only
@@ -425,6 +465,16 @@ object PickupDistancePolicy {
         val lineStart = text.lastIndexOf('\n', amountStart - 1).let { if (it < 0) 0 else it + 1 }
         val before = text.substring(lineStart, amountStart)
         val eta = etaBeforeRegex.find(before)?.groupValues?.get(1)?.toIntOrNull() ?: return null
+        return if (eta in 0..ZERO_KM_MAX_ETA_MIN) 0.0 else null
+    }
+
+    /** OLA-2: 0.0 for an exact zero followed on its row by an ETA ≤ [ZERO_KM_MAX_ETA_MIN] min. */
+    private fun zeroKmWithShortEtaAfter(raw: String, text: String, unitEnd: Int): Double? {
+        val value = raw.replace(',', '.').toDoubleOrNull() ?: return null
+        if (value != 0.0 || unitEnd < 0 || unitEnd > text.length) return null
+        val lineEnd = text.indexOf('\n', unitEnd).let { if (it < 0) text.length else it }
+        val after = text.substring(unitEnd, lineEnd)
+        val eta = etaAfterRegex.find(after)?.groupValues?.get(1)?.toIntOrNull() ?: return null
         return if (eta in 0..ZERO_KM_MAX_ETA_MIN) 0.0 else null
     }
 

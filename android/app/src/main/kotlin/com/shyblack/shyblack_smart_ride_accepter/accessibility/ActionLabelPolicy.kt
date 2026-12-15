@@ -35,11 +35,22 @@ object ActionLabelPolicy {
         "swipe to accept" to "CONFIRM",
     )
 
+    /** "accept in 6", "accept in 12", "accept in 6s" / "6 sec" (normalised text). */
+    private val COUNTDOWN_ACCEPT = Regex("""^accept in [0-9]{1,2}(?: ?s(?:ec|ecs)?)?$""")
+
     private val NEGATIVE_WORDS = setOf(
         "cancel", "cancellation", "decline", "reject", "skip", "ignore", "not",
         "dont", "don't", "no", "later", "offline", "close", "back", "report",
         "dismiss", "stop", "end", "pass",
     )
+
+    /**
+     * OLA-6 (2026-12-15): "ACCEPT IN n" is Ola's button while it is still
+     * disabled (REAL DEVICE probe 07:42:55/07:53:41: enabled=false). A node
+     * target is checked for isEnabled before any tap; a screenshot (OCR) target
+     * cannot be, so OCR must never tap a countdown label.
+     */
+    fun isCountdownLabel(candidate: String): Boolean = COUNTDOWN_ACCEPT.matches(normalize(candidate.trim()))
 
     fun labelFor(candidate: String, maxLength: Int = 24): String? {
         val trimmed = candidate.trim()
@@ -48,6 +59,8 @@ object ActionLabelPolicy {
         if (normalized.isEmpty()) return null
         if (isNegative(normalized)) return null
         ALLOWED_CONTROL_LABELS[normalized]?.let { return it }
+        // OLA-3 (2026-12-15): Ola's accept button counts down, "ACCEPT IN 6".
+        if (COUNTDOWN_ACCEPT.matches(normalized)) return "CONFIRM"
         if (normalized.split(' ').any { it == TAMIL_ACCEPT }) {
             return if (normalized == TAMIL_ACCEPT) "CONFIRM" else null
         }

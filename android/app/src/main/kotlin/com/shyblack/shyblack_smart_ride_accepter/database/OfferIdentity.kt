@@ -12,6 +12,10 @@ import com.shyblack.shyblack_smart_ride_accepter.ocr.TextNormalizer
 object OfferIdentity {
     private const val SEPARATOR = "\u001F"
     private const val NONE = "-"
+    private const val OLA_WIRE = "ola"
+
+    /** OLA-4: stable discriminator for every Ola card (fare and pickup still split offers). */
+    const val OLA_CARD_DISCRIMINATOR = "ola offer card"
 
     fun create(
         platform: String,
@@ -79,7 +83,14 @@ object OfferIdentity {
             pickupAddress = uber?.pickupAddress,
             dropAddress = uber?.dropAddress,
             earningPerKm = uber?.earningPerKm,
-            actionLabel = if (uber != null) uber.actionLabel else resolvedActionLabel,
+            actionLabel = when {
+                uber != null -> uber.actionLabel
+                // OLA-4: one Ola card is one offer whether or not its accept
+                // button was found on this read (REAL DEVICE 06:55: a button-less
+                // first read had key "" and its later read became a second row).
+                platform.equals(OLA_WIRE, ignoreCase = true) -> OLA_CARD_DISCRIMINATOR
+                else -> resolvedActionLabel
+            },
             premiumAmount = uber?.premiumAmount,
         ),
     )

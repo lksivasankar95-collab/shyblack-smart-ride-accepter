@@ -66,6 +66,19 @@ class ShyBlackAccessibilityService : AccessibilityService() {
     // receives offers and sends taps. One thread, one pending read per check.
     private val verifyThread = HandlerThread("shyblack-verify").also { it.start() }
     private val verifyHandler = Handler(verifyThread.looper)
+
+    /**
+     * SP2 (2026-12-15): the pre-tap re-validation and the tap itself run here,
+     * not on the main thread. REAL DEVICE 07:43:01 (1.0.19): a queued tap
+     * waited 74 ms behind a window read already running on the main thread;
+     * postAtFrontOfQueue cannot pre-empt a running message. Every check is
+     * unchanged; verification and later Ola steps still run on the main thread.
+     */
+    private val dispatchThread = HandlerThread(
+        "shyblack-dispatch",
+        android.os.Process.THREAD_PRIORITY_URGENT_DISPLAY,
+    ).also { it.start() }
+    private val dispatchHandler = Handler(dispatchThread.looper)
     private val verificationSessions = VerificationSessions()
 
     // Fix 2 crash guard: set first in onDestroy. A read already running on
@@ -102,6 +115,9 @@ class ShyBlackAccessibilityService : AccessibilityService() {
      * attempt's end (pre-tap block, delivered tap, verification) can update or
      * release exactly that claim and never another attempt's.
      */
+    /** OLA-4: approved Ola records still waiting for a read that finds the accept button. */
+    private val olaAwaitingTarget: MutableSet<String> = java.util.concurrent.ConcurrentHashMap.newKeySet()
+
     private val heldActionClaims =
         java.util.concurrent.ConcurrentHashMap<String, Pair<OfferActionKey, String>>()
     private val cadence = DetectionCadence(
@@ -449,6 +465,8 @@ class ShyBlackAccessibilityService : AccessibilityService() {
         handler.removeCallbacksAndMessages(null)
         verifyHandler.removeCallbacksAndMessages(null)
         verifyThread.quitSafely()
+        dispatchHandler.removeCallbacksAndMessages(null)
+        dispatchThread.quitSafely()
         verificationSessions.clear()
         secureExit = null
         textRecognizer?.close()
@@ -636,6 +654,7 @@ class ShyBlackAccessibilityService : AccessibilityService() {
         if (guard.isExpired(eventAt, SystemClock.elapsedRealtime())) return
 
         val inspectionStart = SystemClock.elapsedRealtime()
+        val captureQueueMs = inspectionStart - eventAt
         val captured = inspectRelevantWindows()
         val inspectionMs = SystemClock.elapsedRealtime() - inspectionStart
         if (inspectionMs >= SLOW_INSPECTION_LOG_MS) {
@@ -736,6 +755,17 @@ class ShyBlackAccessibilityService : AccessibilityService() {
 
             val identifiedAt = SystemClock.elapsedRealtime()
             val deliveryMs = if (trigger == "event") scheduledEventDeliveryMs else -1L
+            // SP1: per-stage split of eventToIdentifiedMs (numbers only).
+            if (trigger == "event" && captureStagesLimiter.allow(rootSnapshot.windowId, identifiedAt)) {
+                Log.i(
+                    TIMING_TAG,
+                    "capture-stages platform=${detectedPlatform.wireName} windowId=${rootSnapshot.windowId} " +
+                        "eventToIdentifiedMs=${identifiedAt - eventAt} queueMs=$captureQueueMs " +
+                        "inspectionMs=$inspectionMs ${lastInspectionStages.describe()} " +
+                        "afterInspectionMs=${identifiedAt - inspectionStart - inspectionMs} " +
+                        "target=${rootSnapshot.actionNode != null}",
+                )
+            }
             if (settings.automaticAcceptanceEnabled && !settings.autoAcceptTestMode) {
                 // Pure parsing (no I/O); decides whether OCR must supply the
                 // missing accept target or pickup distance first.
@@ -1303,6 +1333,8 @@ class ShyBlackAccessibilityService : AccessibilityService() {
                 if (raw.isEmpty() || raw.length > MAX_ACTION_LABEL_LENGTH) {
                     return@mapNotNull null
                 }
+                // OLA-6: a countdown button is disabled; OCR cannot see that.
+                if (ActionLabelPolicy.isCountdownLabel(raw)) return@mapNotNull null
                 val label = actionLabelFor(raw) ?: return@mapNotNull null
                 val box = line.boundingBox ?: return@mapNotNull null
                 if (box.width() < MIN_ACTION_TARGET_WIDTH ||
@@ -1623,6 +1655,21 @@ class ShyBlackAccessibilityService : AccessibilityService() {
             abandon()
             return
         }
+        // OLA-4 (Ola only): a fare-less read (typically OCR) of the card whose
+        // fare-bearing read was just recorded is not a new offer. Fail-safe:
+        // it could never be accepted; only the false "rejected" row is dropped.
+        if (platform == RidePlatform.OLA &&
+            store.isOlaRepeatFarelessFrame(reading.farePaise, pickupDistanceKm, now)
+        ) {
+            store.recordDuplicatePrevented()
+            Log.i(
+                DIAG_TAG,
+                "ola-fareless-frame-skipped pickupKm=$pickupDistanceKm " +
+                    "confidence=${reading.confidence} ocr=$ocrSource",
+            )
+            abandon()
+            return
+        }
         // F2 (Rapido only): a fare-less frame no recent offer explains may be
         // the opening frame of a card whose fare is not drawn yet. Hold it;
         // when released, drop it if its card's fare-bearing frame was seen,
@@ -1785,6 +1832,15 @@ class ShyBlackAccessibilityService : AccessibilityService() {
         )
         val gateResult = AutoAcceptPolicy.safetyGateResult(autoAccept)
         val dispatchResult = AutoAcceptPolicy.dispatchResult(autoAccept, hasActionTarget)
+        // OLA-4: approved but the accept button is not readable yet.
+        val olaAwaitingButton = OlaOfferFramePolicy.awaitingActionTarget(
+            platform = platform,
+            testMode = testMode,
+            eligibility = eligibility,
+            decision = autoAccept,
+            hasActionTarget = hasActionTarget,
+            offerExpired = offerExpired,
+        )
         // Phase 2: report why the decision came out this way (reporting only;
         // reads the decision above, changes nothing).
         val decisionCode = DecisionReason.code(
@@ -1869,6 +1925,8 @@ class ShyBlackAccessibilityService : AccessibilityService() {
                         "claimed=${originalId != null}",
                 )
                 if (originalId != null) {
+                    // OLA-4: the button was found; the fallback block must not fire.
+                    olaAwaitingTarget.remove(originalId)
                     store.recordDuplicatePrevented()
                     store.updatePendingAcceptanceState(
                         originalId,
@@ -2039,7 +2097,7 @@ class ShyBlackAccessibilityService : AccessibilityService() {
                         autoAccept
                     },
                     offerExpired = offerExpired,
-                ),
+                ) || olaAwaitingButton,
             )
         }
         val persistedAt = SystemClock.elapsedRealtime()
@@ -2079,6 +2137,9 @@ class ShyBlackAccessibilityService : AccessibilityService() {
             ) && notifiedPaise != null
         ) {
             val notificationId = OfferNotificationPolicy.notificationId(record.dedupeKey, record.id)
+            val tapRequested = earlyDispatch ||
+                (AcceptancePipeline.dispatchOutcome(autoAccept, hasActionTarget)?.realDispatch == true &&
+                    hasActionTarget)
             val status = if (!settings.notificationsEnabled) {
                 OfferNotificationPolicy.Status.DISABLED_IN_SETTINGS
             } else {
@@ -2098,12 +2159,13 @@ class ShyBlackAccessibilityService : AccessibilityService() {
                             switchOn = platformProductionEnabled,
                             entitled = EntitlementGate.isValid(this),
                         ),
-                        tapRequested = earlyDispatch ||
-                            (AcceptancePipeline.dispatchOutcome(autoAccept, hasActionTarget)?.realDispatch == true &&
-                                hasActionTarget),
+                        tapRequested = tapRequested,
                         platformIgnoresTaps = !uberTapsAllowed(platform),
                         platformName = platform.displayName,
+                        awaitingButton = olaAwaitingButton,
                     ),
+                    // OLA-5: no banner over the Ola card while ShyBlack is tapping it.
+                    noHeadsUp = OlaOfferFramePolicy.quietAlert(platform, tapRequested, olaAwaitingButton),
                 )
             }
             if (status == OfferNotificationPolicy.Status.POSTED) {
@@ -2166,7 +2228,14 @@ class ShyBlackAccessibilityService : AccessibilityService() {
                     attemptedAt = System.currentTimeMillis(),
                     verification = "${outcome.reason} target=$target",
                 )
-                if (persisted) {
+                if (persisted && olaAwaitingButton) {
+                    // OLA-4: keep the row open for a later read of the same card
+                    // that finds the button (one History row per Ola popup).
+                    olaAwaitingTarget.add(record.id)
+                    timingLog("ola-awaiting-target offerId=${record.id} waitMs=${OlaOfferFramePolicy.TARGET_WAIT_MS}")
+                    probeOlaButton(record.id)
+                    scheduleOlaTargetFallback(record.id, outcome.state, outcome.reason)
+                } else if (persisted) {
                     store.updatePendingAcceptanceState(
                         record.id,
                         outcome.state.wireName,
@@ -2327,6 +2396,96 @@ class ShyBlackAccessibilityService : AccessibilityService() {
                 "queuedToStartMs=${dispatchStartAt - dispatchQueuedAt} " +
                 "startToExecutedMs=${executedAt - dispatchStartAt} " +
                 "eventToExecutedMs=${executedAt - eventAt}"
+    }
+
+    /**
+     * OLA-4: if no later read of the card found the accept button, record the
+     * original outcome (actionBlocked, no_action_target) exactly as before.
+     */
+    /**
+     * OLA-5 diagnostics: how Ola's accept button appears in the accessibility
+     * tree when no accept target was found. Privacy: only nodes whose text or
+     * description mentions "accept"; their text is logged only when it is a
+     * short button-like string (letters, spaces, up to 3 digits). Never
+     * addresses, names or other screen text.
+     */
+    private fun probeOlaButton(recordId: String) {
+        try {
+            var scanned = 0
+            var clickable = 0
+            var clickableNoText = 0
+            val found = mutableListOf<String>()
+            for (window in windows.orEmpty()) {
+                val root = try { window.root } catch (_: Exception) { null }
+                try {
+                    if (root == null ||
+                        RidePlatform.fromPackage(root.packageName?.toString()) != RidePlatform.OLA
+                    ) {
+                        continue
+                    }
+                    val stack = ArrayDeque<Pair<AccessibilityNodeInfo, Int>>()
+                    stack.addLast(root to 0)
+                    while (stack.isNotEmpty() && scanned < OLA_PROBE_MAX_NODES) {
+                        val (node, depth) = stack.removeLast()
+                        scanned++
+                        val text = node.text?.toString().orEmpty()
+                        val desc = node.contentDescription?.toString().orEmpty()
+                        if (node.isClickable) {
+                            clickable++
+                            if (text.isBlank() && desc.isBlank()) clickableNoText++
+                        }
+                        val mentionsAccept = text.contains("accept", ignoreCase = true) ||
+                            desc.contains("accept", ignoreCase = true)
+                        if (mentionsAccept && found.size < 6) {
+                            val r = Rect().also { node.getBoundsInScreen(it) }
+                            found += "{cls=${node.className?.toString()?.substringAfterLast('.')} " +
+                                "text=${OlaOfferFramePolicy.safeButtonText(text)} " +
+                                "desc=${OlaOfferFramePolicy.safeButtonText(desc)} " +
+                                "label=${ActionLabelPolicy.labelForNode(text, desc, MAX_ACTION_LABEL_LENGTH)} " +
+                                "clickable=${node.isClickable} enabled=${node.isEnabled} " +
+                                "visible=${node.isVisibleToUser} depth=$depth children=${node.childCount} " +
+                                "w=${r.width()} h=${r.height()} parentClickable=${node.parent?.isClickable}}"
+                        }
+                        for (i in 0 until node.childCount) {
+                            node.getChild(i)?.let { stack.addLast(it to depth + 1) }
+                        }
+                    }
+                } finally {
+                    root?.recycle()
+                }
+            }
+            diagJournalLog(
+                "ola-button-probe offerId=$recordId scanned=$scanned clickable=$clickable " +
+                    "clickableNoText=$clickableNoText acceptNodes=${found.size} ${found.joinToString(" ")}",
+            )
+        } catch (error: Exception) {
+            Log.w(DIAG_TAG, "ola-button-probe failed offerId=$recordId ${error.javaClass.simpleName}")
+        }
+    }
+
+    private fun scheduleOlaTargetFallback(recordId: String, state: AcceptanceLifecycle, reason: String) {
+        handler.postDelayed({
+            if (destroyed || !olaAwaitingTarget.remove(recordId)) return@postDelayed
+            timingLog("ola-awaiting-target-expired offerId=$recordId reason=$reason")
+            try {
+                worker.execute {
+                    store.updatePendingAcceptanceState(
+                        recordId,
+                        state.wireName,
+                        StateEventDetail(
+                            stage = if (state == AcceptanceLifecycle.ACTION_BLOCKED) {
+                                OutcomeStage.DISPATCH_BLOCKED
+                            } else {
+                                OutcomeStage.DECISION
+                            },
+                            reason = StateEventDetail.sanitize(reason),
+                        ),
+                    )
+                }
+            } catch (_: java.util.concurrent.RejectedExecutionException) {
+                // Service stopping: the row keeps its last durable state.
+            }
+        }, OlaOfferFramePolicy.TARGET_WAIT_MS)
     }
 
     private fun dispatchRealAccept(
@@ -3053,7 +3212,42 @@ class ShyBlackAccessibilityService : AccessibilityService() {
         val failureReason: String?,
     )
 
+    /**
+     * SP1 (2026-12-15, diagnostics only): where one window inspection spends
+     * its time. Main thread only. Numbers only, never screen text.
+     */
+    private class InspectionStages {
+        var windowsMs = 0L
+        var windowCount = 0
+        var rootFetchMs = 0L
+        var rootCount = 0
+        var activeRootMs = 0L
+        var traverseMs = 0L
+        var rideRoots = 0
+
+        fun describe(): String =
+            "windowsMs=$windowsMs windows=$windowCount rootFetchMs=$rootFetchMs roots=$rootCount " +
+                "activeRootMs=$activeRootMs traverseMs=$traverseMs rideRoots=$rideRoots"
+    }
+
+    private var lastInspectionStages = InspectionStages()
+
+    /** SP1: at most one capture-stages line per window per 500 ms (logcat only, no disk). */
+    private class StageLogLimiter(private val intervalMs: Long = 500L) {
+        private val last = HashMap<Int, Long>()
+        fun allow(windowId: Int, now: Long): Boolean {
+            val prev = last[windowId]
+            if (prev != null && now - prev < intervalMs) return false
+            if (last.size > 16) last.clear()
+            last[windowId] = now
+            return true
+        }
+    }
+
+    private val captureStagesLimiter = StageLogLimiter()
+
     private fun inspectRelevantWindows(): WindowInspection {
+        val stages = InspectionStages().also { lastInspectionStages = it }
         val snapshots = mutableListOf<WindowSnapshot>()
         val candidates = mutableListOf<WindowCandidate>()
         val metadata = mutableListOf<WindowMeta>()
@@ -3065,7 +3259,10 @@ class ShyBlackAccessibilityService : AccessibilityService() {
         val visibleWindowIds = mutableSetOf<Int>()
 
         try {
+            val windowsStart = SystemClock.elapsedRealtime()
             val windows = getWindows()
+            stages.windowsMs = SystemClock.elapsedRealtime() - windowsStart
+            stages.windowCount = windows?.size ?: 0
             if (!windows.isNullOrEmpty()) {
                 for (window in windows) {
                     visibleWindowIds.add(window.id)
@@ -3075,12 +3272,15 @@ class ShyBlackAccessibilityService : AccessibilityService() {
                         } catch (_: Exception) {
                             null
                         }
+                        val rootStart = SystemClock.elapsedRealtime()
                         val root = try {
                             window.root
                         } catch (error: Exception) {
                             failureReason = "Window root unavailable: ${error.message}"
                             null
                         }
+                        stages.rootFetchMs += SystemClock.elapsedRealtime() - rootStart
+                        if (root != null) stages.rootCount++
                         // H1: the root's package wins. When the root is null
                         // the package comes from the system-populated
                         // AccessibilityEvent.packageName recorded for this
@@ -3216,12 +3416,14 @@ class ShyBlackAccessibilityService : AccessibilityService() {
             )
         }
 
+        val activeRootStart = SystemClock.elapsedRealtime()
         val activeRoot = try {
             rootInActiveWindow
         } catch (error: Exception) {
             failureReason = "Active window unavailable: ${error.message}"
             null
         }
+        stages.activeRootMs = SystemClock.elapsedRealtime() - activeRootStart
         // The active window is normally already in getWindows(); traversing
         // it twice doubles the work, so it is added only when missing.
         if (activeRoot != null) {
@@ -3271,6 +3473,8 @@ class ShyBlackAccessibilityService : AccessibilityService() {
                 var confirmAvailable = false
                 val actionCandidates =
                     mutableListOf<ActionTargetSelector.Candidate<AccessibilityNodeInfo>>()
+                val traverseStart = SystemClock.elapsedRealtime()
+                stages.rideRoots++
                 collectText(
                     root,
                     builder,
@@ -3289,6 +3493,7 @@ class ShyBlackAccessibilityService : AccessibilityService() {
                         )
                     },
                 )
+                stages.traverseMs += SystemClock.elapsedRealtime() - traverseStart
                 // M3: exactly one distinct accept control, or none. Several
                 // candidates are ambiguous; the last match is never used.
                 var actionLabel: String? = null
@@ -3668,39 +3873,45 @@ class ShyBlackAccessibilityService : AccessibilityService() {
             actionNode.recycle()
             return
         }
-        // Latency: jump ahead of queued window captures on the main thread.
-        handler.postAtFrontOfQueue {
+        // SP2: dedicated dispatch thread; never waits behind a main-thread window read.
+        dispatchHandler.post {
             val dispatchStartAt = SystemClock.elapsedRealtime()
             try {
                 // Every pre-dispatch re-validation is kept (safety invariant);
                 // only bookkeeping is moved after the click.
                 val settings = store.loadSettings()
+                // SP1: per-check split of startToExecutedMs (numbers only).
+                var mark = dispatchStartAt
+                fun lap(): Long = SystemClock.elapsedRealtime().let { now -> (now - mark).also { mark = now } }
                 if (!isDispatchAuthorized(settings, platform)) {
                     recordDispatchBlocked(recordId, "failed_dispatch_not_authorized")
                     actionNode.recycle()
-                    return@postAtFrontOfQueue
+                    return@post
                 }
                 if (phoneCallBlocks()) {
                     recordDispatchBlocked(recordId, CallSafetyPolicy.BLOCK_REASON)
                     actionNode.recycle()
-                    return@postAtFrontOfQueue
+                    return@post
                 }
+                val authMs = lap()
                 val activePackage = activeWindowPackage()
+                val activeMs = lap()
                 if (DispatchAuthorizationPolicy.foregroundConflicts(activePackage, platform)) {
                     recordDispatchBlocked(
                         recordId,
                         "failed_foreground_platform_conflict:$activePackage",
                     )
                     actionNode.recycle()
-                    return@postAtFrontOfQueue
+                    return@post
                 }
                 // refresh() fails when the node handle no longer points at a
                 // live view, which is how a stale offer button is rejected.
                 if (!actionNode.refresh()) {
                     recordDispatchBlocked(recordId, "failed_stale_action_node")
                     actionNode.recycle()
-                    return@postAtFrontOfQueue
+                    return@post
                 }
+                val refreshMs = lap()
                 val nodePackage = actionNode.packageName?.toString()
                 if (!DispatchAuthorizationPolicy.nodeMatchesPlatform(nodePackage, platform)) {
                     recordDispatchBlocked(
@@ -3708,7 +3919,7 @@ class ShyBlackAccessibilityService : AccessibilityService() {
                         "failed_action_node_package:$nodePackage",
                     )
                     actionNode.recycle()
-                    return@postAtFrontOfQueue
+                    return@post
                 }
                 if (!actionNode.isVisibleToUser ||
                     !actionNode.isEnabled ||
@@ -3716,7 +3927,7 @@ class ShyBlackAccessibilityService : AccessibilityService() {
                 ) {
                     recordDispatchBlocked(recordId, "failed_node_not_actionable")
                     actionNode.recycle()
-                    return@postAtFrontOfQueue
+                    return@post
                 }
                 // The label may sit on a child of the clickable control (see
                 // collectText); the detection-time label is authoritative then.
@@ -3728,22 +3939,25 @@ class ShyBlackAccessibilityService : AccessibilityService() {
                 if (refreshedLabel == null) {
                     recordDispatchBlocked(recordId, "failed_action_label_stale")
                     actionNode.recycle()
-                    return@postAtFrontOfQueue
+                    return@post
                 }
                 val action = normalizeActionLabel(actionLabel ?: refreshedLabel)
                 if (phoneCallBlocks()) {
                     recordDispatchBlocked(recordId, CallSafetyPolicy.BLOCK_REASON)
                     actionNode.recycle()
-                    return@postAtFrontOfQueue
+                    return@post
                 }
                 val offerWindowId = actionNode.windowId
+                val checksMs = lap()
                 val clicked = actionNode.performAction(
                     AccessibilityNodeInfo.ACTION_CLICK,
                 )
+                val clickMs = lap()
                 val executedAt = SystemClock.elapsedRealtime()
                 val timingLine = timing.describe(dispatchStartAt, executedAt)
                 timingLog("accept-dispatch offerId=$recordId action=$action path=node " +
-                        "pkg=$nodePackage active=$activePackage clicked=$clicked $timingLine",
+                        "pkg=$nodePackage active=$activePackage clicked=$clicked $timingLine " +
+                        "authMs=$authMs activeMs=$activeMs refreshMs=$refreshMs checksMs=$checksMs clickMs=$clickMs",
                 )
                 // Bookkeeping (synchronous prefs commits) runs off the main
                 // thread, after the tap. The single worker keeps it ordered.
@@ -3777,7 +3991,7 @@ class ShyBlackAccessibilityService : AccessibilityService() {
                 }
                 if (!clicked) {
                     actionNode.recycle()
-                    return@postAtFrontOfQueue
+                    return@post
                 }
                 // A successful click only means the tap was delivered; it is
                 // not evidence that the ride was accepted.
@@ -3853,13 +4067,16 @@ class ShyBlackAccessibilityService : AccessibilityService() {
             node.recycle()
             return
         }
-        handler.postAtFrontOfQueue {
+        dispatchHandler.post {
             val chain = try {
                 val swipe = OlaAcceptStrategy.isSwipeLabel(label, node.text, node.contentDescription)
+                // The policy label is normalised ("CONFIRM"); the node's own text
+                // ("ACCEPT IN 6") is what the Ola screen shows.
+                val shownLabel = listOfNotNull(node.text, node.contentDescription, label).joinToString(" ")
                 OlaChain(
                     node = node,
                     label = label,
-                    action = olaActionLabel(label),
+                    action = olaActionLabel(shownLabel),
                     recordId = recordId,
                     timing = timing,
                     plan = OlaAcceptStrategy.plan(swipe),
@@ -3874,7 +4091,7 @@ class ShyBlackAccessibilityService : AccessibilityService() {
                 Log.w(TIMING_TAG, "ola-accept-start-failed offerId=$recordId", error)
                 node.recycle()
                 recordDispatchBlocked(recordId, "failed_ola_chain_setup")
-                return@postAtFrontOfQueue
+                return@post
             }
             runOlaStep(chain, 0)
         }
@@ -3911,6 +4128,16 @@ class ShyBlackAccessibilityService : AccessibilityService() {
         try {
             val gate = olaGateFailure(chain, step)
             if (gate != null) {
+                val elapsed = SystemClock.elapsedRealtime() - chain.startedAt
+                if (OlaAcceptStrategy.shouldWaitForEnabled(gate, elapsed)) {
+                    // "ACCEPT IN <n>" countdown: never tap a disabled node; re-run
+                    // the whole gate (this same step) after the poll interval.
+                    timingLog("ola-accept-step offerId=${chain.recordId} step=${step.wireName} index=$index " +
+                        "${OlaAcceptStrategy.WAIT_ENABLED_LOG} elapsedMs=$elapsed",
+                    )
+                    handler.postDelayed({ runOlaStep(chain, index) }, OlaAcceptStrategy.ENABLE_POLL_MS)
+                    return
+                }
                 stopOlaOnGate(chain, index, step, gate)
                 return
             }
@@ -3956,8 +4183,7 @@ class ShyBlackAccessibilityService : AccessibilityService() {
         if (!DispatchAuthorizationPolicy.nodeMatchesPlatform(nodePackage, platform)) {
             return "failed_action_node_package:$nodePackage"
         }
-        if (!node.isVisibleToUser || !node.isEnabled) return "failed_node_not_actionable"
-        if (step.requiresClickableNode && !node.isClickable) return "failed_node_not_actionable"
+        if (!node.isVisibleToUser) return "failed_node_not_actionable"
         if (node.windowId != chain.offerWindowId) return "failed_stale_offer_window"
         val label = ActionLabelPolicy.labelForNode(
             node.text?.toString(),
@@ -3965,6 +4191,10 @@ class ShyBlackAccessibilityService : AccessibilityService() {
             MAX_ACTION_LABEL_LENGTH,
         ) ?: chain.label?.takeIf { clickableAncestorStillLabelled(node) }
         if (label == null) return "failed_action_label_stale"
+        // OLA-3: checked after freshness, package, window and label, so a
+        // disabled node is only waited on while it is still this offer's button.
+        if (!node.isEnabled) return OlaAcceptStrategy.NOT_ENABLED_REASON
+        if (step.requiresClickableNode && !node.isClickable) return "failed_node_not_actionable"
         if (step.isGesture) {
             val bounds = Rect().also { node.getBoundsInScreen(it) }
             if (!OlaAcceptStrategy.usableBounds(bounds.left, bounds.top, bounds.right, bounds.bottom)) {
@@ -4205,15 +4435,34 @@ class ShyBlackAccessibilityService : AccessibilityService() {
             captured.roots.forEach { it.actionNode?.recycle() }
             val classified = AcceptanceConfirmationPolicy.classify(RidePlatform.OLA, texts, chain.action, confirmable)
             logFailurePhrase(chain.recordId, texts, "a11y")
-            val outcome = OlaAcceptStrategy.fromVerification(classified, olaRoots.size)
+            val nodeLive = olaAcceptNodeStillLive(chain)
+            val outcome = OlaAcceptStrategy.fromVerification(classified, olaRoots.size, nodeLive)
             timingLog("ola-accept-verify offerId=${chain.recordId} step=${step.wireName} index=$index " +
-                "classified=$classified outcome=$outcome windows=${olaRoots.size} " +
+                "classified=$classified outcome=$outcome windows=${olaRoots.size} nodeLive=$nodeLive " +
                 "sinceStepMs=${SystemClock.elapsedRealtime() - chain.lastExecutedAt}",
             )
             decideOla(chain, index, step, outcome, olaRoots.size)
         } catch (error: Exception) {
             failOlaChain(chain, step, error)
         }
+    }
+
+    /** The chain's accept node still refreshes, is visible, Ola's, and labelled. Main thread. */
+    private fun olaAcceptNodeStillLive(chain: OlaChain): Boolean = try {
+        val node = chain.node
+        node.refresh() &&
+            node.isVisibleToUser &&
+            node.windowId == chain.offerWindowId &&
+            DispatchAuthorizationPolicy.nodeMatchesPlatform(node.packageName?.toString(), RidePlatform.OLA) &&
+            (
+                ActionLabelPolicy.labelForNode(
+                    node.text?.toString(),
+                    node.contentDescription?.toString(),
+                    MAX_ACTION_LABEL_LENGTH,
+                ) != null || (chain.label != null && clickableAncestorStillLabelled(node))
+                )
+    } catch (_: Exception) {
+        false
     }
 
     private fun decideOla(
@@ -5049,7 +5298,18 @@ class ShyBlackAccessibilityService : AccessibilityService() {
         }
 
         for (index in 0 until node.childCount) {
-            val child = node.getChild(index) ?: continue
+            // SP3 (2026-12-15): when a child is not cached, fetch its whole
+            // subtree in the same call (up to Android's 50-node prefetch cap)
+            // so the next children come from the cache instead of one IPC each.
+            // REAL DEVICE 1.0.19: reading the 35-node Ola card took p50 19 ms.
+            // The nodes read are identical; only how many are fetched per call changes.
+            val child = (
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                    node.getChild(index, AccessibilityNodeInfo.FLAG_PREFETCH_DESCENDANTS_DEPTH_FIRST)
+                } else {
+                    node.getChild(index)
+                }
+                ) ?: continue
             try {
                 collectText(
                     child,
@@ -5183,6 +5443,7 @@ class ShyBlackAccessibilityService : AccessibilityService() {
         private const val MAX_DEPTH = 48
         private const val MIN_TEXT_LENGTH = 6
         private const val TIMING_TAG = "ShyBlackTiming"
+        private const val OLA_PROBE_MAX_NODES = 400
         private const val EVENT_LATE_OUTLIER_MS = 1_000L
         private const val INSPECTION_OUTLIER_MS = 200L
         private const val DIAG_TAG = "ShyBlackDiag"

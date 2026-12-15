@@ -21,6 +21,13 @@ import com.shyblack.shyblack_smart_ride_accepter.platform.RidePlatform
 object NotificationHelper {
     const val CHANNEL_MONITORING = "shyblack_monitoring"
     const val CHANNEL_ELIGIBLE = "shyblack_eligible"
+
+    /**
+     * OLA-5 (2026-12-15): offers ShyBlack is tapping itself. Default importance:
+     * sound, but no heads-up banner. REAL DEVICE 06:55:10: the high-importance
+     * alert popped over the Ola card 9 ms before the first tap.
+     */
+    const val CHANNEL_ELIGIBLE_AUTO = "shyblack_eligible_auto"
     const val CHANNEL_STATUS = "shyblack_status"
     const val AUTO_ACCEPT_FORCED_OFF_NOTIFICATION_ID = 1002
     const val MONITORING_NOTIFICATION_ID = 1001
@@ -55,6 +62,15 @@ object NotificationHelper {
 
         manager.createNotificationChannel(monitoring)
         manager.createNotificationChannel(eligible)
+        manager.createNotificationChannel(
+            NotificationChannel(
+                CHANNEL_ELIGIBLE_AUTO,
+                "Offers ShyBlack is tapping",
+                NotificationManager.IMPORTANCE_DEFAULT,
+            ).apply {
+                description = "Eligible offers ShyBlack is tapping for you. No pop-up over the ride app."
+            },
+        )
         manager.createNotificationChannel(
             NotificationChannel(
                 CHANNEL_STATUS,
@@ -158,11 +174,13 @@ object NotificationHelper {
         minimumPaise: Long? = null,
         pickupKm: Double? = null,
         acceptLineOverride: String? = null,
+        noHeadsUp: Boolean = false,
     ): OfferNotificationPolicy.Status {
         val manager = NotificationManagerCompat.from(context)
+        val channelId = if (noHeadsUp) CHANNEL_ELIGIBLE_AUTO else CHANNEL_ELIGIBLE
         val channelEnabled = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             context.getSystemService(NotificationManager::class.java)
-                ?.getNotificationChannel(CHANNEL_ELIGIBLE)
+                ?.getNotificationChannel(channelId)
                 ?.importance != NotificationManager.IMPORTANCE_NONE
         } else {
             true
@@ -184,7 +202,7 @@ object NotificationHelper {
             AUTO_ACCEPT_UNAVAILABLE
         }
         val facts = eligibleOfferFacts(platform.displayName, farePaise, minimumPaise, pickupKm)
-        val builder = NotificationCompat.Builder(context, CHANNEL_ELIGIBLE)
+        val builder = NotificationCompat.Builder(context, channelId)
             .setSmallIcon(R.drawable.ic_stat_shyblack)
             .setColor(ACCENT)
             .setContentTitle(title)
@@ -202,7 +220,7 @@ object NotificationHelper {
             .setContentIntent(historyIntent)
             .setAutoCancel(true)
             .setOnlyAlertOnce(true)
-            .setPriority(NotificationCompat.PRIORITY_HIGH)
+            .setPriority(if (noHeadsUp) NotificationCompat.PRIORITY_DEFAULT else NotificationCompat.PRIORITY_HIGH)
             .setCategory(NotificationCompat.CATEGORY_MESSAGE)
             .setTimeoutAfter(10 * 60 * 1000L)
         if (rideIntent != null) {

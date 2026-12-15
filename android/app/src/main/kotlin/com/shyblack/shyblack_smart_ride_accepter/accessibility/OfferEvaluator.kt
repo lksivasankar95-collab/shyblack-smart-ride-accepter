@@ -46,8 +46,12 @@ object OfferEvaluator {
             uberDetails?.pickupDistance,
             // Rapido's offer card lists the pickup row (distance to the rider)
             // above the drop row (trip length), both unlabelled (live 22:03).
+            // Ola (OLA-2, 2026-12-15): first "<n> km · <m> mins" row = pickup,
+            // second = drop; "0 km · 1 mins" is a real zero-distance pickup.
             allowUnlabeledPairInference = platform == RidePlatform.UBER ||
-                platform == RidePlatform.RAPIDO,
+                platform == RidePlatform.RAPIDO ||
+                platform == RidePlatform.OLA,
+            allowZeroWithEtaAfter = platform == RidePlatform.OLA,
         )
         val pickupExceeds = PickupDistancePolicy.exceedsLimit(pickup.distanceKm, maxPickupDistanceKm)
         val offerExpired = FareExtractor.hasExpiredSignal(text)

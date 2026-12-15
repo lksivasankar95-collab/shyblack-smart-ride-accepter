@@ -24,6 +24,19 @@ object OlaAcceptStrategy {
     const val RETRY_DELAY_MS = 150L
     const val MAX_PARENT_LEVELS = 3
 
+    /**
+     * OLA-3: while Ola's "ACCEPT IN <n>" button is disabled the chain re-runs
+     * the whole gate every [ENABLE_POLL_MS] until the node is enabled, the
+     * offer goes, or [MAX_CHAIN_MS]. A disabled node is never tapped.
+     */
+    const val ENABLE_POLL_MS = 150L
+    const val NOT_ENABLED_REASON = "failed_node_not_enabled"
+    const val WAIT_ENABLED_LOG = "ola_wait_enabled"
+
+    /** Keep waiting for a disabled accept node only inside the chain time cap. */
+    fun shouldWaitForEnabled(gateReason: String?, elapsedMs: Long): Boolean =
+        gateReason == NOT_ENABLED_REASON && elapsedMs + ENABLE_POLL_MS <= MAX_CHAIN_MS
+
     /** Swipe start/end as a fraction of the button width. */
     const val SWIPE_START_FRACTION = 0.15
     const val SWIPE_END_FRACTION = 0.90
@@ -102,11 +115,16 @@ object OlaAcceptStrategy {
     fun fromVerification(
         outcome: AcceptanceConfirmationPolicy.Outcome,
         olaWindowCount: Int,
+        acceptNodeStillLive: Boolean = false,
     ): StepOutcome = when {
         outcome == AcceptanceConfirmationPolicy.Outcome.CONFIRMED -> StepOutcome.CONFIRMED
         outcome == AcceptanceConfirmationPolicy.Outcome.FAILED -> StepOutcome.PLATFORM_FAILED
         olaWindowCount <= 0 -> StepOutcome.OFFER_GONE
         outcome == AcceptanceConfirmationPolicy.Outcome.STILL_OFFERING -> StepOutcome.STILL_OFFERING
+        // OLA-3: the real Ola card ("ACCEPT IN 6", no "pickup"/"request" words)
+        // never reads as STILL_OFFERING to the shared text rule; the accept node
+        // itself still being live, visible and labelled is the Ola evidence.
+        acceptNodeStillLive -> StepOutcome.STILL_OFFERING
         else -> StepOutcome.OFFER_GONE
     }
 

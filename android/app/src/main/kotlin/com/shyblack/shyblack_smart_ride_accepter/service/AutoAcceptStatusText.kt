@@ -40,12 +40,17 @@ object AutoAcceptStatusText {
         tapRequested: Boolean,
         platformName: String,
         platformIgnoresTaps: Boolean = false,
+        awaitingButton: Boolean = false,
     ): String = when {
         // UC1: the tap is withheld because this app ignored the last ones.
         platformIgnoresTaps && state == State.ACTIVE ->
             "$platformName ignored ShyBlack's last automatic taps on this phone, so none is sent. " +
                 "Accept it yourself in $platformName."
         tapRequested -> "ShyBlack is trying to tap Confirm. If $platformName still shows the offer, accept it yourself."
+        // OLA-5: approved, and ShyBlack taps as soon as the Accept button is readable.
+        awaitingButton && state == State.ACTIVE ->
+            "ShyBlack will tap Accept as soon as $platformName shows the button. " +
+                "If the offer is still showing, accept it yourself."
         state == State.ACTIVE -> "No automatic tap for this offer. Accept it yourself in $platformName."
         state == State.SWITCH_OFF ->
             "Automatic acceptance is OFF (it turns off after an app update or phone restart). " +

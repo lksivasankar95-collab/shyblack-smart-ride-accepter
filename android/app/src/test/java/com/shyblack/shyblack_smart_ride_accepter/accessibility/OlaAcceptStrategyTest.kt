@@ -159,6 +159,33 @@ class OlaAcceptStrategyTest {
     }
 
     @Test
+    fun liveAcceptNodeMeansStillOfferingOnTheRealOlaCard() {
+        // The real card has no "pickup"/"request" words, so the shared text rule
+        // says UNVERIFIED; the live accept node keeps the chain going.
+        assertEquals(StepOutcome.STILL_OFFERING, OlaAcceptStrategy.fromVerification(Outcome.UNVERIFIED, 1, acceptNodeStillLive = true))
+        assertEquals(StepOutcome.OFFER_GONE, OlaAcceptStrategy.fromVerification(Outcome.UNVERIFIED, 1, acceptNodeStillLive = false))
+        // Never overrides confirmation, failure text, or a screen with no Ola window.
+        assertEquals(StepOutcome.CONFIRMED, OlaAcceptStrategy.fromVerification(Outcome.CONFIRMED, 1, acceptNodeStillLive = true))
+        assertEquals(StepOutcome.PLATFORM_FAILED, OlaAcceptStrategy.fromVerification(Outcome.FAILED, 1, acceptNodeStillLive = true))
+        assertEquals(StepOutcome.OFFER_GONE, OlaAcceptStrategy.fromVerification(Outcome.UNVERIFIED, 0, acceptNodeStillLive = true))
+    }
+
+    @Test
+    fun disabledCountdownNodeIsWaitedOnOnlyInsideTheCap() {
+        assertEquals(150L, OlaAcceptStrategy.ENABLE_POLL_MS)
+        val r = OlaAcceptStrategy.NOT_ENABLED_REASON
+        assertTrue(OlaAcceptStrategy.shouldWaitForEnabled(r, 0))
+        assertTrue(OlaAcceptStrategy.shouldWaitForEnabled(r, 3_850))
+        assertFalse(OlaAcceptStrategy.shouldWaitForEnabled(r, 3_851))
+        assertFalse(OlaAcceptStrategy.shouldWaitForEnabled(r, 4_000))
+        // Any other gate failure (offer gone, stale node, call, ...) never waits.
+        for (other in listOf(null, "failed_stale_action_node", "failed_node_not_actionable", "failed_action_label_stale")) {
+            assertFalse(OlaAcceptStrategy.shouldWaitForEnabled(other, 0))
+        }
+        assertEquals("ola_wait_enabled", OlaAcceptStrategy.WAIT_ENABLED_LOG)
+    }
+
+    @Test
     fun verifyWaitIncludesGestureDuration() {
         assertEquals(450L, OlaAcceptStrategy.VERIFY_DELAY_MS)
         assertEquals(450L, OlaAcceptStrategy.verifyWaitMs(OlaAcceptStep.NODE_CLICK))

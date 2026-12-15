@@ -428,6 +428,17 @@ class DetectionStore private constructor(context: Context) {
             recent = recentAndTestEntries(),
         )
 
+    /** OLA-4: a fare-less Ola read of a card whose fare-bearing read was just recorded. */
+    @Synchronized
+    fun isOlaRepeatFarelessFrame(farePaise: Long?, pickupKm: Double?, now: Long): Boolean =
+        com.shyblack.shyblack_smart_ride_accepter.accessibility.OlaOfferFramePolicy.isRepeatFarelessFrame(
+            platform = RidePlatform.OLA,
+            farePaise = farePaise,
+            pickupKm = pickupKm,
+            nowMs = now,
+            recent = recentAndTestEntries(),
+        )
+
     /** F2: was this held fare-less Rapido frame followed by its card's fare-bearing frame? */
     @Synchronized
     fun isRapidoEntryFrame(farePaise: Long?, pickupKm: Double?, frameAt: Long, now: Long): Boolean =
