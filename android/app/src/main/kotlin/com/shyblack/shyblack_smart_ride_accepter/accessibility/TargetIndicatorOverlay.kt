@@ -41,6 +41,9 @@ class TargetIndicatorOverlay(private val service: AccessibilityService) {
     var boxWindowBounds: MatchButtonBounds.Box? = null
         private set
 
+    /** True while ShyBlack is showing/acting on an offer target (dispatch, verification, linger). */
+    val isShowing: Boolean get() = boxView != null || infoView != null
+
     fun isShowingFor(id: String): Boolean = recordId == id && (boxView != null || infoView != null)
 
     /**

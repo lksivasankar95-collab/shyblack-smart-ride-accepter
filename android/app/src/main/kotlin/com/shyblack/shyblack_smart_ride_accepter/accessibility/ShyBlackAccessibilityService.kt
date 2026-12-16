@@ -171,6 +171,21 @@ class ShyBlackAccessibilityService : AccessibilityService() {
     @Volatile
     private var lastScreenshotWallMs = 0L
     private val targetIndicator by lazy { TargetIndicatorOverlay(this) }
+    // Multi-clicker (owner request 2026-12-16): same safety signals as auto-accept.
+    private val multiClicker by lazy {
+        com.shyblack.shyblack_smart_ride_accepter.clicker.MultiClickerController(
+            this,
+            object : com.shyblack.shyblack_smart_ride_accepter.clicker.MultiClickerController.Signals {
+                override fun monitoringRunning() = store.isMonitoringActive()
+                override fun phoneCallBlocks() = this@ShyBlackAccessibilityService.phoneCallBlocks()
+                override fun secureAppActive() = securePackage != null || store.isSecureAppActive()
+                override fun shyBlackActing() = targetIndicator.isShowing
+                override fun enabledPlatforms() = store.loadSettings().platforms
+                override fun packageForWindow(windowId: Int) =
+                    windowPackages.packageFor(windowId, SystemClock.elapsedRealtime())
+            },
+        )
+    }
     private val gestureDispatchedOffers: MutableSet<String> =
         java.util.Collections.synchronizedSet(LinkedHashSet())
     @Volatile
@@ -273,6 +288,7 @@ class ShyBlackAccessibilityService : AccessibilityService() {
         cadence.start(SystemClock.elapsedRealtime())
         startScreenTracking()
         ensureMonitoringService()
+        multiClicker.start()
         handler.removeCallbacks(periodicInspection)
         handler.postDelayed(periodicInspection, PERIODIC_INSPECTION_MS)
         handler.postDelayed({ reconcileSecureState() }, SERVICE_RECONCILE_DELAY_MS)
@@ -471,6 +487,7 @@ class ShyBlackAccessibilityService : AccessibilityService() {
         journal?.close()
         journal = null
         entitlementRefresher.stop()
+        multiClicker.stop()
         eventGeneration++
         scheduled = null
         cadence.stop()

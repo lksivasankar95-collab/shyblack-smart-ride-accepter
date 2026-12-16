@@ -21,6 +21,9 @@ class MonitoringRestartReceiver : BroadcastReceiver() {
         // M6: a reboot or update never turns production auto-accept on.
         val wasOn = store.loadSettings().automaticAcceptanceEnabled
         store.forceAutomaticAcceptanceOff()
+        // Multi-clicker follows the same rule: never resumes tapping on its own.
+        val clickerWasOn = com.shyblack.shyblack_smart_ride_accepter.clicker.MultiClickerStore(context).forceOff()
+        if (clickerWasOn) Log.i(TAG, "multiclicker-forced-off action=$action")
         // NT1: say so, or the driver waits for taps that never come.
         if (AutoAcceptStatusText.notifyForcedOff(
                 wasOn = wasOn,

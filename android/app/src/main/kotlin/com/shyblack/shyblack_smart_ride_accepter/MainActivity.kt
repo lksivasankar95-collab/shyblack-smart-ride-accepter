@@ -38,6 +38,7 @@ import com.shyblack.shyblack_smart_ride_accepter.service.MonitoringForegroundSer
 import com.shyblack.shyblack_smart_ride_accepter.service.MonitoringStatusPolicy
 import com.shyblack.shyblack_smart_ride_accepter.service.NotificationHelper
 import com.shyblack.shyblack_smart_ride_accepter.reliability.BackgroundReliabilityReporter
+import com.shyblack.shyblack_smart_ride_accepter.clicker.MultiClickerChannel
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodCall
@@ -100,6 +101,16 @@ class MainActivity : FlutterActivity() {
                 result.error("reliability_error", error.message, null)
             }
         }
+        // Multi-clicker settings, on its own channel.
+        val multiClicker = MultiClickerChannel(applicationContext)
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, MultiClickerChannel.CHANNEL_NAME)
+            .setMethodCallHandler { call, result ->
+                try {
+                    multiClicker.handle(call, result)
+                } catch (error: Throwable) {
+                    result.error("multiclicker_error", error.message, null)
+                }
+            }
     }
 
     private fun handleMethodCall(call: MethodCall, result: MethodChannel.Result) {

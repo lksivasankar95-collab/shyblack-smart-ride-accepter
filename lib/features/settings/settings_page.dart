@@ -6,6 +6,7 @@ import '../../core/theme/app_colors.dart';
 import '../../core/widgets/shy_widgets.dart';
 import '../auth/account_card.dart';
 import '../background_reliability/background_reliability_page.dart';
+import '../multi_clicker/multi_clicker_page.dart';
 import '../diagnostics/diagnostics_page.dart';
 import '../fare_settings/fare_settings_page.dart';
 import '../permissions/permissions_page.dart';
@@ -159,6 +160,22 @@ class SettingsPage extends ConsumerWidget {
                       onTap: () => Navigator.of(context).push(
                         MaterialPageRoute<void>(
                           builder: (_) => const BackgroundReliabilityPage(),
+                        ),
+                      ),
+                    ),
+                    const Divider(
+                      height: 1,
+                      indent: 62,
+                      color: AppColors.border,
+                    ),
+                    _NavTile(
+                      icon: Icons.touch_app_outlined,
+                      title: 'Multi-clicker',
+                      subtitle:
+                          'Tap one dragged or typed position repeatedly while monitoring runs',
+                      onTap: () => Navigator.of(context).push(
+                        MaterialPageRoute<void>(
+                          builder: (_) => const MultiClickerPage(),
                         ),
                       ),
                     ),
