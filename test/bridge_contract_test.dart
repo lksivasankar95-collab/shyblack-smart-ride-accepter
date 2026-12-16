@@ -14,7 +14,9 @@ import 'package:shyblack_smart_ride_accepter/features/ride_history/offers_contro
 void main() {
   final contract =
       jsonDecode(
-            File('test/fixtures/native_bridge_contract.json').readAsStringSync(),
+            File(
+              'test/fixtures/native_bridge_contract.json',
+            ).readAsStringSync(),
           )
           as Map<String, dynamic>;
   Map<Object?, Object?> sample(String key) =>
@@ -110,12 +112,14 @@ void main() {
       verificationResult: 'CONFIRMED',
       verificationEvidence: 'attempt=1',
       notificationStatus: 'posted',
+      dropDistanceKm: 4.8,
     );
     final columns = evidence.toColumns();
-    // v6 evidence columns plus the v7 notification column.
+    // v6 evidence columns plus the v7 notification and v8 drop-distance columns.
     expect(columns.keys.toSet(), {
       ...OutcomeEvidence.columns.keys,
       ...OutcomeEvidence.v7Columns.keys,
+      ...OutcomeEvidence.v8Columns.keys,
     });
     expect(columns.values.every((value) => value != null), isTrue);
     expect(OutcomeEvidence.fromColumns(columns).toColumns(), columns);

@@ -116,6 +116,29 @@ class RapidoMultiCardTest {
         )
         assertEquals("12 Example Street, Area One", ola.pickup)
         assertEquals("அண்ணா நகர் மேற்கு, சென்னை", ola.drop)
+        assertEquals(0.8, rapido.dropDistanceKm!!, 1e-9)
+        assertEquals(4.8, ola.dropDistanceKm!!, 1e-9)
+    }
+
+    @Test
+    fun `addresses are read from the one-line text the phone actually produces`() {
+        // Regression 2026-12-16: the decision path receives TextNormalizer.normalize
+        // output (all line breaks joined), so nothing was found on the phone.
+        val rapido = OfferAddressExtractor.extract(
+            com.shyblack.shyblack_smart_ride_accepter.ocr.TextNormalizer.normalize(
+                "Auto Xtra duty\n₹50 + ₹25\n1.4 km\nArea One - Main Rd\n0.8 km\nArea Two - Cross St\nAccept",
+            ),
+        )
+        assertEquals("Area One - Main Rd", rapido.pickup)
+        assertEquals("Area Two - Cross St", rapido.drop)
+        assertEquals(0.8, rapido.dropDistanceKm!!, 1e-9)
+        val ola = OfferAddressExtractor.extract(
+            "OLA Auto • Cash ₹149 | ₹31/km 0 km · 1 mins 12 Example Street, Area One " +
+                "4.8 km · 13 mins அண்ணா நகர் மேற்கு, சென்னை ACCEPT IN 6 View",
+        )
+        assertEquals("12 Example Street, Area One", ola.pickup)
+        assertEquals("அண்ணா நகர் மேற்கு, சென்னை", ola.drop)
+        assertEquals(4.8, ola.dropDistanceKm!!, 1e-9)
     }
 
     @Test

@@ -37,6 +37,15 @@ class MultiClickerController(
         fun shyBlackActing(): Boolean
         fun enabledPlatforms(): Set<RidePlatform>
         fun packageForWindow(windowId: Int): String?
+
+        /** Verified paid subscription (Premium). */
+        fun premium(): Boolean
+
+        /** Platforms whose offer card ShyBlack sees on screen right now. */
+        fun offerPlatforms(): Set<RidePlatform>
+
+        /** A tap was delivered over [platform] (for the History label). */
+        fun onTapDelivered(platform: RidePlatform)
     }
 
     private val handler = Handler(Looper.getMainLooper())
@@ -46,6 +55,8 @@ class MultiClickerController(
     private var running = false
     private var tapInFlight = false
     private var cursor = 0
+    private var premiumCached = false
+    private var premiumCheckedAt = 0L
 
     @Volatile var lastReason: MultiClickerPolicy.Reason = MultiClickerPolicy.Reason.OFF
         private set
@@ -148,6 +159,8 @@ class MultiClickerController(
             previousTapInFlight = tapInFlight,
             targetPackage = null,
             enabledPlatforms = signals.enabledPlatforms(),
+            premium = premium(),
+            offerPlatforms = safeSet { signals.offerPlatforms() },
         )
         // Green rings at the saved points while the clicker is active.
         markers.update(
@@ -223,6 +236,7 @@ class MultiClickerController(
                         tapInFlight = false
                         taps++
                         lastTapAtMs = System.currentTimeMillis()
+                        if (platform != null) runCatching { signals.onTapDelivered(platform) }
                     }
 
                     override fun onCancelled(gestureDescription: GestureDescription?) {
@@ -241,6 +255,22 @@ class MultiClickerController(
         }
     }
 
+    /** Premium is re-verified at most every [PREMIUM_CHECK_MS] (signature check is not free). */
+    private fun premium(): Boolean {
+        val now = SystemClock.elapsedRealtime()
+        if (premiumCheckedAt == 0L || now - premiumCheckedAt > PREMIUM_CHECK_MS) {
+            premiumCached = safe { signals.premium() }
+            premiumCheckedAt = now
+        }
+        return premiumCached
+    }
+
+    private inline fun safeSet(block: () -> Set<RidePlatform>): Set<RidePlatform> = try {
+        block()
+    } catch (_: Exception) {
+        emptySet()
+    }
+
     /** Any failure reading a safety signal counts as "blocked" (fail closed). */
     private inline fun safe(block: () -> Boolean): Boolean = try {
         block()
@@ -252,6 +282,7 @@ class MultiClickerController(
         private const val TAG = "ShyBlackClicker"
         private const val IDLE_CHECK_MS = 1_000L
         private const val LOG_EVERY_TAPS = 50L
+        private const val PREMIUM_CHECK_MS = 30_000L
 
         /** The running controller (set by the accessibility service), for MainActivity. */
         @Volatile var active: MultiClickerController? = null

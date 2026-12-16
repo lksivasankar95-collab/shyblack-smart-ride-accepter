@@ -20,6 +20,7 @@ class OutcomeEvidence {
     this.verificationResult,
     this.verificationEvidence,
     this.notificationStatus,
+    this.dropDistanceKm,
   });
 
   static const empty = OutcomeEvidence();
@@ -47,6 +48,9 @@ class OutcomeEvidence {
   // Null = no notification attempt was reported for this offer.
   final String? notificationStatus;
 
+  // Schema v8: the second leg distance (pickup → drop) shown on the card.
+  final double? dropDistanceKm;
+
   /// SQLite column names, in schema order (v6).
   static const columns = <String, String>{
     'pickup_distance_km': 'REAL',
@@ -68,6 +72,9 @@ class OutcomeEvidence {
   /// Columns added by schema v7 (additive, nullable).
   static const v7Columns = <String, String>{'notification_status': 'TEXT'};
 
+  /// Columns added by schema v8 (additive, nullable).
+  static const v8Columns = <String, String>{'drop_distance_km': 'REAL'};
+
   bool get isEmpty => toColumns().values.every((value) => value == null);
 
   /// Parses the detection-record keys sent by `DetectionRecord.toMap()`.
@@ -84,6 +91,7 @@ class OutcomeEvidence {
         dispatchResult: _string(map['dispatchResult']),
         interactionMode: _string(map['interactionMode']),
         notificationStatus: _string(map['notificationStatus']),
+        dropDistanceKm: (map['dropDistanceKm'] as num?)?.toDouble(),
       );
 
   Map<String, Object?> toColumns() => {
@@ -102,6 +110,7 @@ class OutcomeEvidence {
     'verification_result': verificationResult,
     'verification_evidence': verificationEvidence,
     'notification_status': notificationStatus,
+    'drop_distance_km': dropDistanceKm,
   };
 
   factory OutcomeEvidence.fromColumns(Map<String, Object?> map) {
@@ -122,6 +131,7 @@ class OutcomeEvidence {
       verificationResult: map['verification_result'] as String?,
       verificationEvidence: map['verification_evidence'] as String?,
       notificationStatus: map['notification_status'] as String?,
+      dropDistanceKm: (map['drop_distance_km'] as num?)?.toDouble(),
     );
   }
 

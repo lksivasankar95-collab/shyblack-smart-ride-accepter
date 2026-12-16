@@ -96,10 +96,11 @@ class _MultiClickerPageState extends ConsumerState<MultiClickerPage>
         ),
         title: const Text('Turn on multi-clicker?'),
         content: const Text(
-          'While monitoring is running, ShyBlack will tap your saved points in '
-          'order, again and again, with no limit, whenever Rapido, Uber or Ola '
-          'is under a point. It taps blindly: it does not read the fare, so it '
-          'can accept any ride or press any button that appears there.\n\n'
+          'While monitoring is running and an offer card is on screen, '
+          'ShyBlack will tap your saved points in order, again and again, '
+          'whenever Rapido, Uber or Ola is under a point. With no offer on '
+          'screen it does not tap. It does not read the fare, so it can accept '
+          'any ride or press any button that appears there.\n\n'
           'It pauses during phone calls, in payment apps, with the screen off, '
           'and skips points over any other app. Press Stop monitoring or turn '
           'this off to stop.',
@@ -227,16 +228,37 @@ class _MultiClickerPageState extends ConsumerState<MultiClickerPage>
               key: const Key('multiclicker-enabled'),
               contentPadding: EdgeInsets.zero,
               title: const Text('Multi-clicker'),
+              secondary: const Icon(
+                Icons.workspace_premium_rounded,
+                color: AppColors.warning,
+              ),
               subtitle: Text(
-                state.complianceAuthorized
-                    ? 'Unlimited taps until you stop monitoring'
-                    : 'Real taps are disabled in this build',
+                !state.complianceAuthorized
+                    ? 'Real taps are disabled in this build'
+                    : !state.premium
+                    ? 'Premium members only'
+                    : 'Taps only while an offer is on screen, until you stop monitoring',
               ),
               value: state.enabled,
-              onChanged: _busy || !state.complianceAuthorized
+              // Turning off is always allowed; turning on needs Premium.
+              onChanged:
+                  _busy ||
+                      !state.complianceAuthorized ||
+                      (!state.premium && !state.enabled)
                   ? null
                   : (value) => _toggle(value),
             ),
+            if (!state.premium)
+              const Padding(
+                padding: EdgeInsets.only(top: 4, bottom: 8),
+                child: InfoBanner(
+                  key: Key('multiclicker-premium-banner'),
+                  message:
+                      'Multi-clicker is for Premium members. Subscribe to turn it on.',
+                  icon: Icons.workspace_premium_rounded,
+                  color: AppColors.warning,
+                ),
+              ),
             const Divider(color: AppColors.border),
             Text(
               key: const Key('multiclicker-status'),

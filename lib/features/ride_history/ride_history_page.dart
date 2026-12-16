@@ -11,6 +11,7 @@ import '../../domain/entities/offer_outcome.dart';
 import '../../domain/entities/ride_offer.dart';
 import '../../domain/entities/ride_platform.dart';
 import '../../core/compliance.dart';
+import 'history_action.dart';
 
 enum HistoryRange { today, week, all }
 
@@ -33,6 +34,10 @@ class _RideHistoryPageState extends ConsumerState<RideHistoryPage> {
   RidePlatform? _platform;
   HistoryRange _range = HistoryRange.today;
 
+  /// Owner request 2026-12-16: show only what ShyBlack did (auto accepted,
+  /// auto rejected, Multi-clicker) unless the driver asks for everything.
+  bool _actionsOnly = true;
+
   DateTime get _cutoff {
     final now = DateTime.now();
     return switch (_range) {
@@ -49,7 +54,9 @@ class _RideHistoryPageState extends ConsumerState<RideHistoryPage> {
         .where(
           (offer) =>
               (_platform == null || offer.platform == _platform) &&
-              !offer.detectedAt.isBefore(_cutoff),
+              !offer.detectedAt.isBefore(_cutoff) &&
+              (!_actionsOnly ||
+                  historyActionOf(offer) != HistoryAction.none),
         )
         .toList();
 
@@ -77,9 +84,27 @@ class _RideHistoryPageState extends ConsumerState<RideHistoryPage> {
                   const ScreenTitle(
                     title: 'Detection log',
                     subtitle:
-                        'Persistent record of every processed offer. Stored locally.',
+                        'Offers ShyBlack accepted, rejected or tapped. Stored locally.',
                   ),
                   const SizedBox(height: 14),
+                  Row(
+                    children: [
+                      _FilterChip(
+                        key: const Key('history-actions-only'),
+                        label: 'ShyBlack actions',
+                        selected: _actionsOnly,
+                        onTap: () => setState(() => _actionsOnly = true),
+                      ),
+                      const SizedBox(width: 7),
+                      _FilterChip(
+                        key: const Key('history-all-detected'),
+                        label: 'All detected',
+                        selected: !_actionsOnly,
+                        onTap: () => setState(() => _actionsOnly = false),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 8),
                   SingleChildScrollView(
                     scrollDirection: Axis.horizontal,
                     child: Row(
@@ -131,11 +156,14 @@ class _RideHistoryPageState extends ConsumerState<RideHistoryPage> {
               child: offersAsync.isLoading
                   ? const Center(child: CircularProgressIndicator())
                   : offers.isEmpty
-                  ? const EmptyState(
+                  ? EmptyState(
                       icon: Icons.receipt_long_outlined,
-                      title: 'No offers recorded',
-                      message:
-                          'Detected ride offers will appear here with fare, eligibility, OCR confidence and driver confirmation.',
+                      title: _actionsOnly
+                          ? 'No accepted or rejected offers yet'
+                          : 'No offers recorded',
+                      message: _actionsOnly
+                          ? 'Offers ShyBlack auto accepts, auto rejects or taps with the Multi-clicker appear here. Tap "All detected" to see every offer.'
+                          : 'Detected ride offers will appear here with fare, eligibility, OCR confidence and driver confirmation.',
                     )
                   : RefreshIndicator(
                       onRefresh: () =>
@@ -197,6 +225,7 @@ class _HistoryCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final time = DateFormat('dd MMM • hh:mm a').format(offer.detectedAt);
     final outcome = OfferOutcomeX.of(offer);
+    final action = historyActionOf(offer);
     return ShyCard(
       padding: const EdgeInsets.all(14),
       onTap: onTap,
@@ -277,12 +306,22 @@ class _HistoryCard extends StatelessWidget {
                 child: Text(
                   // Phase 1: what actually happened, from the canonical
                   // outcome; never the driver-report placeholder.
-                  OutcomeReasonText.outcomeLabel(outcome, offer.evidence),
+                  action == HistoryAction.none
+                      ? OutcomeReasonText.outcomeLabel(outcome, offer.evidence)
+                      : action.label,
+                  key: const Key('history-action-label'),
                   overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 9.5,
-                    color: AppColors.textMuted,
-                    fontWeight: FontWeight.w600,
+                    color: switch (action) {
+                      HistoryAction.autoAccepted ||
+                      HistoryAction.multiClicker => AppColors.neon,
+                      HistoryAction.autoRejected => AppColors.danger,
+                      HistoryAction.none => AppColors.textMuted,
+                    },
+                    fontWeight: action == HistoryAction.none
+                        ? FontWeight.w600
+                        : FontWeight.w800,
                   ),
                 ),
               ),
@@ -314,12 +353,17 @@ class _RouteView extends StatelessWidget {
 
   final RideOffer offer;
 
+  /// Shown whenever the card gave any route detail (address or distance).
   static bool hasRoute(RideOffer offer) =>
-      offer.pickupAddress != null || offer.dropAddress != null;
+      offer.pickupAddress != null ||
+      offer.dropAddress != null ||
+      offer.evidence.pickupDistanceKm != null ||
+      offer.evidence.dropDistanceKm != null;
 
   @override
   Widget build(BuildContext context) {
     final pickupKm = offer.evidence.pickupDistanceKm;
+    final dropKm = offer.evidence.dropDistanceKm;
     return Container(
       key: const Key('history-route'),
       padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
@@ -340,7 +384,9 @@ class _RouteView extends StatelessWidget {
           ),
           _RouteStop(
             color: AppColors.danger,
-            label: 'Drop',
+            label: dropKm == null
+                ? 'Drop'
+                : 'Drop · ${dropKm.toStringAsFixed(1)} km trip',
             address: offer.dropAddress ?? 'Not read',
             showLine: false,
           ),
@@ -546,6 +592,11 @@ class _OfferDetailsSheet extends StatelessWidget {
                         ? 'Not reported'
                         : 'Not read (${evidence.pickupStatus})'),
             ),
+            if (evidence.dropDistanceKm != null)
+              _DetailRow(
+                label: 'Drop distance',
+                value: '${evidence.dropDistanceKm!.toStringAsFixed(1)} km',
+              ),
             if (evidence.actionMethod != null)
               _DetailRow(
                 label: 'Tap method',
@@ -685,6 +736,7 @@ class _DetailRow extends StatelessWidget {
 
 class _FilterChip extends StatelessWidget {
   const _FilterChip({
+    super.key,
     required this.label,
     required this.selected,
     required this.onTap,

@@ -94,6 +94,41 @@ object AutoRejectPolicy {
         return rejectLabel.matches(label) || label in tamilReject
     }
 
+    /** Screen rectangle of a control (pure, so the geometry is unit-tested). */
+    data class Box(val left: Int, val top: Int, val right: Int, val bottom: Int) {
+        val width: Int get() = right - left
+        val height: Int get() = bottom - top
+        val valid: Boolean get() = width > 0 && height > 0
+    }
+
+    /**
+     * Rapido (live 2026-12-16): the card's reject control is an icon with no
+     * text beside the Accept slider (the slider starts at x=174, not 0). When
+     * no labelled Reject button exists, the one candidate that is
+     *  - an icon-sized, roughly square control (24..[MAX_ICON_PX] px, ratio 0.6..1.7),
+     *  - on the same row as Accept (at least half of its height overlaps),
+     *  - entirely to the left of Accept, and not overlapping it,
+     * is the reject control. Returns its index, or null when there is not
+     * exactly one (fail closed: then nothing is tapped).
+     */
+    fun iconBesideAccept(accept: Box, candidates: List<Box>): Int? {
+        if (!accept.valid) return null
+        val matches = candidates.withIndex().filter { (_, c) ->
+            c.valid &&
+                c.width in MIN_ICON_PX..MAX_ICON_PX &&
+                c.height in MIN_ICON_PX..MAX_ICON_PX &&
+                c.width.toDouble() / c.height in 0.6..1.7 &&
+                c.right <= accept.left &&
+                overlapY(c, accept) * 2 >= minOf(c.height, accept.height)
+        }
+        return matches.singleOrNull()?.index
+    }
+
+    private fun overlapY(a: Box, b: Box): Int = (minOf(a.bottom, b.bottom) - maxOf(a.top, b.top)).coerceAtLeast(0)
+
+    const val MIN_ICON_PX = 24
+    const val MAX_ICON_PX = 220
+
     fun describe(reason: Reason): String = when (reason) {
         Reason.REJECT -> "Rejected"
         Reason.OFF -> "Off"

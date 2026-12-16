@@ -37,3 +37,29 @@ Uber often hides its card controls from accessibility, so it may log `no_button`
 ## Tests (UNIT)
 
 Kotlin 654/654 (65 suites, 0 failures, errors or skips). Flutter 390/390. `flutter analyze`: no issues.
+
+## Addendum 2026-12-16 22:45: live test on 1.0.27 (REAL DEVICE logs, read only)
+
+| Time | Offer | What happened |
+|---|---|---|
+| 22:37:27 | Rapido ₹34 (min ₹250), node text, ignored | Auto reject ran: `result=no_button` after 3 tries. Rapido has no labelled Reject button; its Accept is a text-less View at 174,554–1038,653. |
+| 22:41:42 | Uber ₹39, OCR only, ignored | `skip reason=ocr_only`. The Uber card's reject is an **X icon** (top right, no text), and Uber hides its controls from accessibility. |
+
+Fix in 1.0.28 (UNIT tested, 2 new tests):
+
+- **Rapido:** when no labelled button exists, tap the one icon-sized, text-less control on the same row as Accept and left of it (`AutoRejectPolicy.iconBesideAccept`).
+  - With none, or more than one, it fails closed.
+  - The result code says which strategy was used (`tapped_label`, `tapped_icon_beside_accept`).
+- **Diagnostics:** when no button is found, `auto-reject-controls` logs the card's tappable controls (class, bounds, text yes/no, short icon description), without screen text.
+- **Uber:** still not rejected. The X is reachable only by a screen gesture at a guessed position, the fare is read only by OCR, and Uber has ignored automatic taps on this phone before. Not changed.
+
+## Multi-clicker (1.0.28)
+
+- Taps only while an offer card of the app under the point is on screen (`Reason.NO_OFFER`, from the cross-platform sighting within 1.5 s).
+- Premium only: checked when turning it on (channel), on every tick (cached 30 s), and the green rings hide too.
+
+## History (1.0.28)
+
+- The default view is **"ShyBlack actions"**: Auto accepted, Auto rejected, and "Accepted with Multi-clicker (tap sent)".
+- "All detected" shows everything, as before. Nothing is deleted, because the dashboard and dedupe use the full list.
+- Auto rejected and Multi-clicker rows are labelled through the native state event (`actionMethod=auto_reject|multiclicker`).

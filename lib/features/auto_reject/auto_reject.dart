@@ -41,9 +41,11 @@ class AutoRejectState {
   /// Plain words for the last native result code.
   String? get lastResultText => switch (lastResult) {
     null => null,
-    'tapped' => 'Rejected the last non-eligible offer',
     'no_button' => 'Left alone: no Reject button was found on the card',
-    'click_refused' => 'The ride app did not accept the Reject tap',
+    final code when code.startsWith('tapped') =>
+      'Rejected the last non-eligible offer',
+    final code when code.startsWith('click_refused') =>
+      'The ride app did not accept the Reject tap',
     'blocked_gate' => 'Not tapped: a safety check stopped it',
     'blocked_foreground' => 'Not tapped: another ride app was in front',
     final code when code.startsWith('ambiguous_') =>

@@ -62,12 +62,17 @@ object MultiClickerPolicy {
         /** Package of the topmost non-ShyBlack window containing the point; null = unknown. */
         val targetPackage: String?,
         val enabledPlatforms: Set<RidePlatform>,
+        /** Owner request 2026-12-16: Premium (verified paid subscription) only. */
+        val premium: Boolean = false,
+        /** Platforms whose offer card is on screen right now (owner request 2026-12-16). */
+        val offerPlatforms: Set<RidePlatform> = emptySet(),
     )
 
     enum class Reason(val wireName: String, val pointSpecific: Boolean = false) {
         TAP("tap"),
         OFF("off"),
         COMPLIANCE_BLOCKED("compliance_blocked"),
+        NOT_PREMIUM("not_premium"),
         MONITORING_NOT_RUNNING("monitoring_not_running"),
         POSITIONING("positioning"),
         NO_POSITION("no_position"),
@@ -79,6 +84,7 @@ object MultiClickerPolicy {
         TAP_IN_FLIGHT("tap_in_flight"),
         NOT_RIDE_APP("not_ride_app", pointSpecific = true),
         PLATFORM_NOT_ENABLED("platform_not_enabled", pointSpecific = true),
+        NO_OFFER("no_offer", pointSpecific = true),
     }
 
     data class Decision(val reason: Reason, val platform: RidePlatform? = null) {
@@ -103,6 +109,7 @@ object MultiClickerPolicy {
     fun showTargets(input: Inputs): Boolean =
         input.config.enabled &&
             input.complianceAuthorized &&
+            input.premium &&
             input.monitoringRunning &&
             !input.positioning &&
             input.screenInteractive &&
@@ -140,6 +147,7 @@ object MultiClickerPolicy {
         val reason = when {
             !input.config.enabled -> Reason.OFF
             !input.complianceAuthorized -> Reason.COMPLIANCE_BLOCKED
+            !input.premium -> Reason.NOT_PREMIUM
             !input.monitoringRunning -> Reason.MONITORING_NOT_RUNNING
             input.positioning -> Reason.POSITIONING
             point == null || !point.valid -> Reason.NO_POSITION
@@ -152,6 +160,8 @@ object MultiClickerPolicy {
             input.previousTapInFlight -> Reason.TAP_IN_FLIGHT
             platform == null -> Reason.NOT_RIDE_APP
             platform !in input.enabledPlatforms -> Reason.PLATFORM_NOT_ENABLED
+            // Taps only while that app's offer card is on screen; no offer, no tap.
+            platform !in input.offerPlatforms -> Reason.NO_OFFER
             else -> Reason.TAP
         }
         return Decision(reason, platform.takeIf { reason == Reason.TAP })
@@ -165,6 +175,7 @@ object MultiClickerPolicy {
         Reason.TAP -> "Tapping"
         Reason.OFF -> "Off"
         Reason.COMPLIANCE_BLOCKED -> "Blocked: real taps are disabled in this build"
+        Reason.NOT_PREMIUM -> "Premium members only"
         Reason.MONITORING_NOT_RUNNING -> "Waiting: press Start monitoring"
         Reason.POSITIONING -> "Paused while you set a position"
         Reason.NO_POSITION -> "Add a tap point first"
@@ -176,5 +187,6 @@ object MultiClickerPolicy {
         Reason.TAP_IN_FLIGHT -> "Tapping"
         Reason.NOT_RIDE_APP -> "Waiting: no point is over Rapido, Uber or Ola"
         Reason.PLATFORM_NOT_ENABLED -> "Waiting: that ride app is not enabled in ShyBlack"
+        Reason.NO_OFFER -> "Waiting for an offer (no offer on screen, no tap)"
     }
 }

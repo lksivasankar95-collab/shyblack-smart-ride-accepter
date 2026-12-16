@@ -58,3 +58,13 @@ sheet shows Pickup and Drop rows. Cards without addresses keep the old layout.
   `rapido-multi-card`; `split-failed` would mean Rapido's layout differs and needs a
   capture.
 - Addresses on a real Uber/Ola/Rapido card after install.
+
+## Addendum 2026-12-16: History addresses were empty on the phone (fixed)
+
+- **Owner report:** History still showed no pickup or drop after 1.0.26/1.0.27.
+- **Root cause:** the decision path receives `TextNormalizer.normalize` output, which joins every line into one. The first `OfferAddressExtractor` split the text on line breaks, so on the phone it never found an address. The unit tests passed multi-line text directly, which hid the bug.
+- **Fix:** the extractor now reads the single line. A leg's address is the text between its distance and the next distance, fare or button word. A regression test feeds `TextNormalizer.normalize` output.
+- **Added:** the drop (trip) distance, the card's second leg km, is stored. It goes native `DetectionRecord.dropDistanceKm` → bridge key `dropDistanceKm` → SQLite schema **v8** column `drop_distance_km` (additive, nullable; old rows read as "not read").
+- **History:** the route section now shows "Pickup · x km away" and "Drop · y km trip". It appears whenever any address or distance was read. The details sheet adds "Drop distance".
+- **Old rows:** offers recorded before this build keep no address; they were never read.
+- **Tests (UNIT/WIDGET):** Kotlin 655/655, Flutter 391/391, analyze clean. Not yet seen on a real card.

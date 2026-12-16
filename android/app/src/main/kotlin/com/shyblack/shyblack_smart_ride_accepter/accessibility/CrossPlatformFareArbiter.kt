@@ -95,6 +95,11 @@ class CrossPlatformFareArbiter(
         return Decision.Proceed
     }
 
+    /** Platforms whose offer window was seen within [maxAgeMs] (Multi-clicker gate). */
+    @Synchronized
+    fun livePlatforms(now: Long, maxAgeMs: Long = OFFER_ON_SCREEN_MS): Set<RidePlatform> =
+        sightings.filterValues { now - it.lastSeenAt <= maxAgeMs }.keys.toSet()
+
     @Synchronized
     fun committed(platform: RidePlatform, recordId: String, now: Long) {
         lock = Lock(platform, recordId, now)
@@ -113,6 +118,8 @@ class CrossPlatformFareArbiter(
         const val LIVE_MS = 2_500L
         /** After a tap, other platforms wait this long (one ride at a time). */
         const val LOCK_MS = 10_000L
+        /** An offer seen this recently is still on screen (one 800 ms tick plus margin). */
+        const val OFFER_ON_SCREEN_MS = 1_500L
 
         const val OUTBID_REASON = "blocked_higher_fare_other_platform"
         const val LOCKED_REASON = "blocked_other_platform_accepting"

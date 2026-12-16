@@ -15,6 +15,7 @@ void main() {
   Map<String, Object?> state({
     bool enabled = false,
     List<List<int>> points = const [],
+    bool premium = true,
   }) => {
     'enabled': enabled,
     'points': [
@@ -33,16 +34,19 @@ void main() {
     'statusText': enabled ? 'Waiting: press Start monitoring' : 'Off',
     'taps': 0,
     'complianceAuthorized': true,
+    'premium': premium,
   };
 
   late List<MethodCall> calls;
   late List<List<int>> points;
   late bool enabled;
+  late bool premium;
 
   setUp(() {
     calls = [];
     points = [];
     enabled = false;
+    premium = true;
     messenger.setMockMethodCallHandler(channel, (call) async {
       calls.add(call);
       final args = (call.arguments as Map?) ?? const {};
@@ -56,7 +60,7 @@ void main() {
         case 'startPositioning':
           return true;
       }
-      return state(enabled: enabled, points: points);
+      return state(enabled: enabled, points: points, premium: premium);
     });
   });
 
@@ -197,5 +201,20 @@ void main() {
     await tester.pump(const Duration(milliseconds: 300));
     final move = calls.where((c) => c.method == 'startPositioning').last;
     expect((move.arguments as Map)['index'], 0);
+  });
+
+  testWidgets('non-premium member cannot turn the multi-clicker on', (
+    tester,
+  ) async {
+    premium = false;
+    await pumpPage(tester);
+    expect(
+      find.byKey(const Key('multiclicker-premium-banner')),
+      findsOneWidget,
+    );
+    final tile = tester.widget<SwitchListTile>(
+      find.byKey(const Key('multiclicker-enabled')),
+    );
+    expect(tile.onChanged, isNull);
   });
 }

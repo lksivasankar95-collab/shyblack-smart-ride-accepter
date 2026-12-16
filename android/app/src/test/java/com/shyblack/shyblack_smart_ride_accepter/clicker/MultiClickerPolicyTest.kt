@@ -32,6 +32,8 @@ class MultiClickerPolicyTest {
         previousTapInFlight = false,
         targetPackage = target,
         enabledPlatforms = setOf(RidePlatform.RAPIDO, RidePlatform.UBER, RidePlatform.OLA),
+        premium = true,
+        offerPlatforms = setOf(RidePlatform.RAPIDO, RidePlatform.UBER, RidePlatform.OLA),
     )
 
     @Test
@@ -186,5 +188,24 @@ class MultiClickerPolicyTest {
     fun `zero interval never busy-loops while a tap is in flight`() {
         assertEquals(MultiClickerPolicy.IN_FLIGHT_POLL_MS, MultiClickerPolicy.inFlightDelay(0))
         assertEquals(500L, MultiClickerPolicy.inFlightDelay(500))
+    }
+
+    @Test
+    fun `no offer on screen means no tap`() {
+        val none = ready().copy(offerPlatforms = emptySet())
+        val decision = MultiClickerPolicy.decide(none)
+        assertFalse(decision.tap)
+        assertEquals(Reason.NO_OFFER, decision.reason)
+        assertTrue(Reason.NO_OFFER.pointSpecific)
+        // An Uber offer does not let the clicker tap a point over Rapido.
+        assertEquals(Reason.NO_OFFER, MultiClickerPolicy.decide(ready().copy(offerPlatforms = setOf(RidePlatform.UBER))).reason)
+        assertTrue(MultiClickerPolicy.decide(ready().copy(offerPlatforms = setOf(RidePlatform.RAPIDO))).tap)
+    }
+
+    @Test
+    fun `premium members only`() {
+        val free = ready().copy(premium = false)
+        assertEquals(Reason.NOT_PREMIUM, MultiClickerPolicy.decide(free).reason)
+        assertFalse(MultiClickerPolicy.showTargets(free))
     }
 }

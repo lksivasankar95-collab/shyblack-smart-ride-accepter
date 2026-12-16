@@ -26,6 +26,7 @@ class MultiClickerState {
     this.statusText,
     this.taps = 0,
     this.complianceAuthorized = false,
+    this.premium = false,
   });
 
   factory MultiClickerState.fromMap(Map<dynamic, dynamic> map) {
@@ -53,6 +54,7 @@ class MultiClickerState {
       statusText: map['statusText'] as String?,
       taps: asInt(map['taps']) ?? 0,
       complianceAuthorized: map['complianceAuthorized'] == true,
+      premium: map['premium'] == true,
     );
   }
 
@@ -73,6 +75,9 @@ class MultiClickerState {
   final String? statusText;
   final int taps;
   final bool complianceAuthorized;
+
+  /// Verified paid subscription; Multi-clicker is Premium only.
+  final bool premium;
 
   bool get full => points.length >= maxPoints;
 }

@@ -119,6 +119,10 @@ class ShyBlackAccessibilityService : AccessibilityService() {
     private val autoRejectStore by lazy { AutoRejectStore(this) }
     private val autoRejected = java.util.concurrent.ConcurrentHashMap<String, Long>()
 
+    /** Latest History record per platform (record id, elapsedRealtime), for the Multi-clicker label. */
+    private val latestRecord = java.util.concurrent.ConcurrentHashMap<RidePlatform, Pair<String, Long>>()
+    private val clickerMarked = java.util.Collections.synchronizedSet(LinkedHashSet<String>())
+
     /**
      * AR1: record id -> the single-flight claim its attempt holds, so the
      * attempt's end (pre-tap block, delivered tap, verification) can update or
@@ -192,6 +196,9 @@ class ShyBlackAccessibilityService : AccessibilityService() {
                 override fun enabledPlatforms() = store.loadSettings().platforms
                 override fun packageForWindow(windowId: Int) =
                     windowPackages.packageFor(windowId, SystemClock.elapsedRealtime())
+                override fun premium() = EntitlementGate.isValid(this@ShyBlackAccessibilityService)
+                override fun offerPlatforms() = fareArbiter.livePlatforms(SystemClock.elapsedRealtime())
+                override fun onTapDelivered(platform: RidePlatform) = markClickerTap(platform)
             },
         )
     }
@@ -1849,6 +1856,10 @@ class ShyBlackAccessibilityService : AccessibilityService() {
         val hasActionTarget = actionNode != null || gestureTarget != null
         // Auto reject looks for the Reject button in the offer's own window.
         val offerWindowId = actionNode?.windowId ?: gestureTarget?.windowId ?: -1
+        val acceptBox = actionNode?.let { node ->
+            runCatching { Rect().also { node.getBoundsInScreen(it) } }.getOrNull()
+                ?.let { AutoRejectPolicy.Box(it.left, it.top, it.right, it.bottom) }
+        }
         val duplicate = if (testMode) {
             store.isDuplicateTestOffer(
                 platform = platform.wireName,
@@ -1947,6 +1958,7 @@ class ShyBlackAccessibilityService : AccessibilityService() {
             // Display only (History card); never part of dedupe or decisions.
             pickupAddress = uberDetails?.pickupAddress ?: legAddresses.pickup,
             dropAddress = uberDetails?.dropAddress ?: legAddresses.drop,
+            dropDistanceKm = legAddresses.dropDistanceKm,
             pickupDistanceKm = pickupDistanceKm,
             pickupStatus = pickupResult.status.wireName,
             pickupSource = StateEventDetail.sanitize(pickupResult.source),
@@ -2124,6 +2136,7 @@ class ShyBlackAccessibilityService : AccessibilityService() {
             }
             else -> store.addPending(record)
         }
+        if (persisted) latestRecord[platform] = record.id to SystemClock.elapsedRealtime()
         // Test mode keeps logging every frame, duplicates included.
         val accepted = testMode || persisted
         // Privacy: no screen text, addresses or identity keys in logcat.
@@ -2354,6 +2367,7 @@ class ShyBlackAccessibilityService : AccessibilityService() {
             recordId = record.id,
             platform = platform,
             windowId = offerWindowId,
+            acceptBox = acceptBox,
             offerKey = "${platform.wireName}|${reading.farePaise}|$dedupeKey",
             eligibility = eligibility,
             farePaise = reading.farePaise,
@@ -4031,6 +4045,7 @@ class ShyBlackAccessibilityService : AccessibilityService() {
         recordId: String,
         platform: RidePlatform,
         windowId: Int,
+        acceptBox: AutoRejectPolicy.Box?,
         offerKey: String,
         eligibility: Eligibility,
         farePaise: Long?,
@@ -4074,10 +4089,16 @@ class ShyBlackAccessibilityService : AccessibilityService() {
             return
         }
         autoRejected[offerKey] = now
-        handler.post { tryAutoReject(recordId, platform, windowId, attempt = 0) }
+        handler.post { tryAutoReject(recordId, platform, windowId, acceptBox, attempt = 0) }
     }
 
-    private fun tryAutoReject(recordId: String, platform: RidePlatform, windowId: Int, attempt: Int) {
+    private fun tryAutoReject(
+        recordId: String,
+        platform: RidePlatform,
+        windowId: Int,
+        acceptBox: AutoRejectPolicy.Box?,
+        attempt: Int,
+    ) {
         fun finish(result: String, tapped: Boolean) {
             autoRejectStore.recordAttempt(result, tapped, System.currentTimeMillis())
             Log.i(
@@ -4100,16 +4121,26 @@ class ShyBlackAccessibilityService : AccessibilityService() {
             finish("blocked_foreground", false)
             return
         }
-        val buttons = findRejectButtons(platform, windowId)
+        var buttons = findRejectButtons(platform, windowId)
+        var strategy = "label"
+        if (buttons.isEmpty() && platform == RidePlatform.RAPIDO && acceptBox != null) {
+            findIconBesideAccept(platform, windowId, acceptBox)?.let {
+                buttons = listOf(it)
+                strategy = "icon_beside_accept"
+            }
+        }
         when {
             buttons.isEmpty() && attempt + 1 < AUTO_REJECT_ATTEMPTS -> {
                 // The card may still be drawing its buttons.
                 handler.postDelayed(
-                    { tryAutoReject(recordId, platform, windowId, attempt + 1) },
+                    { tryAutoReject(recordId, platform, windowId, acceptBox, attempt + 1) },
                     AUTO_REJECT_RETRY_MS,
                 )
             }
-            buttons.isEmpty() -> finish("no_button", false)
+            buttons.isEmpty() -> {
+                finish("no_button", false)
+                logRejectCandidates(platform, windowId)
+            }
             buttons.size > 1 -> finish("ambiguous_${buttons.size}", false)
             else -> {
                 val clicked = try {
@@ -4117,8 +4148,118 @@ class ShyBlackAccessibilityService : AccessibilityService() {
                 } catch (_: Exception) {
                     false
                 }
-                finish(if (clicked) "tapped" else "click_refused", clicked)
+                finish(if (clicked) "tapped_$strategy" else "click_refused_$strategy", clicked)
+                if (clicked) {
+                    // History: this offer was rejected by ShyBlack.
+                    store.updatePendingAcceptanceState(
+                        recordId,
+                        AcceptanceLifecycle.ACTION_EXECUTED.wireName,
+                        StateEventDetail(
+                            stage = OutcomeStage.DISPATCH,
+                            reason = AUTO_REJECTED_REASON,
+                            actionMethod = AUTO_REJECT_METHOD,
+                        ),
+                    )
+                }
             }
+        }
+    }
+
+    /** Rapido: the one icon-only control beside the Accept slider ([AutoRejectPolicy.iconBesideAccept]). */
+    private fun findIconBesideAccept(
+        platform: RidePlatform,
+        windowId: Int,
+        accept: AutoRejectPolicy.Box,
+    ): AccessibilityNodeInfo? {
+        val windows = try { getWindows() } catch (_: Exception) { return null } ?: return null
+        val nodes = mutableListOf<AccessibilityNodeInfo>()
+        val boxes = mutableListOf<AutoRejectPolicy.Box>()
+        val r = Rect()
+        for (window in windows) {
+            if (windowId > 0 && window.id != windowId) continue
+            val root = try { window.root } catch (_: Exception) { null } ?: continue
+            if (RidePlatform.fromPackage(root.packageName?.toString()) != platform) continue
+            val stack = ArrayDeque<AccessibilityNodeInfo>()
+            stack.addLast(root)
+            var scanned = 0
+            while (stack.isNotEmpty() && scanned < MAX_NODE_SCAN) {
+                val node = stack.removeLast()
+                scanned++
+                if (node.isClickable && node.isEnabled && node.isVisibleToUser && node.text.isNullOrBlank()) {
+                    node.getBoundsInScreen(r)
+                    nodes += node
+                    boxes += AutoRejectPolicy.Box(r.left, r.top, r.right, r.bottom)
+                }
+                for (i in 0 until node.childCount) {
+                    val child = try { node.getChild(i) } catch (_: Exception) { null } ?: continue
+                    stack.addLast(child)
+                }
+            }
+        }
+        val index = AutoRejectPolicy.iconBesideAccept(accept, boxes) ?: return null
+        return nodes[index]
+    }
+
+    /**
+     * Diagnostics only (no screen text): the tappable controls of the offer
+     * window when no Reject button was recognised, so the real reject control
+     * of each ride app can be identified. Logs class, bounds, whether text
+     * exists, and a short icon description only when it has no digits.
+     */
+    private fun logRejectCandidates(platform: RidePlatform, windowId: Int) {
+        val windows = try { getWindows() } catch (_: Exception) { return } ?: return
+        val r = Rect()
+        val items = mutableListOf<String>()
+        for (window in windows) {
+            if (windowId > 0 && window.id != windowId) continue
+            val root = try { window.root } catch (_: Exception) { null } ?: continue
+            if (RidePlatform.fromPackage(root.packageName?.toString()) != platform) continue
+            val stack = ArrayDeque<AccessibilityNodeInfo>()
+            stack.addLast(root)
+            var scanned = 0
+            while (stack.isNotEmpty() && scanned < MAX_NODE_SCAN && items.size < 12) {
+                val node = stack.removeLast()
+                scanned++
+                if (node.isClickable && node.isVisibleToUser) {
+                    node.getBoundsInScreen(r)
+                    val desc = node.contentDescription?.toString()?.trim()
+                        ?.takeIf { it.length in 1..20 && it.none(Char::isDigit) }
+                    items += "cls=${node.className?.toString()?.substringAfterLast('.')} " +
+                        "b=${r.left},${r.top},${r.right},${r.bottom} " +
+                        "text=${!node.text.isNullOrBlank()} desc=${desc ?: "-"}"
+                }
+                for (i in 0 until node.childCount) {
+                    val child = try { node.getChild(i) } catch (_: Exception) { null } ?: continue
+                    stack.addLast(child)
+                }
+            }
+        }
+        Log.i(DIAG_TAG, "auto-reject-controls platform=${platform.wireName} n=${items.size} ${items.joinToString(" | ")}")
+    }
+
+    /**
+     * Multi-clicker delivered a tap over [platform]: label that platform's
+     * offer, if it is the one on screen now, as "tapped by Multi-clicker" in
+     * History (once per offer). Not proof of acceptance.
+     */
+    private fun markClickerTap(platform: RidePlatform) {
+        val now = SystemClock.elapsedRealtime()
+        if (platform !in fareArbiter.livePlatforms(now)) return
+        val (recordId, at) = latestRecord[platform] ?: return
+        if (now - at > CLICKER_LABEL_WINDOW_MS) return
+        if (!clickerMarked.add(recordId)) return
+        while (clickerMarked.size > 50) clickerMarked.remove(clickerMarked.first())
+        worker.execute {
+            store.updatePendingAcceptanceState(
+                recordId,
+                AcceptanceLifecycle.ACTION_EXECUTED.wireName,
+                StateEventDetail(
+                    stage = OutcomeStage.DISPATCH,
+                    reason = "multiclicker_tap",
+                    actionMethod = MULTICLICKER_METHOD,
+                ),
+            )
+            Log.i(DIAG_TAG, "multiclicker-labelled offerId=$recordId platform=${platform.wireName}")
         }
     }
 
@@ -5841,6 +5982,10 @@ class ShyBlackAccessibilityService : AccessibilityService() {
         private const val AUTO_REJECT_ATTEMPTS = 3
         private const val AUTO_REJECT_RETRY_MS = 300L
         private const val AUTO_REJECT_MEMORY_MS = 60_000L
+        private const val CLICKER_LABEL_WINDOW_MS = 30_000L
+        const val AUTO_REJECT_METHOD = "auto_reject"
+        const val AUTO_REJECTED_REASON = "auto_rejected"
+        const val MULTICLICKER_METHOD = "multiclicker"
         private const val MAX_TRACKED_DISPATCHES = 200
         private const val MAX_ACTION_LABEL_LENGTH = 24
         private const val MIN_ACTION_TARGET_WIDTH = 24

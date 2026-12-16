@@ -44,7 +44,7 @@ void main() {
 
     test('v6 database with 51 offers upgrades without losing a row', () async {
       final path = '${dir.path}/v6.db';
-      // Build a genuine v6 file: current schema minus the v7 column.
+      // Build a genuine v6 file: current schema minus the v7 and v8 columns.
       var db = await AppDatabase.open(
         databasePath: path,
         factory: databaseFactoryFfi,
@@ -54,6 +54,7 @@ void main() {
         await repo.insert(offer('h$i'));
       }
       await db.execute('ALTER TABLE offers DROP COLUMN notification_status');
+      await db.execute('ALTER TABLE offers DROP COLUMN drop_distance_km');
       await db.setVersion(6);
       await db.close();
 
@@ -61,7 +62,7 @@ void main() {
         databasePath: path,
         factory: databaseFactoryFfi,
       );
-      expect(await db.getVersion(), 7);
+      expect(await db.getVersion(), 8);
       final rows = await SqliteRideOfferRepository(db).query();
       expect(rows, hasLength(51));
       expect(rows.every((o) => o.evidence.notificationStatus == null), isTrue);

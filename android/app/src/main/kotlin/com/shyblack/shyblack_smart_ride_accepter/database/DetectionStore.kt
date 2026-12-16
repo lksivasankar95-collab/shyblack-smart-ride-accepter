@@ -191,6 +191,8 @@ data class DetectionRecord(
     val dropAddress: String? = null,
     // Phase 2 reason propagation (all nullable; absent evidence stays absent).
     val pickupDistanceKm: Double? = null,
+    /** Second leg distance (pickup → drop) as shown on the card; display only. */
+    val dropDistanceKm: Double? = null,
     val pickupStatus: String? = null,
     val pickupSource: String? = null,
     val decisionCode: String? = null,
@@ -226,6 +228,7 @@ data class DetectionRecord(
             .put("pickupAddress", pickupAddress ?: JSONObject.NULL)
             .put("dropAddress", dropAddress ?: JSONObject.NULL)
             .put("pickupDistanceKm", pickupDistanceKm ?: JSONObject.NULL)
+            .put("dropDistanceKm", dropDistanceKm ?: JSONObject.NULL)
             .put("pickupStatus", pickupStatus ?: JSONObject.NULL)
             .put("pickupSource", pickupSource ?: JSONObject.NULL)
             .put("decisionCode", decisionCode ?: JSONObject.NULL)
@@ -260,6 +263,7 @@ data class DetectionRecord(
             "pickupAddress" to pickupAddress,
             "dropAddress" to dropAddress,
             "pickupDistanceKm" to pickupDistanceKm,
+            "dropDistanceKm" to dropDistanceKm,
             "pickupStatus" to pickupStatus,
             "pickupSource" to pickupSource,
             "decisionCode" to decisionCode,
@@ -343,6 +347,11 @@ data class DetectionRecord(
                 } else {
                     json.optDouble("pickupDistanceKm")
                 },
+                dropDistanceKm = if (json.isNull("dropDistanceKm")) {
+                    null
+                } else {
+                    json.optDouble("dropDistanceKm")
+                },
                 pickupStatus = json.nullableString("pickupStatus"),
                 pickupSource = json.nullableString("pickupSource"),
                 decisionCode = json.nullableString("decisionCode"),
@@ -369,7 +378,7 @@ data class DetectionRecord(
         val BRIDGE_KEYS: List<String> = listOf(
             "pickupDistanceKm", "pickupStatus", "pickupSource", "decisionCode",
             "autoDecision", "safetyResult", "dispatchResult", "interactionMode",
-            "notificationStatus",
+            "notificationStatus", "dropDistanceKm",
         )
 
         private fun normalizeAcceptanceState(value: String?, eligibility: String): String {
