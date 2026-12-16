@@ -5,6 +5,7 @@ import '../../core/providers.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/widgets/shy_widgets.dart';
 import '../auth/account_card.dart';
+import '../background_reliability/background_reliability_page.dart';
 import '../diagnostics/diagnostics_page.dart';
 import '../fare_settings/fare_settings_page.dart';
 import '../permissions/permissions_page.dart';
@@ -142,6 +143,22 @@ class SettingsPage extends ConsumerWidget {
                       onTap: () => Navigator.of(context).push(
                         MaterialPageRoute<void>(
                           builder: (_) => const DiagnosticsPage(),
+                        ),
+                      ),
+                    ),
+                    const Divider(
+                      height: 1,
+                      indent: 62,
+                      color: AppColors.border,
+                    ),
+                    _NavTile(
+                      icon: Icons.battery_charging_full_outlined,
+                      title: 'Background reliability',
+                      subtitle:
+                          'Battery optimization, standby bucket and recent app exits',
+                      onTap: () => Navigator.of(context).push(
+                        MaterialPageRoute<void>(
+                          builder: (_) => const BackgroundReliabilityPage(),
                         ),
                       ),
                     ),

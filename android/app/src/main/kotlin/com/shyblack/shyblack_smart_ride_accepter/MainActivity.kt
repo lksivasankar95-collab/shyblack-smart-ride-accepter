@@ -37,6 +37,7 @@ import com.shyblack.shyblack_smart_ride_accepter.service.MonitoringCapabilityPol
 import com.shyblack.shyblack_smart_ride_accepter.service.MonitoringForegroundService
 import com.shyblack.shyblack_smart_ride_accepter.service.MonitoringStatusPolicy
 import com.shyblack.shyblack_smart_ride_accepter.service.NotificationHelper
+import com.shyblack.shyblack_smart_ride_accepter.reliability.BackgroundReliabilityReporter
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodCall
@@ -84,6 +85,19 @@ class MainActivity : FlutterActivity() {
                 handleMethodCall(call, result)
             } catch (error: Exception) {
                 result.error("native_error", error.message, null)
+            }
+        }
+        // Background reliability diagnostics (read-only, standard APIs), on its
+        // own channel so the control channel above is unchanged.
+        val reliability = BackgroundReliabilityReporter(applicationContext)
+        MethodChannel(
+            flutterEngine.dartExecutor.binaryMessenger,
+            BackgroundReliabilityReporter.CHANNEL_NAME,
+        ).setMethodCallHandler { call, result ->
+            try {
+                reliability.handle(call, result)
+            } catch (error: Throwable) {
+                result.error("reliability_error", error.message, null)
             }
         }
     }
