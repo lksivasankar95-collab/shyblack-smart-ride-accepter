@@ -24,8 +24,9 @@ import android.widget.TextView
  * neon crosshair (its centre is the tap point), small numbered markers for
  * the other saved points (not touchable), and a bar with the live
  * coordinates, Save and Cancel. TYPE_ACCESSIBILITY_OVERLAY, so it needs no
- * SYSTEM_ALERT_WINDOW. Shown only while positioning; while tapping no
- * ShyBlack window covers the points. Main thread only.
+ * SYSTEM_ALERT_WINDOW. Shown only while positioning; while tapping, only the
+ * non-touchable green rings of [MultiClickerTargetMarkers] mark the points.
+ * Main thread only.
  */
 class MultiClickerPositionOverlay(private val service: AccessibilityService) {
     private val windowManager = service.getSystemService(Context.WINDOW_SERVICE) as WindowManager

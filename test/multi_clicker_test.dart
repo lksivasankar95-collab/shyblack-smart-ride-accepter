@@ -23,7 +23,7 @@ void main() {
     ],
     'maxPoints': 10,
     'intervalMs': 1000,
-    'minIntervalMs': 300,
+    'minIntervalMs': 0,
     'maxIntervalMs': 10000,
     'serviceRunning': true,
     'positioning': false,

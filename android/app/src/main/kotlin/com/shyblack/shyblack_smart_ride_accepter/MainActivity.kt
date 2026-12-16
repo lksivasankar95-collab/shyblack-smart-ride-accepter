@@ -39,6 +39,7 @@ import com.shyblack.shyblack_smart_ride_accepter.service.MonitoringStatusPolicy
 import com.shyblack.shyblack_smart_ride_accepter.service.NotificationHelper
 import com.shyblack.shyblack_smart_ride_accepter.reliability.BackgroundReliabilityReporter
 import com.shyblack.shyblack_smart_ride_accepter.clicker.MultiClickerChannel
+import com.shyblack.shyblack_smart_ride_accepter.reject.AutoRejectChannel
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodCall
@@ -109,6 +110,16 @@ class MainActivity : FlutterActivity() {
                     multiClicker.handle(call, result)
                 } catch (error: Throwable) {
                     result.error("multiclicker_error", error.message, null)
+                }
+            }
+        // Auto reject (Premium only), on its own channel.
+        val autoReject = AutoRejectChannel(applicationContext)
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, AutoRejectChannel.CHANNEL_NAME)
+            .setMethodCallHandler { call, result ->
+                try {
+                    autoReject.handle(call, result)
+                } catch (error: Throwable) {
+                    result.error("autoreject_error", error.message, null)
                 }
             }
     }

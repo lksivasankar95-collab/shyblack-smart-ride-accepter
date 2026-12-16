@@ -60,7 +60,12 @@ object ActionClaimLifecyclePolicy {
      */
     fun blockedState(reason: String): String =
         // UC1: a refused tap was never sent, like a single-flight refusal.
-        if (reason == REFUSED_REASON || reason == UberInteractionCapabilityPolicy.BLOCK_REASON) {
+        // Cross-platform fare arbitration also stops before any tap.
+        if (reason == REFUSED_REASON ||
+            reason == UberInteractionCapabilityPolicy.BLOCK_REASON ||
+            reason == CrossPlatformFareArbiter.OUTBID_REASON ||
+            reason == CrossPlatformFareArbiter.LOCKED_REASON
+        ) {
             AcceptanceLifecycle.ACTION_BLOCKED.wireName
         } else {
             AcceptanceLifecycle.ACCEPTANCE_FAILED.wireName

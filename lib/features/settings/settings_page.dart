@@ -6,6 +6,7 @@ import '../../core/theme/app_colors.dart';
 import '../../core/widgets/shy_widgets.dart';
 import '../auth/account_card.dart';
 import '../background_reliability/background_reliability_page.dart';
+import '../auto_reject/auto_reject_page.dart';
 import '../multi_clicker/multi_clicker_page.dart';
 import '../diagnostics/diagnostics_page.dart';
 import '../fare_settings/fare_settings_page.dart';
@@ -176,6 +177,17 @@ class SettingsPage extends ConsumerWidget {
                       onTap: () => Navigator.of(context).push(
                         MaterialPageRoute<void>(
                           builder: (_) => const MultiClickerPage(),
+                        ),
+                      ),
+                    ),
+                    _NavTile(
+                      icon: Icons.block_outlined,
+                      title: 'Auto reject (Premium)',
+                      subtitle:
+                          'Reject offers that fail your fare or pickup filters',
+                      onTap: () => Navigator.of(context).push(
+                        MaterialPageRoute<void>(
+                          builder: (_) => const AutoRejectPage(),
                         ),
                       ),
                     ),

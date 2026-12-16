@@ -8,8 +8,8 @@ import '../../core/theme/app_colors.dart';
 import '../../core/widgets/shy_widgets.dart';
 import 'multi_clicker.dart';
 
-/// Settings → Multi-clicker: taps up to 10 saved points in order (1, 2, …,
-/// 1, …) while monitoring runs, until the driver stops monitoring or turns
+/// Settings â†’ Multi-clicker: taps up to 10 saved points in order (1, 2, â€¦,
+/// 1, â€¦) while monitoring runs, until the driver stops monitoring or turns
 /// it off.
 class MultiClickerPage extends ConsumerStatefulWidget {
   const MultiClickerPage({super.key});
@@ -132,7 +132,7 @@ class _MultiClickerPageState extends ConsumerState<MultiClickerPage>
     final w = state.displayWidth;
     final h = state.displayHeight;
     if (w != null && h != null && (x < 0 || y < 0 || x >= w || y >= h)) {
-      _show('X must be 0–${w - 1} and Y 0–${h - 1}');
+      _show('X must be 0â€“${w - 1} and Y 0â€“${h - 1}');
       return;
     }
     final saved = await _apply(
@@ -149,7 +149,7 @@ class _MultiClickerPageState extends ConsumerState<MultiClickerPage>
     final ms = int.tryParse(_interval.text.trim());
     if (ms == null || ms < state.minIntervalMs || ms > state.maxIntervalMs) {
       _show(
-        'Interval must be ${state.minIntervalMs}–${state.maxIntervalMs} ms',
+        'Interval must be ${state.minIntervalMs}â€“${state.maxIntervalMs} ms',
       );
       return;
     }
@@ -242,7 +242,7 @@ class _MultiClickerPageState extends ConsumerState<MultiClickerPage>
               key: const Key('multiclicker-status'),
               !state.serviceRunning
                   ? 'Accessibility service is not running'
-                  : state.statusText ?? 'Starting…',
+                  : state.statusText ?? 'Startingâ€¦',
               style: TextStyle(color: statusColor, fontWeight: FontWeight.w700),
             ),
             const SizedBox(height: 4),
@@ -265,9 +265,14 @@ class _MultiClickerPageState extends ConsumerState<MultiClickerPage>
             ),
             if (state.displayWidth != null)
               Text(
-                'Screen: ${state.displayWidth} × ${state.displayHeight} px · tapped in order 1, 2, 3 …',
+                'Screen: ${state.displayWidth} Ã— ${state.displayHeight} px Â· tapped in order 1, 2, 3 â€¦',
                 style: const TextStyle(color: AppColors.textMuted),
               ),
+            const Text(
+              'After Start monitoring, each point shows on the screen as a numbered green ring.',
+              key: Key('multiclicker-green-hint'),
+              style: TextStyle(color: AppColors.neon),
+            ),
             const SizedBox(height: 8),
             if (state.points.isEmpty)
               const Padding(
@@ -354,7 +359,7 @@ class _MultiClickerPageState extends ConsumerState<MultiClickerPage>
             const SizedBox(height: 8),
             _numberField(
               _interval,
-              'Milliseconds (${state.minIntervalMs}–${state.maxIntervalMs})',
+              'Milliseconds (${state.minIntervalMs}â€“${state.maxIntervalMs})',
               'multiclicker-interval',
             ),
             const SizedBox(height: 12),

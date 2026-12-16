@@ -218,6 +218,12 @@ abstract final class OutcomeReasonText {
     // driver re-confirms auto accept in Settings.
     'blocked_platform_ignored_taps':
         'Not tapped: Uber ignored the last automatic taps on this phone. Accept it yourself',
+    // Owner request 2026-12-16: several apps showed orders at once; only the
+    // biggest fare is accepted (CrossPlatformFareArbiter).
+    'blocked_higher_fare_other_platform':
+        'Not tapped: another app showed a higher fare at the same time',
+    'blocked_other_platform_accepting':
+        'Not tapped: another app\'s order was being accepted',
   };
 
   /// Shown wherever an offer was not tapped because of the build-level

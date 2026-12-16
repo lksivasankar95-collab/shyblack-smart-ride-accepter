@@ -129,7 +129,9 @@ class MultiClickerPolicyTest {
 
     @Test
     fun `interval is clamped and positions must be on screen`() {
-        assertEquals(MultiClickerPolicy.MIN_INTERVAL_MS, MultiClickerPolicy.clampInterval(10))
+        assertEquals(0L, MultiClickerPolicy.MIN_INTERVAL_MS)
+        assertEquals(MultiClickerPolicy.MIN_INTERVAL_MS, MultiClickerPolicy.clampInterval(-10))
+        assertEquals(0L, MultiClickerPolicy.clampInterval(0))
         assertEquals(MultiClickerPolicy.MAX_INTERVAL_MS, MultiClickerPolicy.clampInterval(99_999))
         assertEquals(1_500L, MultiClickerPolicy.clampInterval(1_500))
         assertTrue(MultiClickerPolicy.validPosition(0, 0, 1080, 2400))
@@ -143,5 +145,46 @@ class MultiClickerPolicyTest {
     fun `uber uses the longer press, others a normal tap`() {
         assertEquals(MultiClickerPolicy.UBER_TAP_DURATION_MS, MultiClickerPolicy.tapDurationMs(RidePlatform.UBER))
         assertEquals(MultiClickerPolicy.TAP_DURATION_MS, MultiClickerPolicy.tapDurationMs(RidePlatform.RAPIDO))
+    }
+
+    @Test
+    fun `green targets show only while the clicker is active`() {
+        val base = ready()
+        assertTrue(MultiClickerPolicy.showTargets(base))
+        // Shown even when no point is over a ride app right now.
+        assertTrue(MultiClickerPolicy.showTargets(base.copy(targetPackage = null)))
+        listOf(
+            base.copy(config = base.config.copy(enabled = false)),
+            base.copy(complianceAuthorized = false),
+            base.copy(monitoringRunning = false),
+            base.copy(positioning = true),
+            base.copy(screenInteractive = false),
+            base.copy(phoneCallBlocks = true),
+            base.copy(secureAppActive = true),
+        ).forEach { assertFalse(MultiClickerPolicy.showTargets(it)) }
+    }
+
+    @Test
+    fun `green targets skip points saved on another display size`() {
+        val rotated = TapPoint(100, 100, 2400, 1080)
+        val targets = MultiClickerPolicy.visibleTargets(listOf(point, rotated), 1080, 2400)
+        assertEquals(listOf(540 to 2000), targets)
+    }
+
+    @Test
+    fun `a green ring is never treated as a window covering a button`() {
+        val rings = listOf(MultiClickerPolicy.MarkerBox(500, 1960, 580, 2040))
+        assertTrue(MultiClickerPolicy.isTargetMarker(500, 1960, 580, 2040, rings))
+        assertTrue(MultiClickerPolicy.isTargetMarker(510, 1970, 570, 2030, rings))
+        // A real window (e.g. a call screen) larger than the ring still counts.
+        assertFalse(MultiClickerPolicy.isTargetMarker(0, 0, 1080, 2400, rings))
+        assertFalse(MultiClickerPolicy.isTargetMarker(500, 1960, 580, 2040, emptyList()))
+        assertFalse(MultiClickerPolicy.isTargetMarker(0, 0, 0, 0, rings))
+    }
+
+    @Test
+    fun `zero interval never busy-loops while a tap is in flight`() {
+        assertEquals(MultiClickerPolicy.IN_FLIGHT_POLL_MS, MultiClickerPolicy.inFlightDelay(0))
+        assertEquals(500L, MultiClickerPolicy.inFlightDelay(500))
     }
 }

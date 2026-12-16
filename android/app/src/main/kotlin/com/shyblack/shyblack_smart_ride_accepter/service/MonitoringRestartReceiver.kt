@@ -24,6 +24,9 @@ class MonitoringRestartReceiver : BroadcastReceiver() {
         // Multi-clicker follows the same rule: never resumes tapping on its own.
         val clickerWasOn = com.shyblack.shyblack_smart_ride_accepter.clicker.MultiClickerStore(context).forceOff()
         if (clickerWasOn) Log.i(TAG, "multiclicker-forced-off action=$action")
+        // Auto reject follows the same rule.
+        val rejectWasOn = com.shyblack.shyblack_smart_ride_accepter.reject.AutoRejectStore(context).forceOff()
+        if (rejectWasOn) Log.i(TAG, "autoreject-forced-off action=$action")
         // NT1: say so, or the driver waits for taps that never come.
         if (AutoAcceptStatusText.notifyForcedOff(
                 wasOn = wasOn,

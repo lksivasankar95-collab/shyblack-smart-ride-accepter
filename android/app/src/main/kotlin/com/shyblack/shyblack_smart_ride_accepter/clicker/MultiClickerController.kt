@@ -42,6 +42,7 @@ class MultiClickerController(
     private val handler = Handler(Looper.getMainLooper())
     private val store = MultiClickerStore(service)
     private val overlay = MultiClickerPositionOverlay(service)
+    private val markers = MultiClickerTargetMarkers(service)
     private var running = false
     private var tapInFlight = false
     private var cursor = 0
@@ -56,6 +57,9 @@ class MultiClickerController(
         private set
 
     val positioning: Boolean get() = overlay.isShowing
+
+    /** Screen rectangles of the green target rings shown now (any thread). */
+    val markerBounds: List<MultiClickerPolicy.MarkerBox> get() = markers.bounds
 
     private val tick = object : Runnable {
         override fun run() {
@@ -76,6 +80,7 @@ class MultiClickerController(
         running = false
         handler.removeCallbacks(tick)
         overlay.hide()
+        markers.hide()
         if (active === this) active = null
     }
 
@@ -144,6 +149,14 @@ class MultiClickerController(
             targetPackage = null,
             enabledPlatforms = signals.enabledPlatforms(),
         )
+        // Green rings at the saved points while the clicker is active.
+        markers.update(
+            if (MultiClickerPolicy.showTargets(base)) {
+                MultiClickerPolicy.visibleTargets(config.points, width, height)
+            } else {
+                emptyList()
+            },
+        )
         // Cheap global gates first; windows are read only when they all pass.
         var decision = MultiClickerPolicy.decide(base)
         var tapped: MultiClickerPolicy.TapPoint? = null
@@ -168,8 +181,10 @@ class MultiClickerController(
             lastReason = decision.reason
         }
         if (tapped != null) dispatchTap(tapped.x, tapped.y, decision.platform)
-        return if (tapped != null || decision.reason == MultiClickerPolicy.Reason.TAP_IN_FLIGHT) {
+        return if (tapped != null) {
             config.intervalMs
+        } else if (decision.reason == MultiClickerPolicy.Reason.TAP_IN_FLIGHT) {
+            MultiClickerPolicy.inFlightDelay(config.intervalMs)
         } else {
             IDLE_CHECK_MS
         }

@@ -23,7 +23,8 @@ import com.shyblack.shyblack_smart_ride_accepter.platform.RidePlatform
  *  - never at a point saved before a rotation / resolution change.
  */
 object MultiClickerPolicy {
-    const val MIN_INTERVAL_MS = 300L
+    /** Owner request 2026-12-16: manual entry 0-10000 ms (0 = next tap as soon as the last one ends). */
+    const val MIN_INTERVAL_MS = 0L
     const val MAX_INTERVAL_MS = 10_000L
     const val DEFAULT_INTERVAL_MS = 1_000L
     const val MAX_POINTS = 10
@@ -85,6 +86,43 @@ object MultiClickerPolicy {
     }
 
     fun clampInterval(ms: Long): Long = ms.coerceIn(MIN_INTERVAL_MS, MAX_INTERVAL_MS)
+
+    /** While a tap is still being performed, re-check at most this often (no busy loop at 0 ms). */
+    const val IN_FLIGHT_POLL_MS = 20L
+
+    fun inFlightDelay(intervalMs: Long): Long = intervalMs.coerceAtLeast(IN_FLIGHT_POLL_MS)
+
+    /** Screen rectangle of one green target ring. */
+    data class MarkerBox(val left: Int, val top: Int, val right: Int, val bottom: Int)
+
+    /**
+     * Owner request 2026-12-16: show the saved points as green rings while the
+     * multi-clicker is active (enabled, monitoring started). Hidden while
+     * positioning, with the screen off, during a call or in a payment app.
+     */
+    fun showTargets(input: Inputs): Boolean =
+        input.config.enabled &&
+            input.complianceAuthorized &&
+            input.monitoringRunning &&
+            !input.positioning &&
+            input.screenInteractive &&
+            !input.phoneCallBlocks &&
+            !input.secureAppActive
+
+    /** The points that can be tapped on this display (rotation guard), as screen x, y. */
+    fun visibleTargets(points: List<TapPoint>, width: Int, height: Int): List<Pair<Int, Int>> =
+        points
+            .filter { it.valid && it.savedWidth == width && it.savedHeight == height }
+            .map { it.x to it.y }
+
+    /**
+     * True when a window lies entirely inside one of ShyBlack's own green
+     * rings: that window is the ring itself, never a real cover over a button.
+     */
+    fun isTargetMarker(left: Int, top: Int, right: Int, bottom: Int, markers: List<MarkerBox>): Boolean =
+        right > left && bottom > top && markers.any {
+            left >= it.left && top >= it.top && right <= it.right && bottom <= it.bottom
+        }
 
     /** A position must lie on the display. */
     fun validPosition(x: Int, y: Int, width: Int, height: Int): Boolean =
