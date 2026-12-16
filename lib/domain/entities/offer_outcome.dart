@@ -182,6 +182,10 @@ abstract final class OutcomeReasonText {
     'failed_duplicate_dispatch_suppressed': 'Blocked: tap already sent',
     'failed_target_changed_before_dispatch': 'Blocked: offer changed before tap',
     'no_action_target': 'No Accept/Confirm button found',
+    // OLA-8 (2026-12-15): Ola took the card away while its Accept button was
+    // still counting down ("ACCEPT IN n", disabled); nothing could tap it.
+    'ola_withdrawn_during_countdown':
+        'Ola withdrew the offer before its Accept button was enabled',
     'blocked_by_safety_gate': 'Blocked by safety gate',
     'blocked_by_compliance_gate': autoAcceptUnavailable,
     'click_started': 'Tap started',

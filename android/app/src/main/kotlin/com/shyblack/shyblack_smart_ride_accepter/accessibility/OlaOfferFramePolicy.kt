@@ -30,6 +30,32 @@ object OlaOfferFramePolicy {
     /** How long an approved, button-less Ola read waits for a read that finds the button. */
     const val TARGET_WAIT_MS = 12_000L
 
+    /** OLA-8: History reason when Ola withdrew the card during its countdown. */
+    const val WITHDRAWN_REASON = "ola_withdrawn_during_countdown"
+
+    /** The card counts as withdrawn only if it vanished this soon after a countdown read. */
+    const val WITHDRAWN_GAP_MS = 2_000L
+
+    /**
+     * OLA-8 (2026-12-15): reason written when an approved, button-less Ola
+     * offer times out. REAL DEVICE 08:05/08:07/08:12 (1.0.21): the card was
+     * read with "ACCEPT IN n" (disabled) ~1 s apart and vanished ~2.6 s in;
+     * the driver confirmed Ola withdrew it. "No button found" was misleading.
+     * Withdrawn only when: the button was never seen enabled, the card was
+     * seen counting down, and it vanished within [WITHDRAWN_GAP_MS] of that.
+     * Anything else keeps [originalReason].
+     */
+    fun expiryReason(
+        originalReason: String,
+        countdownLastSeenAt: Long?,
+        enabledSeen: Boolean,
+        cardGoneAt: Long?,
+    ): String {
+        if (enabledSeen || countdownLastSeenAt == null || cardGoneAt == null) return originalReason
+        val gap = cardGoneAt - countdownLastSeenAt
+        return if (gap in 0..WITHDRAWN_GAP_MS) WITHDRAWN_REASON else originalReason
+    }
+
     /**
      * OLA-5: the eligible alert for an Ola offer ShyBlack is tapping (or about
      * to tap once the button is readable) must not pop over the Ola card.

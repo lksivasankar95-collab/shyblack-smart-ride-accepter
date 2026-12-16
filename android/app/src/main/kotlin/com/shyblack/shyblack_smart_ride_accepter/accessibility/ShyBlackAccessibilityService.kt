@@ -118,6 +118,25 @@ class ShyBlackAccessibilityService : AccessibilityService() {
     /** OLA-4: approved Ola records still waiting for a read that finds the accept button. */
     private val olaAwaitingTarget: MutableSet<String> = java.util.concurrent.ConcurrentHashMap.newKeySet()
 
+    /**
+     * OLA-8: what the Ola card did while an approved offer waited for its
+     * button (main thread only; times only, no screen text). Reset each time
+     * a new offer starts waiting.
+     */
+    private class OlaCountdownWatch {
+        @Volatile var countdownLastSeenAt: Long? = null
+        @Volatile var enabledSeen = false
+        @Volatile var cardGoneAt: Long? = null
+
+        fun reset() {
+            countdownLastSeenAt = null
+            enabledSeen = false
+            cardGoneAt = null
+        }
+    }
+
+    private val olaCountdownWatch = OlaCountdownWatch()
+
     private val heldActionClaims =
         java.util.concurrent.ConcurrentHashMap<String, Pair<OfferActionKey, String>>()
     private val cadence = DetectionCadence(
@@ -657,6 +676,20 @@ class ShyBlackAccessibilityService : AccessibilityService() {
         val captureQueueMs = inspectionStart - eventAt
         val captured = inspectRelevantWindows()
         val inspectionMs = SystemClock.elapsedRealtime() - inspectionStart
+        // OLA-8: note whether the waiting Ola card is still counting down or gone.
+        if (olaAwaitingTarget.isNotEmpty()) {
+            val olaRoots = captured.roots.filter { it.platform == RidePlatform.OLA && it.text.isNotBlank() }
+            val now = SystemClock.elapsedRealtime()
+            when {
+                olaRoots.any { it.actionNode != null } -> olaCountdownWatch.enabledSeen = true
+                olaRoots.isNotEmpty() -> {
+                    olaCountdownWatch.countdownLastSeenAt = now
+                    olaCountdownWatch.cardGoneAt = null
+                }
+                olaCountdownWatch.countdownLastSeenAt != null && olaCountdownWatch.cardGoneAt == null ->
+                    olaCountdownWatch.cardGoneAt = now
+            }
+        }
         if (inspectionMs >= SLOW_INSPECTION_LOG_MS) {
             // L2 (diagnostics only): main-thread time spent reading windows.
             // Fix 3: outliers on their own line, the rest as a 5 s summary.
@@ -2232,6 +2265,7 @@ class ShyBlackAccessibilityService : AccessibilityService() {
                     // OLA-4: keep the row open for a later read of the same card
                     // that finds the button (one History row per Ola popup).
                     olaAwaitingTarget.add(record.id)
+                    olaCountdownWatch.reset()
                     timingLog("ola-awaiting-target offerId=${record.id} waitMs=${OlaOfferFramePolicy.TARGET_WAIT_MS}")
                     probeOlaButton(record.id)
                     scheduleOlaTargetFallback(record.id, outcome.state, outcome.reason)
@@ -2466,7 +2500,19 @@ class ShyBlackAccessibilityService : AccessibilityService() {
     private fun scheduleOlaTargetFallback(recordId: String, state: AcceptanceLifecycle, reason: String) {
         handler.postDelayed({
             if (destroyed || !olaAwaitingTarget.remove(recordId)) return@postDelayed
-            timingLog("ola-awaiting-target-expired offerId=$recordId reason=$reason")
+            val now = SystemClock.elapsedRealtime()
+            val watch = olaCountdownWatch
+            val finalReason = OlaOfferFramePolicy.expiryReason(
+                originalReason = reason,
+                countdownLastSeenAt = watch.countdownLastSeenAt,
+                enabledSeen = watch.enabledSeen,
+                cardGoneAt = watch.cardGoneAt,
+            )
+            timingLog(
+                "ola-awaiting-target-expired offerId=$recordId reason=$finalReason " +
+                    "countdownAgoMs=${watch.countdownLastSeenAt?.let { now - it } ?: -1} " +
+                    "goneAgoMs=${watch.cardGoneAt?.let { now - it } ?: -1} enabledSeen=${watch.enabledSeen}",
+            )
             try {
                 worker.execute {
                     store.updatePendingAcceptanceState(
@@ -2478,7 +2524,7 @@ class ShyBlackAccessibilityService : AccessibilityService() {
                             } else {
                                 OutcomeStage.DECISION
                             },
-                            reason = StateEventDetail.sanitize(reason),
+                            reason = StateEventDetail.sanitize(finalReason),
                         ),
                     )
                 }

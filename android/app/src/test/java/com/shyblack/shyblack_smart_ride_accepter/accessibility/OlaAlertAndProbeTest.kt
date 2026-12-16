@@ -50,6 +50,35 @@ class OlaAlertAndProbeTest {
     }
 
     @Test
+    fun withdrawnDuringCountdownMatchesTheLiveSequence() {
+        // OLA-8, REAL DEVICE 08:05 (1.0.21): countdown reads at 07.4/08.3/09.3 s,
+        // card gone at 10.0 s, button never enabled; expiry at 19.6 s.
+        assertEquals(
+            OlaOfferFramePolicy.WITHDRAWN_REASON,
+            OlaOfferFramePolicy.expiryReason("no_action_target", countdownLastSeenAt = 9_308L, enabledSeen = false, cardGoneAt = 10_025L),
+        )
+    }
+
+    @Test
+    fun otherExpiriesKeepTheOriginalReason() {
+        val original = "no_action_target"
+        // Button was seen enabled: not a withdrawal.
+        assertEquals(original, OlaOfferFramePolicy.expiryReason(original, 9_000L, enabledSeen = true, cardGoneAt = 9_500L))
+        // Card never seen counting down, or never seen leaving.
+        assertEquals(original, OlaOfferFramePolicy.expiryReason(original, null, false, 9_500L))
+        assertEquals(original, OlaOfferFramePolicy.expiryReason(original, 9_000L, false, null))
+        // Card left long after the last countdown read: cause unknown.
+        assertEquals(original, OlaOfferFramePolicy.expiryReason(original, 1_000L, false, 1_000L + OlaOfferFramePolicy.WITHDRAWN_GAP_MS + 1))
+        // Inverted clock (gone before the last read) is never trusted.
+        assertEquals(original, OlaOfferFramePolicy.expiryReason(original, 9_000L, false, 8_000L))
+        // Boundary: exactly the gap still counts as withdrawn.
+        assertEquals(
+            OlaOfferFramePolicy.WITHDRAWN_REASON,
+            OlaOfferFramePolicy.expiryReason(original, 1_000L, false, 1_000L + OlaOfferFramePolicy.WITHDRAWN_GAP_MS),
+        )
+    }
+
+    @Test
     fun countdownLabelIsRecognisedSoOcrNeverTapsIt() {
         // OLA-6, REAL DEVICE 07:53:46: OCR tapped "ACCEPT IN n" 0.7 s before Ola enabled it.
         for (raw in listOf("ACCEPT IN 1", "ACCEPT IN 6", "Accept in 10", "ACCEPT IN 6s", " accept in 3 sec ")) {
