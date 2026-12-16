@@ -258,6 +258,10 @@ class _HistoryCard extends StatelessWidget {
               ),
             ],
           ),
+          if (_RouteView.hasRoute(offer)) ...[
+            const SizedBox(height: 12),
+            _RouteView(offer: offer),
+          ],
           const SizedBox(height: 11),
           Row(
             children: [
@@ -304,6 +308,123 @@ class _HistoryCard extends StatelessWidget {
   }
 }
 
+/// Trip route like the ride apps' history cards: pickup (green) → drop (red).
+class _RouteView extends StatelessWidget {
+  const _RouteView({required this.offer});
+
+  final RideOffer offer;
+
+  static bool hasRoute(RideOffer offer) =>
+      offer.pickupAddress != null || offer.dropAddress != null;
+
+  @override
+  Widget build(BuildContext context) {
+    final pickupKm = offer.evidence.pickupDistanceKm;
+    return Container(
+      key: const Key('history-route'),
+      padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
+      decoration: BoxDecoration(
+        color: AppColors.cardElevated,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: AppColors.border),
+      ),
+      child: Column(
+        children: [
+          _RouteStop(
+            color: AppColors.neon,
+            label: pickupKm == null
+                ? 'Pickup'
+                : 'Pickup · ${pickupKm.toStringAsFixed(1)} km away',
+            address: offer.pickupAddress ?? 'Not read',
+            showLine: true,
+          ),
+          _RouteStop(
+            color: AppColors.danger,
+            label: 'Drop',
+            address: offer.dropAddress ?? 'Not read',
+            showLine: false,
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _RouteStop extends StatelessWidget {
+  const _RouteStop({
+    required this.color,
+    required this.label,
+    required this.address,
+    required this.showLine,
+  });
+
+  final Color color;
+  final String label;
+  final String address;
+  final bool showLine;
+
+  @override
+  Widget build(BuildContext context) {
+    return IntrinsicHeight(
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          SizedBox(
+            width: 14,
+            child: Column(
+              children: [
+                const SizedBox(height: 3),
+                Container(
+                  width: 9,
+                  height: 9,
+                  decoration: BoxDecoration(
+                    color: color,
+                    shape: BoxShape.circle,
+                  ),
+                ),
+                if (showLine)
+                  Expanded(
+                    child: Container(
+                      width: 1.5,
+                      margin: const EdgeInsets.symmetric(vertical: 3),
+                      color: AppColors.border,
+                    ),
+                  ),
+              ],
+            ),
+          ),
+          const SizedBox(width: 9),
+          Expanded(
+            child: Padding(
+              padding: EdgeInsets.only(bottom: showLine ? 9 : 0),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    label,
+                    style: const TextStyle(
+                      fontSize: 9.5,
+                      color: AppColors.textMuted,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                  const SizedBox(height: 1),
+                  Text(
+                    address,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(fontSize: 12, height: 1.25),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
 class _OfferDetailsSheet extends StatelessWidget {
   const _OfferDetailsSheet({required this.offer, required this.onConfirm});
 
@@ -322,7 +443,8 @@ class _OfferDetailsSheet extends StatelessWidget {
         offer.driverConfirmation == DriverConfirmation.pending &&
         !offer.isExpiredAt(now);
     final decisionText = OutcomeReasonText.describe(evidence.decisionCode);
-    final actionText = OutcomeReasonText.describe(evidence.outcomeReason) ??
+    final actionText =
+        OutcomeReasonText.describe(evidence.outcomeReason) ??
         (AcceptanceMethodText.evidenceMissingFor(offer)
             ? 'Not recorded — reason unavailable'
             : null);
@@ -412,6 +534,10 @@ class _OfferDetailsSheet extends StatelessWidget {
                     ) ??
                     'Not reported',
               ),
+            if (offer.pickupAddress != null)
+              _DetailRow(label: 'Pickup', value: offer.pickupAddress!),
+            if (offer.dropAddress != null)
+              _DetailRow(label: 'Drop', value: offer.dropAddress!),
             _DetailRow(
               label: 'Pickup distance',
               value: evidence.pickupDistanceKm != null

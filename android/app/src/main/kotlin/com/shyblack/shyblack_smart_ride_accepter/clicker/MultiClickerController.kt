@@ -44,6 +44,7 @@ class MultiClickerController(
     private val overlay = MultiClickerPositionOverlay(service)
     private var running = false
     private var tapInFlight = false
+    private var cursor = 0
 
     @Volatile var lastReason: MultiClickerPolicy.Reason = MultiClickerPolicy.Reason.OFF
         private set
@@ -78,23 +79,35 @@ class MultiClickerController(
         if (active === this) active = null
     }
 
-    /** Shows the draggable crosshair; tapping pauses until Save or Cancel. */
-    fun startPositioning(): Boolean {
-        if (!running) return false
-        val config = store.load()
+    /**
+     * Shows the draggable crosshair for point [index] (null = add a new point);
+     * tapping pauses until Save or Cancel. Returns an error message, or null.
+     */
+    fun startPositioning(index: Int?): String? {
+        if (!running) return "Accessibility service is not running"
+        val points = store.points()
+        if (index == null && points.size >= MultiClickerPolicy.MAX_POINTS) {
+            return "Up to ${MultiClickerPolicy.MAX_POINTS} points"
+        }
+        if (index != null && index !in points.indices) return "That point no longer exists"
         val (width, height) = displaySize()
-        val startX = if (config.hasPosition && config.x < width) config.x else width / 2
-        val startY = if (config.hasPosition && config.y < height) config.y else height / 2
-        overlay.show(startX, startY) { point ->
+        val existing = index?.let { points[it] }?.takeIf { it.x < width && it.y < height }
+        val startX = existing?.x ?: (width / 2)
+        val startY = existing?.y ?: (height / 2)
+        val others = points.withIndex()
+            .filter { it.index != index && it.value.x < width && it.value.y < height }
+            .map { (it.index + 1) to (it.value.x to it.value.y) }
+        overlay.show(number = (index ?: points.size) + 1, startX, startY, others) { point ->
             if (point != null) {
                 val (w, h) = displaySize()
-                val x = point.first.coerceIn(0, w - 1)
-                val y = point.second.coerceIn(0, h - 1)
-                store.setPosition(x, y, w, h)
-                Log.i(TAG, "position-saved source=drag x=$x y=$y display=${w}x$h")
+                val tapPoint = MultiClickerPolicy.TapPoint(
+                    point.first.coerceIn(0, w - 1), point.second.coerceIn(0, h - 1), w, h,
+                )
+                val saved = if (index == null) store.addPoint(tapPoint) else store.updatePoint(index, tapPoint)
+                Log.i(TAG, "point-saved source=drag index=${index ?: "new"} ok=$saved x=${tapPoint.x} y=${tapPoint.y} display=${w}x$h")
             }
         }
-        return overlay.isShowing
+        return if (overlay.isShowing) null else "Could not show the position marker"
     }
 
     fun displaySize(): Pair<Int, Int> {
@@ -115,6 +128,7 @@ class MultiClickerController(
         val (width, height) = displaySize()
         val base = MultiClickerPolicy.Inputs(
             config = config,
+            point = MultiClickerPolicy.pointAt(config.points, cursor),
             complianceAuthorized = ComplianceGate.PLATFORM_ACCEPTANCE_AUTHORIZED,
             monitoringRunning = safe { signals.monitoringRunning() },
             positioning = overlay.isShowing,
@@ -130,17 +144,31 @@ class MultiClickerController(
             targetPackage = null,
             enabledPlatforms = signals.enabledPlatforms(),
         )
-        // Cheap gates first; read windows only when everything else allows a tap.
+        // Cheap global gates first; windows are read only when they all pass.
         var decision = MultiClickerPolicy.decide(base)
-        if (decision.reason == MultiClickerPolicy.Reason.NOT_RIDE_APP) {
-            decision = MultiClickerPolicy.decide(base.copy(targetPackage = packageAt(config.x, config.y)))
+        var tapped: MultiClickerPolicy.TapPoint? = null
+        if (decision.reason.pointSpecific) {
+            // Try each point once, in order from the cursor; a point over a
+            // non-ride window (or saved before a rotation) is skipped.
+            repeat@ for (attempt in config.points.indices) {
+                val point = MultiClickerPolicy.pointAt(config.points, cursor) ?: break
+                decision = MultiClickerPolicy.decide(
+                    base.copy(point = point, targetPackage = packageAt(point.x, point.y)),
+                )
+                cursor = MultiClickerPolicy.nextIndex(cursor, config.points.size)
+                if (decision.tap) {
+                    tapped = point
+                    break
+                }
+                if (!decision.reason.pointSpecific) break
+            }
         }
         if (decision.reason != lastReason) {
             Log.i(TAG, "state ${lastReason.wireName}->${decision.reason.wireName}")
             lastReason = decision.reason
         }
-        if (decision.tap) dispatchTap(config.x, config.y, decision.platform)
-        return if (decision.tap || decision.reason == MultiClickerPolicy.Reason.TAP_IN_FLIGHT) {
+        if (tapped != null) dispatchTap(tapped.x, tapped.y, decision.platform)
+        return if (tapped != null || decision.reason == MultiClickerPolicy.Reason.TAP_IN_FLIGHT) {
             config.intervalMs
         } else {
             IDLE_CHECK_MS

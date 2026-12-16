@@ -1,23 +1,25 @@
 package com.shyblack.shyblack_smart_ride_accepter.clicker
 
 import com.shyblack.shyblack_smart_ride_accepter.clicker.MultiClickerPolicy.Reason
+import com.shyblack.shyblack_smart_ride_accepter.clicker.MultiClickerPolicy.TapPoint
 import com.shyblack.shyblack_smart_ride_accepter.platform.RidePlatform
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class MultiClickerPolicyTest {
     private val rapido = RidePlatform.RAPIDO.packageNames.first()
     private val uber = RidePlatform.UBER.packageNames.first()
+    private val point = TapPoint(540, 2000, 1080, 2400)
 
     private fun ready(
-        config: MultiClickerPolicy.Config = MultiClickerPolicy.Config(
-            enabled = true, x = 540, y = 2000, savedWidth = 1080, savedHeight = 2400,
-        ),
+        config: MultiClickerPolicy.Config = MultiClickerPolicy.Config(enabled = true, points = listOf(point)),
         target: String? = rapido,
     ) = MultiClickerPolicy.Inputs(
         config = config,
+        point = config.points.firstOrNull(),
         complianceAuthorized = true,
         monitoringRunning = true,
         positioning = false,
@@ -40,10 +42,10 @@ class MultiClickerPolicyTest {
     }
 
     @Test
-    fun `default config is off and has no position`() {
+    fun `default config is off and has no points`() {
         val config = MultiClickerPolicy.Config()
         assertFalse(config.enabled)
-        assertFalse(config.hasPosition)
+        assertTrue(config.points.isEmpty())
         assertEquals(Reason.OFF, MultiClickerPolicy.decide(ready(config = config)).reason)
     }
 
@@ -64,6 +66,7 @@ class MultiClickerPolicyTest {
             val decision = MultiClickerPolicy.decide(input)
             assertEquals(reason, decision.reason)
             assertFalse(reason.name, decision.tap)
+            assertFalse(reason.name, reason.pointSpecific)
         }
     }
 
@@ -75,22 +78,57 @@ class MultiClickerPolicyTest {
         }
         val onlyRapido = ready(target = uber).copy(enabledPlatforms = setOf(RidePlatform.RAPIDO))
         assertEquals(Reason.PLATFORM_NOT_ENABLED, MultiClickerPolicy.decide(onlyRapido).reason)
+        // These only skip that one point; the others are still tried.
+        assertTrue(Reason.NOT_RIDE_APP.pointSpecific)
+        assertTrue(Reason.PLATFORM_NOT_ENABLED.pointSpecific)
     }
 
     @Test
-    fun `rotation or resolution change pauses until position is set again`() {
+    fun `point saved before a rotation is skipped`() {
         val rotated = ready().copy(displayWidth = 2400, displayHeight = 1080)
-        assertEquals(Reason.DISPLAY_CHANGED, MultiClickerPolicy.decide(rotated).reason)
+        val reason = MultiClickerPolicy.decide(rotated).reason
+        assertEquals(Reason.DISPLAY_CHANGED, reason)
+        assertTrue(reason.pointSpecific)
     }
 
     @Test
-    fun `missing position never taps`() {
+    fun `no points never taps`() {
         val config = MultiClickerPolicy.Config(enabled = true)
         assertEquals(Reason.NO_POSITION, MultiClickerPolicy.decide(ready(config = config)).reason)
     }
 
     @Test
-    fun `interval is clamped and manual positions must be on screen`() {
+    fun `points are tapped in order and wrap around`() {
+        val points = listOf(TapPoint(1, 1, 10, 10), TapPoint(2, 2, 10, 10), TapPoint(3, 3, 10, 10))
+        var cursor = 0
+        val visited = (1..7).map {
+            val p = MultiClickerPolicy.pointAt(points, cursor)!!
+            cursor = MultiClickerPolicy.nextIndex(cursor, points.size)
+            p.x
+        }
+        assertEquals(listOf(1, 2, 3, 1, 2, 3, 1), visited)
+        assertNull(MultiClickerPolicy.pointAt(emptyList(), 0))
+        assertEquals(0, MultiClickerPolicy.nextIndex(5, 0))
+        // A cursor left past the end after a delete still lands on a real point.
+        assertEquals(2, MultiClickerPolicy.pointAt(points.take(2), 3)!!.x)
+    }
+
+    @Test
+    fun `stored points round-trip and bad entries are dropped`() {
+        val points = listOf(TapPoint(610, 465, 1080, 2400), TapPoint(540, 2000, 1080, 2400))
+        assertEquals(points, MultiClickerStore.decode(MultiClickerStore.encode(points)))
+        assertEquals(emptyList<TapPoint>(), MultiClickerStore.decode(null))
+        assertEquals(emptyList<TapPoint>(), MultiClickerStore.decode(""))
+        assertEquals(
+            listOf(TapPoint(1, 2, 10, 10)),
+            MultiClickerStore.decode("1,2,10,10;junk;5,5;20,20,10,10;-1,0,10,10"),
+        )
+        val eleven = (0 until 11).joinToString(";") { "$it,0,100,100" }
+        assertEquals(MultiClickerPolicy.MAX_POINTS, MultiClickerStore.decode(eleven).size)
+    }
+
+    @Test
+    fun `interval is clamped and positions must be on screen`() {
         assertEquals(MultiClickerPolicy.MIN_INTERVAL_MS, MultiClickerPolicy.clampInterval(10))
         assertEquals(MultiClickerPolicy.MAX_INTERVAL_MS, MultiClickerPolicy.clampInterval(99_999))
         assertEquals(1_500L, MultiClickerPolicy.clampInterval(1_500))

@@ -12,10 +12,16 @@ void main() {
   final messenger =
       TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
 
-  Map<String, Object?> state({bool enabled = false, int? x, int? y}) => {
+  Map<String, Object?> state({
+    bool enabled = false,
+    List<List<int>> points = const [],
+  }) => {
     'enabled': enabled,
-    'x': x,
-    'y': y,
+    'points': [
+      for (final p in points)
+        {'x': p[0], 'y': p[1], 'savedWidth': 1080, 'savedHeight': 2400},
+    ],
+    'maxPoints': 10,
     'intervalMs': 1000,
     'minIntervalMs': 300,
     'maxIntervalMs': 10000,
@@ -30,25 +36,27 @@ void main() {
   };
 
   late List<MethodCall> calls;
-  late Map<String, Object?> current;
+  late List<List<int>> points;
+  late bool enabled;
 
   setUp(() {
     calls = [];
-    current = state();
+    points = [];
+    enabled = false;
     messenger.setMockMethodCallHandler(channel, (call) async {
       calls.add(call);
       final args = (call.arguments as Map?) ?? const {};
       switch (call.method) {
         case 'setEnabled':
-          current = {...current, 'enabled': args['enabled']};
-        case 'setPosition':
-          current = {...current, 'x': args['x'], 'y': args['y']};
-        case 'setInterval':
-          current = {...current, 'intervalMs': args['intervalMs']};
+          enabled = args['enabled'] as bool;
+        case 'addPoint':
+          points.add([args['x'] as int, args['y'] as int]);
+        case 'removePoint':
+          points.removeAt(args['index'] as int);
         case 'startPositioning':
           return true;
       }
-      return current;
+      return state(enabled: enabled, points: points);
     });
   });
 
@@ -56,7 +64,7 @@ void main() {
 
   Future<void> pumpPage(WidgetTester tester) async {
     // Tall surface: every control visible, never under a snackbar.
-    tester.view.physicalSize = const Size(1080, 4800);
+    tester.view.physicalSize = const Size(1080, 5600);
     tester.view.devicePixelRatio = 2;
     addTearDown(tester.view.reset);
     await tester.pumpWidget(
@@ -66,30 +74,45 @@ void main() {
     await tester.pump();
   }
 
-  test('state parses; defaults are off with no position', () {
-    final parsed = MultiClickerState.fromMap(state());
-    expect(parsed.available, isTrue);
-    expect(parsed.enabled, isFalse);
-    expect(parsed.hasPosition, isFalse);
-    final placed = MultiClickerState.fromMap(state(x: 540, y: 2000));
-    expect(placed.hasPosition, isTrue);
+  /// The page polls every second; refresh it the same way.
+  Future<void> refresh(WidgetTester tester) async {
+    await tester.pump(const Duration(seconds: 1));
+    await tester.pump();
+  }
+
+  test('state parses the point list; defaults are off with no points', () {
+    final empty = MultiClickerState.fromMap(state());
+    expect(empty.available, isTrue);
+    expect(empty.enabled, isFalse);
+    expect(empty.points, isEmpty);
+    final two = MultiClickerState.fromMap(
+      state(
+        points: [
+          [610, 465],
+          [540, 2000],
+        ],
+      ),
+    );
+    expect(two.points.map((p) => '${p.x},${p.y}'), ['610,465', '540,2000']);
+    expect(two.full, isFalse);
   });
 
   test('bridge never throws when the channel is missing', () async {
     messenger.setMockMethodCallHandler(channel, null);
-    final bridge = const MultiClickerBridge();
+    const bridge = MultiClickerBridge();
     expect((await bridge.getState()).available, isFalse);
     expect((await bridge.setEnabled(true)).error, isNotNull);
+    expect((await bridge.addPoint(1, 1)).error, isNotNull);
     expect(await bridge.startPositioning(), isNotNull);
   });
 
   test('native errors are returned, not thrown', () async {
     messenger.setMockMethodCallHandler(channel, (call) async {
-      throw PlatformException(code: 'out_of_screen', message: 'outside');
+      throw PlatformException(code: 'not_saved', message: 'Up to 10 points');
     });
-    final result = await const MultiClickerBridge().setPosition(5000, 1);
+    final result = await const MultiClickerBridge().addPoint(1, 1);
     expect(result.state, isNull);
-    expect(result.error, 'outside');
+    expect(result.error, 'Up to 10 points');
   });
 
   testWidgets('turning on needs the confirm dialog; cancel keeps it off', (
@@ -111,28 +134,68 @@ void main() {
     expect((enable.arguments as Map)['enabled'], isTrue);
   });
 
-  testWidgets('manual position is validated against the screen', (
+  testWidgets('several points can be typed in, listed and deleted', (
     tester,
   ) async {
     await pumpPage(tester);
+    // Off-screen X is refused before reaching native code.
     await tester.enterText(find.byKey(const Key('multiclicker-x')), '1080');
     await tester.enterText(find.byKey(const Key('multiclicker-y')), '100');
-    await tester.tap(find.byKey(const Key('multiclicker-save-position')));
+    await tester.tap(find.byKey(const Key('multiclicker-add-point')));
     await tester.pump(const Duration(milliseconds: 300));
-    expect(calls.where((c) => c.method == 'setPosition'), isEmpty);
+    expect(calls.where((c) => c.method == 'addPoint'), isEmpty);
 
-    await tester.enterText(find.byKey(const Key('multiclicker-x')), '540');
-    await tester.enterText(find.byKey(const Key('multiclicker-y')), '2000');
-    await tester.tap(find.byKey(const Key('multiclicker-save-position')));
+    for (final p in [
+      [540, 2000],
+      [610, 465],
+    ]) {
+      await tester.enterText(
+        find.byKey(const Key('multiclicker-x')),
+        '${p[0]}',
+      );
+      await tester.enterText(
+        find.byKey(const Key('multiclicker-y')),
+        '${p[1]}',
+      );
+      await tester.tap(find.byKey(const Key('multiclicker-add-point')));
+      await tester.pump(const Duration(milliseconds: 300));
+    }
+    await refresh(tester);
+    expect(find.text('Tap points (2 of 10)'), findsOneWidget);
+    expect(find.text('X 540, Y 2000'), findsOneWidget);
+    expect(find.text('X 610, Y 465'), findsOneWidget);
+    // Fields clear after a successful add.
+    expect(
+      tester
+          .widget<TextField>(find.byKey(const Key('multiclicker-x')))
+          .controller!
+          .text,
+      isEmpty,
+    );
+
+    await tester.tap(find.byKey(const Key('multiclicker-delete-0')));
     await tester.pump(const Duration(milliseconds: 300));
-    final set = calls.singleWhere((c) => c.method == 'setPosition');
-    expect(set.arguments, {'x': 540, 'y': 2000});
+    await refresh(tester);
+    expect(find.text('Tap points (1 of 10)'), findsOneWidget);
+    expect(find.text('X 610, Y 465'), findsOneWidget);
   });
 
-  testWidgets('drag button opens the native position marker', (tester) async {
+  testWidgets('a point saved from the drag marker appears without leaving', (
+    tester,
+  ) async {
     await pumpPage(tester);
     await tester.tap(find.byKey(const Key('multiclicker-drag')));
     await tester.pump(const Duration(milliseconds: 300));
-    expect(calls.where((c) => c.method == 'startPositioning'), hasLength(1));
+    final start = calls.singleWhere((c) => c.method == 'startPositioning');
+    expect((start.arguments as Map).containsKey('index'), isFalse);
+    // Native overlay Save stores it; the page's poll picks it up.
+    points.add([610, 465]);
+    await refresh(tester);
+    expect(find.text('X 610, Y 465'), findsOneWidget);
+
+    await tester.tap(find.byKey(const Key('multiclicker-move-0')));
+    await tester.pump(const Duration(milliseconds: 300));
+    final move = calls.where((c) => c.method == 'startPositioning').last;
+    expect((move.arguments as Map)['index'], 0);
   });
 }

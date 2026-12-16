@@ -1,13 +1,20 @@
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+/// One saved tap point.
+class TapPoint {
+  const TapPoint(this.x, this.y);
+  final int x;
+  final int y;
+}
+
 /// Multi-clicker state from MethodChannel "com.shyblack.ride/multiclicker".
 class MultiClickerState {
   const MultiClickerState({
     required this.available,
     this.enabled = false,
-    this.x,
-    this.y,
+    this.points = const [],
+    this.maxPoints = 10,
     this.intervalMs = 1000,
     this.minIntervalMs = 300,
     this.maxIntervalMs = 10000,
@@ -23,11 +30,18 @@ class MultiClickerState {
 
   factory MultiClickerState.fromMap(Map<dynamic, dynamic> map) {
     int? asInt(Object? value) => value is num ? value.toInt() : null;
+    final rawPoints = map['points'];
+    final points = <TapPoint>[
+      if (rawPoints is List)
+        for (final p in rawPoints)
+          if (p is Map && asInt(p['x']) != null && asInt(p['y']) != null)
+            TapPoint(asInt(p['x'])!, asInt(p['y'])!),
+    ];
     return MultiClickerState(
       available: true,
       enabled: map['enabled'] == true,
-      x: asInt(map['x']),
-      y: asInt(map['y']),
+      points: points,
+      maxPoints: asInt(map['maxPoints']) ?? 10,
       intervalMs: asInt(map['intervalMs']) ?? 1000,
       minIntervalMs: asInt(map['minIntervalMs']) ?? 300,
       maxIntervalMs: asInt(map['maxIntervalMs']) ?? 10000,
@@ -46,8 +60,8 @@ class MultiClickerState {
 
   final bool available;
   final bool enabled;
-  final int? x;
-  final int? y;
+  final List<TapPoint> points;
+  final int maxPoints;
   final int intervalMs;
   final int minIntervalMs;
   final int maxIntervalMs;
@@ -60,7 +74,7 @@ class MultiClickerState {
   final int taps;
   final bool complianceAuthorized;
 
-  bool get hasPosition => x != null && y != null;
+  bool get full => points.length >= maxPoints;
 }
 
 /// Result of a write: the new state, or a driver-readable error.
@@ -96,13 +110,24 @@ class MultiClickerBridge {
   Future<MultiClickerResult> setInterval(int intervalMs) =>
       _write('setInterval', {'intervalMs': intervalMs});
 
-  Future<MultiClickerResult> setPosition(int x, int y) =>
-      _write('setPosition', {'x': x, 'y': y});
+  Future<MultiClickerResult> addPoint(int x, int y) =>
+      _write('addPoint', {'x': x, 'y': y});
 
-  /// Shows the draggable crosshair over the screen. False if it could not.
-  Future<String?> startPositioning() async {
+  Future<MultiClickerResult> updatePoint(int index, int x, int y) =>
+      _write('updatePoint', {'index': index, 'x': x, 'y': y});
+
+  Future<MultiClickerResult> removePoint(int index) =>
+      _write('removePoint', {'index': index});
+
+  Future<MultiClickerResult> clearPoints() => _write('clearPoints', const {});
+
+  /// Shows the draggable marker for point [index], or a new point when null.
+  /// Returns an error message, or null when the marker is on screen.
+  Future<String?> startPositioning({int? index}) async {
     try {
-      final shown = await _channel.invokeMethod<bool>('startPositioning');
+      final shown = await _channel.invokeMethod<bool>('startPositioning', {
+        'index': ?index,
+      });
       return shown == true ? null : 'Could not show the position marker';
     } on MissingPluginException {
       return 'Not available on this device';

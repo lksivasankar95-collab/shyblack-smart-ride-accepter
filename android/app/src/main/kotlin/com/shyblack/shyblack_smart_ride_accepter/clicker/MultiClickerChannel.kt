@@ -30,11 +30,12 @@ class MultiClickerChannel(context: Context) {
                 store.setInterval(ms)
                 result.success(state())
             }
-            "setPosition" -> {
+            "addPoint", "updatePoint" -> {
                 val x = call.argument<Number>("x")?.toInt()
                 val y = call.argument<Number>("y")?.toInt()
+                val index = call.argument<Number>("index")?.toInt()
                 val controller = MultiClickerController.active
-                if (x == null || y == null) {
+                if (x == null || y == null || (call.method == "updatePoint" && index == null)) {
                     result.error("bad_args", "x and y required", null)
                     return
                 }
@@ -44,10 +45,31 @@ class MultiClickerChannel(context: Context) {
                 }
                 val (w, h) = controller.displaySize()
                 if (!MultiClickerPolicy.validPosition(x, y, w, h)) {
-                    result.error("out_of_screen", "Position must be inside 0..${w - 1} x 0..${h - 1}", null)
+                    result.error("out_of_screen", "X must be 0–${w - 1} and Y 0–${h - 1}", null)
                     return
                 }
-                store.setPosition(x, y, w, h)
+                val point = MultiClickerPolicy.TapPoint(x, y, w, h)
+                val ok = if (index == null) store.addPoint(point) else store.updatePoint(index, point)
+                if (!ok) {
+                    result.error(
+                        "not_saved",
+                        if (index == null) "Up to ${MultiClickerPolicy.MAX_POINTS} points" else "That point no longer exists",
+                        null,
+                    )
+                    return
+                }
+                result.success(state())
+            }
+            "removePoint" -> {
+                val index = call.argument<Number>("index")?.toInt()
+                if (index == null || !store.removePoint(index)) {
+                    result.error("not_found", "That point no longer exists", null)
+                    return
+                }
+                result.success(state())
+            }
+            "clearPoints" -> {
+                store.clearPoints()
                 result.success(state())
             }
             "startPositioning" -> {
@@ -56,7 +78,8 @@ class MultiClickerChannel(context: Context) {
                     result.error("service_unavailable", "Accessibility service is not running", null)
                     return
                 }
-                result.success(controller.startPositioning())
+                val error = controller.startPositioning(call.argument<Number>("index")?.toInt())
+                if (error != null) result.error("positioning_failed", error, null) else result.success(true)
             }
             else -> result.notImplemented()
         }
@@ -68,10 +91,15 @@ class MultiClickerChannel(context: Context) {
         val display = controller?.displaySize()
         return mapOf(
             "enabled" to config.enabled,
-            "x" to config.x.takeIf { config.hasPosition },
-            "y" to config.y.takeIf { config.hasPosition },
-            "savedWidth" to config.savedWidth,
-            "savedHeight" to config.savedHeight,
+            "points" to config.points.map {
+                mapOf(
+                    "x" to it.x,
+                    "y" to it.y,
+                    "savedWidth" to it.savedWidth,
+                    "savedHeight" to it.savedHeight,
+                )
+            },
+            "maxPoints" to MultiClickerPolicy.MAX_POINTS,
             "intervalMs" to config.intervalMs,
             "minIntervalMs" to MultiClickerPolicy.MIN_INTERVAL_MS,
             "maxIntervalMs" to MultiClickerPolicy.MAX_INTERVAL_MS,

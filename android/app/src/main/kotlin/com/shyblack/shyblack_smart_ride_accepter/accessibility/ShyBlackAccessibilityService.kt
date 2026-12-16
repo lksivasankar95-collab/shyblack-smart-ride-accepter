@@ -1905,6 +1905,7 @@ class ShyBlackAccessibilityService : AccessibilityService() {
         // H3: the persisted state reflects only what is known before any
         // dispatch. Attempt/execution/blocked states are recorded afterwards.
         val acceptanceState = AcceptancePipeline.initialState(eligibility, autoAccept)
+        val legAddresses = com.shyblack.shyblack_smart_ride_accepter.platform.OfferAddressExtractor.extract(text)
         val record = DetectionRecord(
             id = UUID.randomUUID().toString(),
             platform = platform,
@@ -1924,8 +1925,9 @@ class ShyBlackAccessibilityService : AccessibilityService() {
             premiumAmount = uberDetails?.premiumAmount,
             actionLabel = resolvedActionLabel,
             dedupeKey = dedupeKey,
-            pickupAddress = uberDetails?.pickupAddress,
-            dropAddress = uberDetails?.dropAddress,
+            // Display only (History card); never part of dedupe or decisions.
+            pickupAddress = uberDetails?.pickupAddress ?: legAddresses.pickup,
+            dropAddress = uberDetails?.dropAddress ?: legAddresses.drop,
             pickupDistanceKm = pickupDistanceKm,
             pickupStatus = pickupResult.status.wireName,
             pickupSource = StateEventDetail.sanitize(pickupResult.source),
@@ -3536,12 +3538,18 @@ class ShyBlackAccessibilityService : AccessibilityService() {
                 var confirmAvailable = false
                 val actionCandidates =
                     mutableListOf<ActionTargetSelector.Candidate<AccessibilityNodeInfo>>()
+                val textPieces = if (platform == RidePlatform.RAPIDO) {
+                    mutableListOf<RapidoMultiCardPolicy.TextPiece>()
+                } else {
+                    null
+                }
                 val traverseStart = SystemClock.elapsedRealtime()
                 stages.rideRoots++
                 collectText(
                     root,
                     builder,
                     0,
+                    onTextPiece = textPieces?.let { list -> { piece -> list.add(piece) } },
                     onConfirmNode = { confirmAvailable = true },
                     onActionNode = { label, node ->
                         // The traversal root is recycled before evaluation is
@@ -3561,11 +3569,21 @@ class ShyBlackAccessibilityService : AccessibilityService() {
                 // candidates are ambiguous; the last match is never used.
                 var actionLabel: String? = null
                 var actionNode: AccessibilityNodeInfo? = null
-                val selection = ActionTargetSelector.select(actionCandidates)
+                var selection = ActionTargetSelector.select(actionCandidates)
                 // Only windows with at least one Accept candidate: idle bubbles
                 // and non-offer screens are traversed several times a second.
                 if (platform == RidePlatform.RAPIDO && actionCandidates.isNotEmpty()) {
                     logRapidoTarget(selection, actionCandidates, entry.windowId)
+                }
+                // Rapido multi-order: several Accept buttons. Judge each card on
+                // its own and keep only the chosen card's text and button.
+                var cardText: String? = null
+                if (platform == RidePlatform.RAPIDO && selection is ActionTargetSelector.Result.Ambiguous && textPieces != null) {
+                    val picked = pickRapidoCard(actionCandidates, textPieces, settings, entry.windowId)
+                    if (picked != null) {
+                        cardText = picked.second
+                        selection = ActionTargetSelector.Result.Selected(picked.first)
+                    }
                 }
                 when (val selected = selection) {
                     is ActionTargetSelector.Result.Selected -> {
@@ -3576,7 +3594,7 @@ class ShyBlackAccessibilityService : AccessibilityService() {
                     }
                     else -> actionCandidates.forEach { it.handle.recycle() }
                 }
-                val text = TextNormalizer.normalize(builder.toString())
+                val text = TextNormalizer.normalize(cardText ?: builder.toString())
                 treeTextLength = text.length
                 val meta = metadata.firstOrNull {
                     it.windowId == entry.windowId
@@ -5328,6 +5346,7 @@ class ShyBlackAccessibilityService : AccessibilityService() {
         depth: Int,
         onConfirmNode: () -> Unit,
         onActionNode: (String, AccessibilityNodeInfo) -> Unit,
+        onTextPiece: ((RapidoMultiCardPolicy.TextPiece) -> Unit)? = null,
     ) {
         if (output.length >= MAX_TEXT_LENGTH || depth > MAX_DEPTH) return
         if (node.isPassword) return
@@ -5358,6 +5377,12 @@ class ShyBlackAccessibilityService : AccessibilityService() {
             appendText(output, node.text)
             appendText(output, node.contentDescription)
             appendText(output, node.hintText)
+            // Rapido multi-order split: the same visible text, with where it is.
+            if (onTextPiece != null && (text.isNotBlank() || description.isNotBlank())) {
+                val rect = Rect().also { node.getBoundsInScreen(it) }
+                val pieceText = listOf(text, description).filter { it.isNotBlank() }.distinct().joinToString("\n")
+                onTextPiece(RapidoMultiCardPolicy.TextPiece(pieceText, rect.toCardBox()))
+            }
         }
 
         for (index in 0 until node.childCount) {
@@ -5380,6 +5405,7 @@ class ShyBlackAccessibilityService : AccessibilityService() {
                     depth + 1,
                     onConfirmNode,
                     onActionNode,
+                    onTextPiece,
                 )
             } finally {
                 // Action candidates are copied by onActionNode, so every
@@ -5388,6 +5414,85 @@ class ShyBlackAccessibilityService : AccessibilityService() {
             }
         }
     }
+
+    /**
+     * Rapido multi-order (RapidoMultiCardPolicy): finds each Accept button's
+     * card, judges each card with the normal evaluator and returns the chosen
+     * button with its card text, or null (stay ambiguous, nothing tapped).
+     * Logs counts and indexes only, never screen text.
+     */
+    private fun pickRapidoCard(
+        candidates: List<ActionTargetSelector.Candidate<AccessibilityNodeInfo>>,
+        pieces: List<RapidoMultiCardPolicy.TextPiece>,
+        settings: MonitoringSettings,
+        windowId: Int,
+    ): Pair<ActionTargetSelector.Candidate<AccessibilityNodeInfo>, String>? {
+        val distinct = candidates.distinctBy { it.boundsKey }
+        val buttons = distinct.map { c -> Rect().also { c.handle.getBoundsInScreen(it) }.toCardBox() }
+        val containers = distinct.indices.map { i -> cardContainer(distinct[i].handle, buttons, i) }
+        val cards = RapidoMultiCardPolicy.split(buttons, containers, pieces)
+        if (cards == null) {
+            rapidoTargetChanges.changed(-windowId - 1, "split-failed|${buttons.size}")?.let {
+                Log.i(DIAG_TAG, "rapido-multi-card result=split-failed buttons=${buttons.size} window=$windowId")
+            }
+            return null
+        }
+        val verdicts = cards.map { card ->
+            val evaluation = OfferEvaluator.evaluate(
+                text = TextNormalizer.normalize(card.text),
+                platform = RidePlatform.RAPIDO,
+                uberDetails = null,
+                minimumFarePaise = settings.minimumFarePaise,
+                maxPickupDistanceKm = settings.maxPickupDistanceKm,
+                ocrSource = false,
+            )
+            RapidoMultiCardPolicy.Verdict(
+                buttonIndex = card.buttonIndex,
+                eligibility = evaluation.eligibility,
+                farePaise = evaluation.reading.farePaise,
+                pickupKm = evaluation.pickup.distanceKm,
+                top = card.box.top,
+            )
+        }
+        val chosen = RapidoMultiCardPolicy.choose(verdicts) ?: return null
+        val summary = verdicts.joinToString(",") { "${it.buttonIndex}:${it.eligibility.wireName}" }
+        rapidoTargetChanges.changed(-windowId - 1, "chosen|${chosen.buttonIndex}|$summary")?.let {
+            Log.i(
+                DIAG_TAG,
+                "rapido-multi-card result=split cards=${cards.size} chosen=${chosen.buttonIndex} " +
+                    "verdicts=[$summary] window=$windowId",
+            )
+        }
+        return distinct[chosen.buttonIndex] to cards[chosen.buttonIndex].text
+    }
+
+    /** Largest ancestor of [button] (max 12 levels) that holds no other Accept button. */
+    private fun cardContainer(
+        button: AccessibilityNodeInfo,
+        buttons: List<RapidoMultiCardPolicy.Box>,
+        self: Int,
+    ): RapidoMultiCardPolicy.Box? {
+        val owned = mutableListOf<AccessibilityNodeInfo>()
+        try {
+            var current = button
+            var best = Rect().also { button.getBoundsInScreen(it) }.toCardBox()
+            repeat(MAX_CARD_DEPTH) {
+                val parent = current.parent ?: return best
+                owned += parent
+                val box = Rect().also { parent.getBoundsInScreen(it) }.toCardBox()
+                if (buttons.withIndex().any { (j, b) -> j != self && box.containsCentreOf(b) }) return best
+                best = box
+                current = parent
+            }
+            return best
+        } catch (_: Exception) {
+            return null
+        } finally {
+            owned.forEach { runCatching { it.recycle() } }
+        }
+    }
+
+    private fun Rect.toCardBox() = RapidoMultiCardPolicy.Box(left, top, right, bottom)
 
     /**
      * RAPIDO FIRST target diagnostics (no screen text: the label is an
@@ -5478,6 +5583,7 @@ class ShyBlackAccessibilityService : AccessibilityService() {
         private const val SCREENSHOT_MIN_INTERVAL_MS = 350L
         private const val MAX_CONFIRMATION_ATTEMPTS = 2
         private const val PANEL_HIDE_FOR_TAP_MS = 12_000L
+        private const val MAX_CARD_DEPTH = 12
         private const val MAX_NODE_SCAN = 800
         private const val MAX_TRACKED_DISPATCHES = 200
         private const val MAX_ACTION_LABEL_LENGTH = 24

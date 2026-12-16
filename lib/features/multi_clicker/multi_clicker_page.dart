@@ -8,8 +8,9 @@ import '../../core/theme/app_colors.dart';
 import '../../core/widgets/shy_widgets.dart';
 import 'multi_clicker.dart';
 
-/// Settings → Multi-clicker: taps one chosen screen position repeatedly while
-/// monitoring runs, until the driver presses Stop monitoring or turns it off.
+/// Settings → Multi-clicker: taps up to 10 saved points in order (1, 2, …,
+/// 1, …) while monitoring runs, until the driver stops monitoring or turns
+/// it off.
 class MultiClickerPage extends ConsumerStatefulWidget {
   const MultiClickerPage({super.key});
 
@@ -23,14 +24,14 @@ class _MultiClickerPageState extends ConsumerState<MultiClickerPage>
   final _y = TextEditingController();
   final _interval = TextEditingController();
   Timer? _poll;
-  bool _seeded = false;
+  bool _intervalSeeded = false;
   bool _busy = false;
 
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
-    // Live status and tap count while the page is open.
+    // Live status, tap count and points saved from the drag marker.
     _poll = Timer.periodic(
       const Duration(seconds: 1),
       (_) => ref.invalidate(multiClickerStateProvider),
@@ -50,17 +51,8 @@ class _MultiClickerPageState extends ConsumerState<MultiClickerPage>
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed) {
-      _seeded = false; // pick up a position saved by dragging
       ref.invalidate(multiClickerStateProvider);
     }
-  }
-
-  void _seed(MultiClickerState state) {
-    if (_seeded || !state.available) return;
-    _seeded = true;
-    _x.text = state.x?.toString() ?? '';
-    _y.text = state.y?.toString() ?? '';
-    _interval.text = state.intervalMs.toString();
   }
 
   void _show(String message) {
@@ -70,24 +62,28 @@ class _MultiClickerPageState extends ConsumerState<MultiClickerPage>
       ..showSnackBar(SnackBar(content: Text(message)));
   }
 
-  Future<void> _apply(Future<MultiClickerResult> Function() write,
-      {String? ok}) async {
+  Future<bool> _apply(
+    Future<MultiClickerResult> Function() write, {
+    String? ok,
+  }) async {
     setState(() => _busy = true);
     final result = await write();
-    if (!mounted) return;
+    if (!mounted) return false;
     setState(() => _busy = false);
+    ref.invalidate(multiClickerStateProvider);
     if (result.error != null) {
       _show(result.error!);
-    } else if (ok != null) {
-      _show(ok);
+      return false;
     }
-    ref.invalidate(multiClickerStateProvider);
+    if (ok != null) _show(ok);
+    return true;
   }
 
+  MultiClickerBridge get _bridge => ref.read(multiClickerBridgeProvider);
+
   Future<void> _toggle(bool enable) async {
-    final bridge = ref.read(multiClickerBridgeProvider);
     if (!enable) {
-      await _apply(() => bridge.setEnabled(false), ok: 'Multi-clicker off');
+      await _apply(() => _bridge.setEnabled(false), ok: 'Multi-clicker off');
       return;
     }
     final confirmed = await showDialog<bool>(
@@ -100,12 +96,13 @@ class _MultiClickerPageState extends ConsumerState<MultiClickerPage>
         ),
         title: const Text('Turn on multi-clicker?'),
         content: const Text(
-          'While monitoring is running, ShyBlack will tap the saved position '
-          'again and again, with no limit, whenever Rapido, Uber or Ola is under '
-          'that point. It taps blindly: it does not read the fare, so it can '
-          'accept any ride or press any button that appears there.\n\n'
+          'While monitoring is running, ShyBlack will tap your saved points in '
+          'order, again and again, with no limit, whenever Rapido, Uber or Ola '
+          'is under a point. It taps blindly: it does not read the fare, so it '
+          'can accept any ride or press any button that appears there.\n\n'
           'It pauses during phone calls, in payment apps, with the screen off, '
-          'and in any other app. Press Stop monitoring or turn this off to stop.',
+          'and skips points over any other app. Press Stop monitoring or turn '
+          'this off to stop.',
           style: TextStyle(color: AppColors.textSecondary, height: 1.4),
         ),
         actions: [
@@ -122,10 +119,10 @@ class _MultiClickerPageState extends ConsumerState<MultiClickerPage>
       ),
     );
     if (confirmed != true) return;
-    await _apply(() => bridge.setEnabled(true), ok: 'Multi-clicker on');
+    await _apply(() => _bridge.setEnabled(true), ok: 'Multi-clicker on');
   }
 
-  Future<void> _saveManual(MultiClickerState state) async {
+  Future<void> _addManual(MultiClickerState state) async {
     final x = int.tryParse(_x.text.trim());
     final y = int.tryParse(_y.text.trim());
     if (x == null || y == null) {
@@ -138,10 +135,14 @@ class _MultiClickerPageState extends ConsumerState<MultiClickerPage>
       _show('X must be 0–${w - 1} and Y 0–${h - 1}');
       return;
     }
-    await _apply(
-      () => ref.read(multiClickerBridgeProvider).setPosition(x, y),
-      ok: 'Position saved: X $x, Y $y',
+    final saved = await _apply(
+      () => _bridge.addPoint(x, y),
+      ok: 'Point ${state.points.length + 1} added: X $x, Y $y',
     );
+    if (saved) {
+      _x.clear();
+      _y.clear();
+    }
   }
 
   Future<void> _saveInterval(MultiClickerState state) async {
@@ -152,29 +153,35 @@ class _MultiClickerPageState extends ConsumerState<MultiClickerPage>
       );
       return;
     }
-    await _apply(
-      () => ref.read(multiClickerBridgeProvider).setInterval(ms),
-      ok: 'Interval saved: $ms ms',
-    );
+    await _apply(() => _bridge.setInterval(ms), ok: 'Interval saved: $ms ms');
   }
 
-  Future<void> _drag() async {
-    final error = await ref.read(multiClickerBridgeProvider).startPositioning();
+  Future<void> _drag({int? index}) async {
+    final error = await _bridge.startPositioning(index: index);
     if (error != null) {
       _show(error);
       return;
     }
     _show(
-      'Drag the green circle to the button, then press Save on the top bar. '
+      'Drag the green circle onto the button, then press Save on the top bar. '
       'You can switch to the ride app first.',
+    );
+  }
+
+  Future<void> _remove(int index) async {
+    await _apply(
+      () => _bridge.removePoint(index),
+      ok: 'Point ${index + 1} deleted',
     );
   }
 
   @override
   Widget build(BuildContext context) {
-    final stateAsync = ref.watch(multiClickerStateProvider);
-    final state = stateAsync.value;
-    if (state != null) _seed(state);
+    final state = ref.watch(multiClickerStateProvider).value;
+    if (state != null && state.available && !_intervalSeeded) {
+      _intervalSeeded = true;
+      _interval.text = state.intervalMs.toString();
+    }
     return Scaffold(
       appBar: AppBar(title: const Text('Multi-clicker')),
       body: SafeArea(
@@ -185,7 +192,7 @@ class _MultiClickerPageState extends ConsumerState<MultiClickerPage>
             const ScreenTitle(
               title: 'Multi-clicker',
               subtitle:
-                  'Taps one position on the ride app again and again while monitoring runs.',
+                  'Taps your saved points in order, again and again, while monitoring runs.',
             ),
             const SizedBox(height: 16),
             if (state == null)
@@ -208,8 +215,9 @@ class _MultiClickerPageState extends ConsumerState<MultiClickerPage>
     final statusColor = state.status == 'tap' || state.status == 'tap_in_flight'
         ? AppColors.neon
         : state.enabled
-            ? AppColors.warning
-            : AppColors.textMuted;
+        ? AppColors.warning
+        : AppColors.textMuted;
+    final canEdit = !_busy && state.serviceRunning;
     return [
       ShyCard(
         child: Column(
@@ -250,32 +258,71 @@ class _MultiClickerPageState extends ConsumerState<MultiClickerPage>
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Text(
-              'Tap position',
-              style: TextStyle(fontWeight: FontWeight.w700),
-            ),
-            const SizedBox(height: 4),
             Text(
-              state.hasPosition
-                  ? 'Saved: X ${state.x}, Y ${state.y}'
-                  : 'No position saved yet',
-              key: const Key('multiclicker-position'),
-              style: const TextStyle(color: AppColors.textSecondary),
+              'Tap points (${state.points.length} of ${state.maxPoints})',
+              key: const Key('multiclicker-count'),
+              style: const TextStyle(fontWeight: FontWeight.w700),
             ),
             if (state.displayWidth != null)
               Text(
-                'Screen: ${state.displayWidth} × ${state.displayHeight} px',
+                'Screen: ${state.displayWidth} × ${state.displayHeight} px · tapped in order 1, 2, 3 …',
                 style: const TextStyle(color: AppColors.textMuted),
+              ),
+            const SizedBox(height: 8),
+            if (state.points.isEmpty)
+              const Padding(
+                padding: EdgeInsets.symmetric(vertical: 8),
+                child: Text(
+                  'No points yet. Add one by dragging or by typing X and Y.',
+                  style: TextStyle(color: AppColors.textSecondary),
+                ),
+              ),
+            for (var i = 0; i < state.points.length; i++)
+              ListTile(
+                key: Key('multiclicker-point-$i'),
+                contentPadding: EdgeInsets.zero,
+                dense: true,
+                leading: CircleAvatar(
+                  radius: 14,
+                  backgroundColor: AppColors.neonSoft,
+                  child: Text(
+                    '${i + 1}',
+                    style: const TextStyle(color: AppColors.neon),
+                  ),
+                ),
+                title: Text('X ${state.points[i].x}, Y ${state.points[i].y}'),
+                trailing: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    IconButton(
+                      key: Key('multiclicker-move-$i'),
+                      tooltip: 'Move by dragging',
+                      icon: const Icon(Icons.open_with_rounded),
+                      onPressed: canEdit ? () => _drag(index: i) : null,
+                    ),
+                    IconButton(
+                      key: Key('multiclicker-delete-$i'),
+                      tooltip: 'Delete',
+                      icon: const Icon(
+                        Icons.delete_outline,
+                        color: AppColors.danger,
+                      ),
+                      onPressed: _busy ? null : () => _remove(i),
+                    ),
+                  ],
+                ),
               ),
             const SizedBox(height: 12),
             PrimaryButton(
               key: const Key('multiclicker-drag'),
-              label: 'Drag to set position',
-              icon: Icons.open_with_rounded,
-              onPressed: _busy || !state.serviceRunning ? null : _drag,
+              label: state.full
+                  ? 'All ${state.maxPoints} points used'
+                  : 'Add point by dragging',
+              icon: Icons.add_location_alt_outlined,
+              onPressed: canEdit && !state.full ? () => _drag() : null,
             ),
             const SizedBox(height: 16),
-            const Text('Or enter it by hand (pixels)'),
+            const Text('Or add one by typing (pixels)'),
             const SizedBox(height: 8),
             Row(
               children: [
@@ -286,11 +333,11 @@ class _MultiClickerPageState extends ConsumerState<MultiClickerPage>
             ),
             const SizedBox(height: 12),
             SecondaryButton(
-              key: const Key('multiclicker-save-position'),
-              label: 'Save position',
-              onPressed: _busy || !state.serviceRunning
-                  ? null
-                  : () => _saveManual(state),
+              key: const Key('multiclicker-add-point'),
+              label: 'Add point',
+              onPressed: canEdit && !state.full
+                  ? () => _addManual(state)
+                  : null,
             ),
           ],
         ),
