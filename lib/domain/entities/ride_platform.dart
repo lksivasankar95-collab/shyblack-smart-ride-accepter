@@ -1,6 +1,8 @@
 /// [porter] is CAPTURE ONLY (2026-12-16): ShyBlack records its screens so the
 /// real offer layout can be learned; it never filters or accepts Porter offers.
-enum RidePlatform { rapido, uber, ola, porter }
+/// [nammayatri] and [indrive] are CAPTURE ONLY too (2026-12-17). The enum
+/// names are the native wire names.
+enum RidePlatform { rapido, uber, ola, porter, nammayatri, indrive }
 
 extension RidePlatformX on RidePlatform {
   String get label => switch (this) {
@@ -8,6 +10,8 @@ extension RidePlatformX on RidePlatform {
     RidePlatform.uber => 'Uber',
     RidePlatform.ola => 'Ola',
     RidePlatform.porter => 'Porter',
+    RidePlatform.nammayatri => 'Namma Yatri',
+    RidePlatform.indrive => 'inDrive',
   };
 
   String get shortLabel => switch (this) {
@@ -15,6 +19,8 @@ extension RidePlatformX on RidePlatform {
     RidePlatform.uber => 'UBR',
     RidePlatform.ola => 'OLA',
     RidePlatform.porter => 'PTR',
+    RidePlatform.nammayatri => 'NMY',
+    RidePlatform.indrive => 'IND',
   };
 
   String get packageName => switch (this) {
@@ -22,6 +28,8 @@ extension RidePlatformX on RidePlatform {
     RidePlatform.uber => 'com.ubercab.driver',
     RidePlatform.ola => 'com.olacabs.driver',
     RidePlatform.porter => 'com.theporter.android.driverapp',
+    RidePlatform.nammayatri => 'in.juspay.nammayatripartner',
+    RidePlatform.indrive => 'sinet.startup.inDriver',
   };
 
   List<String> get knownPackages => switch (this) {
@@ -33,10 +41,19 @@ extension RidePlatformX on RidePlatform {
     RidePlatform.ola => const ['com.olacabs.driver', 'com.olacabs.oladriver'],
     // Confirmed on the test phone 2026-12-16 (Porter Partner 5.177.0).
     RidePlatform.porter => const ['com.theporter.android.driverapp'],
+    // Confirmed on the test phone 2026-12-17 (Namma Yatri Partner 4.15.0,
+    // inDrive 5.197.0). inDrive's package has capitals; matching ignores case.
+    RidePlatform.nammayatri => const ['in.juspay.nammayatripartner'],
+    RidePlatform.indrive => const ['sinet.startup.inDriver'],
   };
 
   /// True while ShyBlack only captures this platform's screens.
-  bool get captureOnly => this == RidePlatform.porter;
+  bool get captureOnly => switch (this) {
+    RidePlatform.porter ||
+    RidePlatform.nammayatri ||
+    RidePlatform.indrive => true,
+    _ => false,
+  };
 }
 
 extension RidePlatformSetX on Set<RidePlatform> {
@@ -50,7 +67,8 @@ class PlatformRegistry {
     if (packageName == null || packageName.trim().isEmpty) return null;
     final normalized = packageName.trim().toLowerCase();
     for (final platform in RidePlatform.values) {
-      for (final known in platform.knownPackages) {
+      for (final package in platform.knownPackages) {
+        final known = package.toLowerCase();
         if (normalized == known || normalized.startsWith('$known.')) {
           return platform;
         }

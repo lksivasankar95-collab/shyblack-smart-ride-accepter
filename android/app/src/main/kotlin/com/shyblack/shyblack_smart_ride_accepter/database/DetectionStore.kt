@@ -33,10 +33,34 @@ data class MonitoringSettings(
     val autoAcceptDecisionEnabled: Boolean = false,
     val realPlatformActionsAllowed: Boolean = false,
     val autoAcceptTestScenario: String = "unset",
+    /** Owner request 2026-12-17: own minimum fare / pickup km per platform (unset = global). */
+    val platformRules: Map<RidePlatform, PlatformRule> = emptyMap(),
 ) {
     val minimumFare: Double
         get() = minimumFarePaise / 100.0
+
+    /** The platform's own minimum fare when set and valid, else the global one. */
+    fun minimumFarePaiseFor(platform: RidePlatform): Long =
+        platformRules[platform]?.minimumFarePaise?.takeIf { it > 0L } ?: minimumFarePaise
+
+    /** The platform's own pickup limit when set and valid, else the global one. */
+    fun maxPickupKmFor(platform: RidePlatform): Double =
+        platformRules[platform]?.maxPickupDistanceKm
+            ?.takeIf { it.isFinite() && it > 0.0 && it <= DetectionStore.MAX_PICKUP_DISTANCE_KM }
+            ?: maxPickupDistanceKm
+
+    /** These settings with [platform]'s own fare and pickup limits applied. */
+    fun forPlatform(platform: RidePlatform): MonitoringSettings = copy(
+        minimumFarePaise = minimumFarePaiseFor(platform),
+        maxPickupDistanceKm = maxPickupKmFor(platform),
+    )
 }
+
+/** One platform's own limits; a null field uses the global setting. */
+data class PlatformRule(
+    val minimumFarePaise: Long? = null,
+    val maxPickupDistanceKm: Double? = null,
+)
 
 data class AutoAcceptTestConfig(
     val testMode: Boolean,
@@ -533,8 +557,44 @@ class DetectionStore private constructor(context: Context) {
             realPlatformActionsAllowed = ComplianceGate.PLATFORM_ACCEPTANCE_AUTHORIZED &&
                 prefs.getBoolean(KEY_REAL_PLATFORM_ACTIONS_ALLOWED, false),
             autoAcceptTestScenario = prefs.getString(KEY_TEST_SCENARIO, "unset") ?: "unset",
+            platformRules = readPlatformRules(),
         )
     }
+
+    private fun readPlatformRules(): Map<RidePlatform, PlatformRule> =
+        com.shyblack.shyblack_smart_ride_accepter.accessibility.OfferAdapters.actionable
+            .associateWith { platform ->
+                PlatformRule(
+                    minimumFarePaise = prefs.getLong(ruleFareKey(platform), 0L).takeIf { it > 0L },
+                    maxPickupDistanceKm = prefs.getFloat(ruleKmKey(platform), 0f).toDouble()
+                        .takeIf { it.isFinite() && it > 0.0 && it <= MAX_PICKUP_DISTANCE_KM },
+                )
+            }
+            .filterValues { it.minimumFarePaise != null || it.maxPickupDistanceKm != null }
+
+    /**
+     * Saves [platform]'s own limits; null (or an invalid value) clears that
+     * field so the global setting applies. Capture-only platforms are refused.
+     * Returns false when nothing was saved.
+     */
+    @Synchronized
+    fun setPlatformRule(platform: RidePlatform, minimumFarePaise: Long?, maxPickupDistanceKm: Double?): Boolean {
+        if (platform !in com.shyblack.shyblack_smart_ride_accepter.accessibility.OfferAdapters.actionable) {
+            return false
+        }
+        val edit = prefs.edit()
+        val fare = minimumFarePaise?.takeIf { it > 0L }
+        if (fare == null) edit.remove(ruleFareKey(platform)) else edit.putLong(ruleFareKey(platform), fare)
+        val km = maxPickupDistanceKm?.takeIf { it.isFinite() && it > 0.0 && it <= MAX_PICKUP_DISTANCE_KM }
+        if (km == null) edit.remove(ruleKmKey(platform)) else edit.putFloat(ruleKmKey(platform), km.toFloat())
+        edit.commit()
+        invalidateSettings()
+        return true
+    }
+
+    private fun ruleFareKey(platform: RidePlatform) = "rule_${platform.wireName}_min_paise"
+    private fun ruleKmKey(platform: RidePlatform) = "rule_${platform.wireName}_max_km"
+
 
     @Synchronized
     fun saveSettings(
@@ -592,6 +652,20 @@ class DetectionStore private constructor(context: Context) {
             )
             .commit()
         invalidateSettings()
+    }
+
+    /** User-chosen wait before an automatic accept tap, 0–1000 ms (AcceptDelayPolicy). */
+    fun acceptDelayMs(): Long =
+        com.shyblack.shyblack_smart_ride_accepter.accessibility.AcceptDelayPolicy.sanitize(
+            prefs.getLong(KEY_ACCEPT_DELAY_MS, 0L),
+        )
+
+    /** Saves the wait (clamped to 0–1000 ms) and returns the stored value. */
+    @Synchronized
+    fun setAcceptDelayMs(ms: Long): Long {
+        val safe = com.shyblack.shyblack_smart_ride_accepter.accessibility.AcceptDelayPolicy.sanitize(ms)
+        prefs.edit().putLong(KEY_ACCEPT_DELAY_MS, safe).commit()
+        return safe
     }
 
     /** Forces production auto-accept off (boot/update restore, compliance). */
@@ -1860,6 +1934,7 @@ class DetectionStore private constructor(context: Context) {
         private const val KEY_PROTECTED_PACKAGES = "protected_packages"
         private const val KEY_PROTECTED_MODE = "protected_mode_enabled"
         private const val KEY_AUTOMATIC_ACCEPTANCE = "automatic_acceptance_enabled"
+        private const val KEY_ACCEPT_DELAY_MS = "accept_delay_ms"
         private const val KEY_AUTO_ACCEPT_ENABLE_ARMED_AT = "auto_accept_enable_armed_at"
         private const val KEY_UBER_REJECTED_STREAK = "uber_tap_rejected_streak"
         private const val KEY_UBER_STREAK_VERSION = "uber_tap_streak_version_code"

@@ -252,6 +252,70 @@ class MainActivity : FlutterActivity() {
                 result.success(null)
             }
 
+            // Official update channel. Only https://t.me/ links are opened.
+            "openTelegram" -> {
+                val url = call.argument<String>("url")
+                if (url == null || !url.startsWith("https://t.me/")) {
+                    result.error("bad_url", "only t.me links", null)
+                } else {
+                    try {
+                        startActivity(
+                            Intent(Intent.ACTION_VIEW, android.net.Uri.parse(url))
+                                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+                        )
+                        result.success(true)
+                    } catch (_: android.content.ActivityNotFoundException) {
+                        result.success(false)
+                    }
+                }
+            }
+
+            "getAcceptDelayMs" -> result.success(store.acceptDelayMs())
+
+            // Owner request 2026-12-17: own minimum fare / pickup km per platform.
+            "getPlatformRules" -> {
+                val settings = store.loadSettings()
+                result.success(
+                    com.shyblack.shyblack_smart_ride_accepter.accessibility.OfferAdapters.actionable
+                        .sortedBy { it.ordinal }
+                        .map { p ->
+                            val rule = settings.platformRules[p]
+                            mapOf<String, Any?>(
+                                "platform" to p.wireName,
+                                "label" to p.displayName,
+                                "minimumFarePaise" to rule?.minimumFarePaise,
+                                "maxPickupDistanceKm" to rule?.maxPickupDistanceKm?.let { Math.round(it * 100.0) / 100.0 },
+                                "effectiveMinimumFarePaise" to settings.minimumFarePaiseFor(p),
+                                "effectiveMaxPickupDistanceKm" to Math.round(settings.maxPickupKmFor(p) * 100.0) / 100.0,
+                            )
+                        },
+                )
+            }
+
+            "setPlatformRule" -> {
+                val platform = RidePlatform.fromWireName(call.argument<String>("platform") ?: "")
+                if (platform == null) {
+                    result.error("bad_platform", "Unknown platform", null)
+                } else {
+                    val saved = store.setPlatformRule(
+                        platform,
+                        (call.argument<Any>("minimumFarePaise") as? Number)?.toLong(),
+                        (call.argument<Any>("maxPickupDistanceKm") as? Number)?.toDouble(),
+                    )
+                    if (saved) refreshServiceIfRunning()
+                    result.success(saved)
+                }
+            }
+
+            "setAcceptDelayMs" -> {
+                val requested = (call.argument<Any>("ms") as? Number)?.toLong()
+                if (requested == null) {
+                    result.error("bad_delay", "ms is required", null)
+                } else {
+                    result.success(store.setAcceptDelayMs(requested))
+                }
+            }
+
             "startMonitoring" -> {
                 try {
                     result.success(startMonitoringInternal())
@@ -369,7 +433,7 @@ class MainActivity : FlutterActivity() {
                 if (platform == null) {
                     result.error("bad_platform", "Unknown platform", null)
                 } else {
-                    val settings = store.loadSettings()
+                    val settings = store.loadSettings().forPlatform(platform)
                     result.success(
                         OfferEvaluator.evaluateText(
                             text = text,

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/providers.dart';
+import '../../core/services/native_bridge.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/widgets/shy_widgets.dart';
 import '../auth/account_card.dart';
@@ -12,10 +13,12 @@ import '../diagnostics/diagnostics_page.dart';
 import '../fare_settings/fare_settings_page.dart';
 import '../permissions/permissions_page.dart';
 import '../pickup_distance/pickup_distance_settings_page.dart';
+import '../platform_rules/platform_rules_page.dart';
 import '../subscription/auto_accept_state.dart';
 import '../subscription/entitlement_bridge.dart';
 import '../subscription/subscription_page.dart';
 import '../upi_safety/upi_safety_page.dart';
+import 'accept_delay_tile.dart';
 import '../../core/compliance.dart';
 
 class SettingsPage extends ConsumerWidget {
@@ -129,6 +132,23 @@ class SettingsPage extends ConsumerWidget {
                       onTap: () => Navigator.of(context).push(
                         MaterialPageRoute<void>(
                           builder: (_) => const PickupDistanceSettingsPage(),
+                        ),
+                      ),
+                    ),
+                    const Divider(
+                      height: 1,
+                      indent: 62,
+                      color: AppColors.border,
+                    ),
+                    _NavTile(
+                      key: const Key('platform-rules'),
+                      icon: Icons.tune_rounded,
+                      title: 'Rules per platform',
+                      subtitle:
+                          'Own minimum fare and pickup km for Rapido, Uber, Ola',
+                      onTap: () => Navigator.of(context).push(
+                        MaterialPageRoute<void>(
+                          builder: (_) => const PlatformRulesPage(),
                         ),
                       ),
                     ),
@@ -352,6 +372,8 @@ class SettingsPage extends ConsumerWidget {
                             .setAutomaticAcceptanceEnabled(true);
                       },
                     ),
+                    if (settings.automaticAcceptanceEnabled)
+                      const AcceptDelayTile(key: Key('accept-delay-tile')),
                   ],
                 ),
               ),
@@ -407,6 +429,31 @@ class SettingsPage extends ConsumerWidget {
               const SizedBox(height: 22),
               const SectionHeader(title: 'About'),
               const SizedBox(height: 10),
+              ShyCard(
+                padding: EdgeInsets.zero,
+                child: _NavTile(
+                  key: const Key('official-telegram'),
+                  icon: Icons.send_rounded,
+                  title: 'Official Telegram',
+                  subtitle: 'All new ShyBlack updates are posted here',
+                  accent: AppColors.neon,
+                  onTap: () async {
+                    final opened = await ref
+                        .read(nativeBridgeProvider)
+                        .openOfficialTelegram();
+                    if (!opened && context.mounted) {
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        const SnackBar(
+                          content: Text(
+                            'Could not open Telegram: ${NativeBridge.officialTelegramUrl}',
+                          ),
+                        ),
+                      );
+                    }
+                  },
+                ),
+              ),
+              const SizedBox(height: 12),
               ShyCard(
                 child: Column(
                   children: [
@@ -590,6 +637,7 @@ class _SwitchTile extends StatelessWidget {
 
 class _NavTile extends StatelessWidget {
   const _NavTile({
+    super.key,
     required this.icon,
     required this.title,
     required this.subtitle,

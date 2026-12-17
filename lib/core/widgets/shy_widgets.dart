@@ -239,6 +239,8 @@ class PlatformDot extends StatelessWidget {
     RidePlatform.uber => const Color(0xFFB8C4CE),
     RidePlatform.ola => const Color(0xFF9EE7FF),
     RidePlatform.porter => const Color(0xFF8FA8FF),
+    RidePlatform.nammayatri => const Color(0xFFB9F27C),
+    RidePlatform.indrive => const Color(0xFFC6FF3D),
   };
 
   @override

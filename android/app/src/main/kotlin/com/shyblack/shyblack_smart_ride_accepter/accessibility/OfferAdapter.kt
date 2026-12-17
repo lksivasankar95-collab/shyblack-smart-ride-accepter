@@ -183,6 +183,11 @@ object OfferAdapters {
             // Package confirmed on the phone 2026-12-16 (Porter Partner 5.177.0).
             // Capture first; selectors come from real captures (step D).
             RidePlatform.PORTER -> CaptureOnlyAdapter(platform, AcceptModel.FIXED_FARE)
+            // Confirmed on the phone 2026-12-17 (Namma Yatri Partner 4.15.0).
+            // Its offer model (fixed or with +₹ offers) is learned from captures.
+            RidePlatform.NAMMAYATRI -> CaptureOnlyAdapter(platform, AcceptModel.FIXED_FARE)
+            // Confirmed on the phone 2026-12-17 (inDrive 5.197.0): bid platform.
+            RidePlatform.INDRIVE -> CaptureOnlyAdapter(platform, AcceptModel.BID_ACCEPT_SHOWN_FARE_ONLY)
         }
     }
 

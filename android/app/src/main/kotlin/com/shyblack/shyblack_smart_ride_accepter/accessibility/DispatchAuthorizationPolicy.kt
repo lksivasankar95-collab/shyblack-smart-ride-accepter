@@ -72,6 +72,9 @@ object DispatchAuthorizationPolicy {
      */
     fun foregroundConflicts(activePackage: String?, platform: RidePlatform): Boolean {
         val activePlatform = RidePlatform.fromPackage(activePackage) ?: return false
+        // A capture-only app (Porter, Namma Yatri, inDrive) in the foreground
+        // is treated like any other non-ride app, as before it was known.
+        if (OfferAdapters.isCaptureOnly(activePlatform)) return false
         return activePlatform != platform
     }
 

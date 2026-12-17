@@ -22,7 +22,8 @@ class MinimumFareConsistencyTest {
         RidePlatform.UBER -> "Uber\nSaver\n$fare\n4 min ($pickupKm km)\n18 min (8.1 km)\nMatch"
         RidePlatform.OLA -> "Ride request\n$fare\nPickup: $pickupKm km\nDrop 6 km\nAccept"
         // Capture only: no parser until real Porter offers are captured.
-        RidePlatform.PORTER -> error("Porter is capture-only")
+        RidePlatform.PORTER, RidePlatform.NAMMAYATRI, RidePlatform.INDRIVE ->
+            error("${platform.displayName} is capture-only")
     }
 
     private fun evaluate(platform: RidePlatform, fare: String, minimumPaise: Long, maxKm: Double = 3.0): OfferEvaluation {

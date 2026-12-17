@@ -196,6 +196,92 @@ class NativeBridge {
     await _invokeChecked('armAutomaticAcceptance');
   }
 
+  /// Official ShyBlack Telegram channel: every new update is posted here.
+  static const String officialTelegramUrl = 'https://t.me/+4P_CvYDkLJAwNDg9';
+
+  /// Opens the official Telegram channel; false when no app can open it.
+  Future<bool> openOfficialTelegram() async {
+    if (!_isAndroid) return false;
+    try {
+      final opened = await _channel.invokeMethod<bool>('openTelegram', {
+        'url': officialTelegramUrl,
+      });
+      return opened ?? false;
+    } on PlatformException {
+      return false;
+    } on MissingPluginException {
+      return false;
+    }
+  }
+
+  /// Owner request 2026-12-17: each ride app's own minimum fare and pickup
+  /// limit (null = the global setting). Stored natively.
+  Future<List<PlatformRuleState>> getPlatformRules() async {
+    if (!_isAndroid) return const [];
+    try {
+      final raw = await _channel.invokeMethod<List<Object?>>(
+        'getPlatformRules',
+      );
+      return (raw ?? const [])
+          .whereType<Map<Object?, Object?>>()
+          .map(PlatformRuleState.fromMap)
+          .toList(growable: false);
+    } on PlatformException {
+      return const [];
+    } on MissingPluginException {
+      return const [];
+    }
+  }
+
+  /// Saves [platform]'s own limits; null clears a field (global applies).
+  Future<bool> setPlatformRule({
+    required String platform,
+    int? minimumFarePaise,
+    double? maxPickupDistanceKm,
+  }) async {
+    if (!_isAndroid) return false;
+    try {
+      final saved = await _channel.invokeMethod<bool>('setPlatformRule', {
+        'platform': platform,
+        'minimumFarePaise': minimumFarePaise,
+        'maxPickupDistanceKm': maxPickupDistanceKm,
+      });
+      return saved ?? false;
+    } on PlatformException catch (error) {
+      throw NativeBridgeException('setPlatformRule', error.message);
+    }
+  }
+
+  /// Wait before an automatic accept tap, 0–1000 ms (stored natively).
+  static const int acceptDelayMinMs = 0;
+  static const int acceptDelayMaxMs = 1000;
+
+  Future<int> getAcceptDelayMs() async {
+    if (!_isAndroid) return 0;
+    try {
+      final ms = await _channel.invokeMethod<int>('getAcceptDelayMs');
+      return (ms ?? 0).clamp(acceptDelayMinMs, acceptDelayMaxMs);
+    } on PlatformException {
+      return 0;
+    } on MissingPluginException {
+      return 0;
+    }
+  }
+
+  /// Saves [ms] (clamped natively to 0–1000) and returns the stored value.
+  Future<int> setAcceptDelayMs(int ms) async {
+    final safe = ms.clamp(acceptDelayMinMs, acceptDelayMaxMs);
+    if (!_isAndroid) return safe;
+    try {
+      final stored = await _channel.invokeMethod<int>('setAcceptDelayMs', {
+        'ms': safe,
+      });
+      return stored ?? safe;
+    } on PlatformException catch (error) {
+      throw NativeBridgeException('setAcceptDelayMs', error.message);
+    }
+  }
+
   Future<bool> startMonitoring() async {
     if (!_isAndroid) return false;
     try {
@@ -272,9 +358,10 @@ class NativeBridge {
           map['monitoringState'] as String?,
         ),
         capabilityReason: map['monitoringStateReason'] as String?,
-        capabilityIssues: (map['monitoringIssues'] as List<Object?>? ?? const [])
-            .whereType<String>()
-            .toList(growable: false),
+        capabilityIssues:
+            (map['monitoringIssues'] as List<Object?>? ?? const [])
+                .whereType<String>()
+                .toList(growable: false),
       );
     } on PlatformException catch (error) {
       debugPrint('getMonitoringSnapshot failed: ${error.message}');
@@ -298,7 +385,10 @@ class NativeBridge {
 
   /// Phase 3: opens the Android share sheet with already-redacted text.
   /// Nothing is sent anywhere unless the user picks a destination.
-  Future<bool> shareText({required String text, required String subject}) async {
+  Future<bool> shareText({
+    required String text,
+    required String subject,
+  }) async {
     if (!_isAndroid) return false;
     try {
       final shared = await _channel.invokeMethod<bool>('shareText', {
@@ -413,4 +503,38 @@ class NativeBridge {
       debugPrint('$method unavailable on this platform');
     }
   }
+}
+
+/// One ride app's own limits as stored natively (null = global setting).
+class PlatformRuleState {
+  const PlatformRuleState({
+    required this.platform,
+    required this.label,
+    required this.effectiveMinimumFarePaise,
+    required this.effectiveMaxPickupDistanceKm,
+    this.minimumFarePaise,
+    this.maxPickupDistanceKm,
+  });
+
+  factory PlatformRuleState.fromMap(Map<Object?, Object?> map) =>
+      PlatformRuleState(
+        platform: map['platform'] as String? ?? '',
+        label: map['label'] as String? ?? '',
+        minimumFarePaise: (map['minimumFarePaise'] as num?)?.toInt(),
+        maxPickupDistanceKm: (map['maxPickupDistanceKm'] as num?)?.toDouble(),
+        effectiveMinimumFarePaise:
+            (map['effectiveMinimumFarePaise'] as num?)?.toInt() ?? 0,
+        effectiveMaxPickupDistanceKm:
+            (map['effectiveMaxPickupDistanceKm'] as num?)?.toDouble() ?? 0,
+      );
+
+  final String platform;
+  final String label;
+  final int? minimumFarePaise;
+  final double? maxPickupDistanceKm;
+  final int effectiveMinimumFarePaise;
+  final double effectiveMaxPickupDistanceKm;
+
+  bool get hasOwnRule =>
+      minimumFarePaise != null || maxPickupDistanceKm != null;
 }

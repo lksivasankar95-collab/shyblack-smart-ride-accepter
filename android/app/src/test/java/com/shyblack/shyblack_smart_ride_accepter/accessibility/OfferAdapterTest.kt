@@ -144,4 +144,54 @@ class OfferAdapterTest {
         val header = CaptureDumpPolicy.header("x", RidePlatform.PORTER, "com.theporter.android.driverapp", 7, listOf(n))
         assertTrue(header, header.contains("platform=porter") && header.contains("rupee=true") && header.contains("nodes=1"))
     }
+
+    @Test
+    fun nammaYatriAndInDriveAreCaptureOnlyAndNeverAuto() {
+        assertEquals(RidePlatform.NAMMAYATRI, RidePlatform.fromPackage("in.juspay.nammayatripartner"))
+        // inDrive's real package has capitals; matching ignores case, lookups keep it.
+        assertEquals(RidePlatform.INDRIVE, RidePlatform.fromPackage("sinet.startup.inDriver"))
+        assertEquals(RidePlatform.INDRIVE, RidePlatform.fromPackage("sinet.startup.indriver"))
+        assertEquals("sinet.startup.inDriver", RidePlatform.INDRIVE.packageNames.first())
+        assertNull(RidePlatform.fromPackage("in.juspay.nammayatri"))
+        assertEquals(AcceptModel.BID_ACCEPT_SHOWN_FARE_ONLY, OfferAdapters.forPlatform(RidePlatform.INDRIVE).acceptModel)
+        for (p in listOf(RidePlatform.NAMMAYATRI, RidePlatform.INDRIVE)) {
+            assertTrue(OfferAdapters.isCaptureOnly(p))
+            assertFalse(p in OfferAdapters.actionable)
+            assertFalse(PlatformInteractionPolicy.autoSupported(p, complianceAuthorized = true))
+            val adapter = OfferAdapters.forPlatform(p)
+            val text = "Ride request ₹180 Pickup 0.9 km Accept"
+            assertFalse(adapter.detectOffer(text, listOf(node("Accept")), true))
+            assertNull(adapter.parseFare(text, false).farePaise)
+            assertNull(adapter.findAcceptNode(listOf(node("Accept"))))
+            val evaluation = OfferEvaluator.evaluate(text, p, null, 5_000L, 5.0, false)
+            assertTrue(evaluation.eligibility != Eligibility.ELIGIBLE)
+            val decision = AutoAcceptPolicy.evaluate(
+                eligibility = Eligibility.ELIGIBLE,
+                platform = p,
+                farePaise = 50_000L,
+                pickupDistanceKm = 1.0,
+                maxPickupDistanceKm = 5.0,
+                decisionEnabled = true,
+                duplicate = false,
+                offerExpired = false,
+                realPlatformActionsAllowed = true,
+                hasActionTarget = true,
+            )
+            assertFalse(decision.autoAcceptDecision)
+            assertFalse(decision.realPlatformActionPerformed)
+        }
+    }
+
+    @Test
+    fun captureOnlyAppInForegroundNeverBlocksARideAppAccept() {
+        for (pkg in listOf("in.juspay.nammayatripartner", "sinet.startup.inDriver", "com.theporter.android.driverapp")) {
+            for (p in OfferAdapters.actionable) {
+                assertFalse("$pkg vs $p", DispatchAuthorizationPolicy.foregroundConflicts(pkg, p))
+            }
+        }
+        // Unchanged: another real ride app in the foreground still conflicts.
+        assertTrue(DispatchAuthorizationPolicy.foregroundConflicts("com.ubercab.driver", RidePlatform.RAPIDO))
+        assertFalse(DispatchAuthorizationPolicy.foregroundConflicts("com.rapido.rider", RidePlatform.RAPIDO))
+        assertFalse(DispatchAuthorizationPolicy.foregroundConflicts("com.whatsapp", RidePlatform.RAPIDO))
+    }
 }

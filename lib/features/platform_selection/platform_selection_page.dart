@@ -112,6 +112,12 @@ class _PlatformCard extends StatelessWidget {
     RidePlatform.porter =>
       'Capture only: records Porter screens so its offer layout can be '
           'learned. No fare filter, no auto accept yet.',
+    RidePlatform.nammayatri =>
+      'Capture only: records Namma Yatri screens so its offer layout can be '
+          'learned. No fare filter, no auto accept yet.',
+    RidePlatform.indrive =>
+      'Capture only: records inDrive screens so its offer layout can be '
+          'learned. No fare filter, no auto accept, never a counter-bid.',
   };
 
   @override

@@ -80,5 +80,9 @@
         <package android:name="com.ubercab.driver" />
         <package android:name="com.olacabs.driver" />
         <package android:name="com.olacabs.oladriver" />
+        <!-- Capture only (2026-12-16/17): Porter, Namma Yatri, inDrive. -->
+        <package android:name="com.theporter.android.driverapp" />
+        <package android:name="in.juspay.nammayatripartner" />
+        <package android:name="sinet.startup.inDriver" />
     </queries>
 </manifest>

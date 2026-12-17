@@ -88,7 +88,11 @@ void main() {
       await settle();
 
       final tile = find.byKey(const Key('automatic-acceptance'));
-      await tester.scrollUntilVisible(tile, 200);
+      await tester.scrollUntilVisible(
+        tile,
+        200,
+        scrollable: find.byType(Scrollable).first,
+      );
       // Exactly one auto-accept setting in the UI.
       expect(find.textContaining('acceptance'), findsWidgets);
       expect(find.textContaining('auto-accept'), findsNothing);
@@ -172,7 +176,11 @@ void main() {
       );
       await settle();
       final tile = find.byKey(const Key('automatic-acceptance'));
-      await tester.scrollUntilVisible(tile, 200);
+      await tester.scrollUntilVisible(
+        tile,
+        200,
+        scrollable: find.byType(Scrollable).first,
+      );
       final toggle = find.descendant(of: tile, matching: find.byType(Switch));
 
       tester.widget<Switch>(toggle).onChanged!(true);
@@ -234,7 +242,11 @@ void main() {
       );
       await settle();
       final tile = find.byKey(const Key('automatic-acceptance'));
-      await tester.scrollUntilVisible(tile, 200);
+      await tester.scrollUntilVisible(
+        tile,
+        200,
+        scrollable: find.byType(Scrollable).first,
+      );
       expect(
         find.descendant(
           of: tile,

@@ -67,3 +67,25 @@ The owner chose to add Porter now and the other two once their driver apps are i
 | BluSmart | — skipped | — | — | — |
 
 Step D (parsers from real captures) has not started: no real Porter offer has been captured yet.
+
+## Update 2026-12-17: Namma Yatri and inDrive added (capture only)
+
+Step A is now done for both (REAL DEVICE, `pm list packages` and `dumpsys package`):
+
+| Platform | Driver app on the phone | Status |
+|---|---|---|
+| Namma Yatri | `in.juspay.nammayatripartner` 4.15.0 | Added, **capture only** (`AcceptModel.FIXED_FARE` until captures show its model) |
+| inDrive | `sinet.startup.inDriver` 5.197.0 | Added, **capture only** (`AcceptModel.BID_ACCEPT_SHOWN_FARE_ONLY`) |
+
+- Both use `CaptureOnlyAdapter` and have empty keyword lists, the same as Porter. Every Porter safety point above applies to them unchanged.
+- inDrive's package has capital letters. `RidePlatform.fromPackage` (Kotlin) and `PlatformRegistry.fromPackageName` (Dart) now compare in lowercase on both sides. The exact name is kept, because package lookups on the phone are case-sensitive.
+- Both are off by default; the driver turns them on in Platform selection.
+- Step C/D status: **no captures yet** for Porter, Namma Yatri or inDrive. Monitoring has not run since the 1.0.31 install, and `ShyBlackCapture` has 0 lines in the phone log.
+
+| Platform | Detected | Fare read | Accept works | Tap ignored |
+|---|---|---|---|---|
+| Porter | not yet (capture only) | no parser yet | not attempted | unknown |
+| Namma Yatri | not yet (capture only) | no parser yet | not attempted | unknown |
+| inDrive | not yet (capture only) | no parser yet | never counter-bids; not attempted | unknown |
+- Fix found while adding them: `DispatchAuthorizationPolicy.foregroundConflicts` treated any *known* platform in the foreground as a rival. Since 1.0.29 that included Porter, so an open Porter (and now Namma Yatri or inDrive) screen would have blocked a Rapido, Uber or Ola accept. Capture-only apps in the foreground now count as non-ride apps, which is how they were treated before they were known. A unit test covers it.
+- The manifest `<queries>` block now lists the three capture-only packages, so the diagnostics "installed" check can see them on Android 11 and later.

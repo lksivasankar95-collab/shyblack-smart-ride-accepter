@@ -161,6 +161,25 @@ enum class RidePlatform(
         strongOfferKeywords = emptyList(),
         indicatorKeywords = emptyList(),
         fareKeywords = emptyList(),
+    ),
+    // Namma Yatri Partner. Package confirmed on the test phone 2026-12-17
+    // (in.juspay.nammayatripartner 4.15.0). CAPTURE ONLY, like Porter.
+    NAMMAYATRI(
+        displayName = "Namma Yatri",
+        packageNames = setOf("in.juspay.nammayatripartner"),
+        strongOfferKeywords = emptyList(),
+        indicatorKeywords = emptyList(),
+        fareKeywords = emptyList(),
+    ),
+    // inDrive. Package confirmed on the test phone 2026-12-17
+    // (sinet.startup.inDriver 5.197.0). CAPTURE ONLY; bid model: only the
+    // shown fare may ever be accepted, never a counter-bid (BidSafety).
+    INDRIVE(
+        displayName = "inDrive",
+        packageNames = setOf("sinet.startup.inDriver"),
+        strongOfferKeywords = emptyList(),
+        indicatorKeywords = emptyList(),
+        fareKeywords = emptyList(),
     );
 
     val wireName: String
@@ -172,7 +191,8 @@ enum class RidePlatform(
             val normalized = packageName.trim().lowercase()
             return entries.firstOrNull { platform ->
                 platform.packageNames.any { known ->
-                    normalized == known || normalized.startsWith("$known.")
+                    val k = known.lowercase()
+                    normalized == k || normalized.startsWith("$k.")
                 }
             }
         }

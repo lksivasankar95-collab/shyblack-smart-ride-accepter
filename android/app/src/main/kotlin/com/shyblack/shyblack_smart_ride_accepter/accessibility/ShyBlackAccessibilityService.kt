@@ -837,8 +837,8 @@ class ShyBlackAccessibilityService : AccessibilityService() {
                     text = text,
                     platform = detectedPlatform,
                     uberDetails = uberDetails,
-                    minimumFarePaise = settings.minimumFarePaise,
-                    maxPickupDistanceKm = settings.maxPickupDistanceKm,
+                    minimumFarePaise = settings.minimumFarePaiseFor(detectedPlatform),
+                    maxPickupDistanceKm = settings.maxPickupKmFor(detectedPlatform),
                     ocrSource = false,
                 )
                 if (OcrAssistPolicy.needsAssist(
@@ -1646,7 +1646,8 @@ class ShyBlackAccessibilityService : AccessibilityService() {
             abandon()
             return
         }
-        val settings = store.loadSettings()
+        // Owner request 2026-12-17: this platform's own fare / pickup limits.
+        val settings = store.loadSettings().forPlatform(platform)
         if (
             settings.protectedModeEnabled &&
             SecureAppPolicy.isProtected(packageName, settings.protectedPackages)
@@ -2609,7 +2610,43 @@ class ShyBlackAccessibilityService : AccessibilityService() {
         expectedFarePaise: Long? = null,
         confidence: Double? = null,
         arbitrationHeld: Boolean = false,
+        acceptDelayDone: Boolean = false,
     ) {
+        // Owner request 2026-12-17: user-chosen wait (0-1000 ms) before the
+        // accept tap. Once per offer, before arbitration and the claim; every
+        // gate below still runs after the wait (node refresh, window,
+        // foreground platform, secure app, call block, authorization).
+        val acceptWaitMs = AcceptDelayPolicy.waitMs(store.acceptDelayMs(), acceptDelayDone)
+        if (acceptWaitMs > 0L) {
+            timingLog(
+                "accept-delay wait offerId=$recordId platform=${platform.wireName} ms=$acceptWaitMs",
+            )
+            handler.postDelayed({
+                if (destroyed) {
+                    actionNode?.recycle()
+                    return@postDelayed
+                }
+                try {
+                    worker.execute {
+                        dispatchRealAccept(
+                            actionNode = actionNode,
+                            gestureTarget = gestureTarget,
+                            actionLabel = actionLabel,
+                            recordId = recordId,
+                            platform = platform,
+                            timing = timing,
+                            expectedFarePaise = expectedFarePaise,
+                            confidence = confidence,
+                            arbitrationHeld = arbitrationHeld,
+                            acceptDelayDone = true,
+                        )
+                    }
+                } catch (_: java.util.concurrent.RejectedExecutionException) {
+                    actionNode?.recycle()
+                }
+            }, acceptWaitMs)
+            return
+        }
         // UC1: Uber has left the card on screen after the last taps on this app
         // version; another synthetic tap is futile. No claim is taken.
         if (!uberTapsAllowed(platform)) {
@@ -2651,6 +2688,7 @@ class ShyBlackAccessibilityService : AccessibilityService() {
                             expectedFarePaise = expectedFarePaise,
                             confidence = confidence,
                             arbitrationHeld = true,
+                            acceptDelayDone = true,
                         )
                     }
                 }, arbitration.delayMs)
@@ -2861,7 +2899,7 @@ class ShyBlackAccessibilityService : AccessibilityService() {
     }
 
     private fun ocrFarePaise(text: String, platform: RidePlatform): Long? {
-        val settings = store.loadSettings()
+        val settings = store.loadSettings().forPlatform(platform)
         val label = OcrOfferPolicy.actionLabel(text)
         val details = if (platform == RidePlatform.UBER) {
             UberOrderDetectionEngine.extract(text, OcrOfferPolicy.hasAction(text), label)
@@ -5885,8 +5923,8 @@ class ShyBlackAccessibilityService : AccessibilityService() {
                 text = TextNormalizer.normalize(card.text),
                 platform = RidePlatform.RAPIDO,
                 uberDetails = null,
-                minimumFarePaise = settings.minimumFarePaise,
-                maxPickupDistanceKm = settings.maxPickupDistanceKm,
+                minimumFarePaise = settings.minimumFarePaiseFor(RidePlatform.RAPIDO),
+                maxPickupDistanceKm = settings.maxPickupKmFor(RidePlatform.RAPIDO),
                 ocrSource = false,
             )
             RapidoMultiCardPolicy.Verdict(

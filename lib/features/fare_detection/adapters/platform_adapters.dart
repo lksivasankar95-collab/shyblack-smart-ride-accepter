@@ -138,8 +138,11 @@ class OlaAdapter extends PlatformAdapter {
 
 /// Capture only: no keywords until real Porter offers are captured.
 class PorterAdapter extends PlatformAdapter {
+  PorterAdapter([this.platform = RidePlatform.porter]);
+
+  /// Also used for the other capture-only platforms (Namma Yatri, inDrive).
   @override
-  RidePlatform get platform => RidePlatform.porter;
+  final RidePlatform platform;
 
   @override
   List<String> get offerKeywords => const [];
@@ -162,6 +165,8 @@ class AdapterRegistry {
     RidePlatform.uber: UberAdapter(),
     RidePlatform.ola: OlaAdapter(),
     RidePlatform.porter: PorterAdapter(),
+    RidePlatform.nammayatri: PorterAdapter(RidePlatform.nammayatri),
+    RidePlatform.indrive: PorterAdapter(RidePlatform.indrive),
   };
 
   static PlatformAdapter forPlatform(RidePlatform platform) =>
