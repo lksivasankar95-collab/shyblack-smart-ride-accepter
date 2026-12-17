@@ -8,6 +8,59 @@ class TapPoint {
   final int y;
 }
 
+List<TapPoint> _pointsOf(Object? raw) {
+  int? asInt(Object? value) => value is num ? value.toInt() : null;
+  return <TapPoint>[
+    if (raw is List)
+      for (final p in raw)
+        if (p is Map && asInt(p['x']) != null && asInt(p['y']) != null)
+          TapPoint(asInt(p['x'])!, asInt(p['y'])!),
+  ];
+}
+
+/// One platform's own clicker (owner request 2026-12-17): its points tap only
+/// over that platform's offer card. [unlimited] taps until the offer is gone;
+/// otherwise at most [count] taps per offer.
+class ClickerPlatform {
+  const ClickerPlatform({
+    required this.platform,
+    required this.label,
+    this.supported = true,
+    this.enabled = true,
+    this.unlimited = true,
+    this.count = 3,
+    this.points = const [],
+  });
+
+  factory ClickerPlatform.fromMap(Map<dynamic, dynamic> map) => ClickerPlatform(
+    platform: map['platform'] as String? ?? '',
+    label: map['label'] as String? ?? '',
+    supported: map['supported'] == true,
+    enabled: map['enabled'] == true,
+    unlimited: map['unlimited'] != false,
+    count: (map['count'] as num?)?.toInt() ?? 3,
+    points: _pointsOf(map['points']),
+  );
+
+  /// Wire name, e.g. "uber".
+  final String platform;
+  final String label;
+
+  /// False for capture-only platforms (Porter): never tapped.
+  final bool supported;
+  final bool enabled;
+  final bool unlimited;
+  final int count;
+  final List<TapPoint> points;
+
+  String get summary {
+    if (!supported) return 'Capture only, not yet';
+    final pts = points.length == 1 ? '1 point' : '${points.length} points';
+    final taps = unlimited ? 'Unlimited taps' : '$count taps per offer';
+    return '${enabled ? 'On' : 'Off'} · $pts · $taps';
+  }
+}
+
 /// Multi-clicker state from MethodChannel "com.shyblack.ride/multiclicker".
 class MultiClickerState {
   const MultiClickerState({
@@ -27,6 +80,10 @@ class MultiClickerState {
     this.taps = 0,
     this.complianceAuthorized = false,
     this.premium = false,
+    this.showUi = true,
+    this.platforms = const [],
+    this.minCount = 1,
+    this.maxCount = 100,
   });
 
   factory MultiClickerState.fromMap(Map<dynamic, dynamic> map) {
@@ -55,6 +112,14 @@ class MultiClickerState {
       taps: asInt(map['taps']) ?? 0,
       complianceAuthorized: map['complianceAuthorized'] == true,
       premium: map['premium'] == true,
+      showUi: map['showUi'] != false,
+      platforms: [
+        if (map['platforms'] is List)
+          for (final p in map['platforms'] as List)
+            if (p is Map) ClickerPlatform.fromMap(p),
+      ],
+      minCount: asInt(map['minCount']) ?? 1,
+      maxCount: asInt(map['maxCount']) ?? 100,
     );
   }
 
@@ -78,6 +143,22 @@ class MultiClickerState {
 
   /// Verified paid subscription; Multi-clicker is Premium only.
   final bool premium;
+
+  /// Show the rings and the per-tap flash on screen. Cosmetic: when false
+  /// nothing is drawn and the taps work exactly the same.
+  final bool showUi;
+
+  /// One entry per platform, in order (Rapido, Uber, Ola, Porter).
+  final List<ClickerPlatform> platforms;
+  final int minCount;
+  final int maxCount;
+
+  ClickerPlatform? platform(String wire) {
+    for (final p in platforms) {
+      if (p.platform == wire) return p;
+    }
+    return null;
+  }
 
   bool get full => points.length >= maxPoints;
 }
@@ -112,25 +193,53 @@ class MultiClickerBridge {
   Future<MultiClickerResult> setEnabled(bool enabled) =>
       _write('setEnabled', {'enabled': enabled});
 
+  Future<MultiClickerResult> setShowUi(bool show) =>
+      _write('setShowUi', {'show': show});
+
   Future<MultiClickerResult> setInterval(int intervalMs) =>
       _write('setInterval', {'intervalMs': intervalMs});
 
-  Future<MultiClickerResult> addPoint(int x, int y) =>
-      _write('addPoint', {'x': x, 'y': y});
+  Future<MultiClickerResult> setPlatformEnabled(String platform, bool on) =>
+      _write('setPlatformEnabled', {'platform': platform, 'enabled': on});
 
-  Future<MultiClickerResult> updatePoint(int index, int x, int y) =>
-      _write('updatePoint', {'index': index, 'x': x, 'y': y});
+  /// [count] is used only when [unlimited] is false.
+  Future<MultiClickerResult> setPlatformMode(
+    String platform, {
+    required bool unlimited,
+    int? count,
+  }) => _write('setPlatformMode', {
+    'platform': platform,
+    'unlimited': unlimited,
+    'count': ?count,
+  });
 
-  Future<MultiClickerResult> removePoint(int index) =>
-      _write('removePoint', {'index': index});
+  Future<MultiClickerResult> addPoint(String platform, int x, int y) =>
+      _write('addPoint', {'platform': platform, 'x': x, 'y': y});
 
-  Future<MultiClickerResult> clearPoints() => _write('clearPoints', const {});
+  Future<MultiClickerResult> updatePoint(
+    String platform,
+    int index,
+    int x,
+    int y,
+  ) => _write('updatePoint', {
+    'platform': platform,
+    'index': index,
+    'x': x,
+    'y': y,
+  });
+
+  Future<MultiClickerResult> removePoint(String platform, int index) =>
+      _write('removePoint', {'platform': platform, 'index': index});
+
+  Future<MultiClickerResult> clearPoints(String platform) =>
+      _write('clearPoints', {'platform': platform});
 
   /// Shows the draggable marker for point [index], or a new point when null.
   /// Returns an error message, or null when the marker is on screen.
-  Future<String?> startPositioning({int? index}) async {
+  Future<String?> startPositioning(String platform, {int? index}) async {
     try {
       final shown = await _channel.invokeMethod<bool>('startPositioning', {
+        'platform': platform,
         'index': ?index,
       });
       return shown == true ? null : 'Could not show the position marker';

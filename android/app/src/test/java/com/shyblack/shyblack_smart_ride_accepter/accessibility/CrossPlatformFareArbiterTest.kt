@@ -123,4 +123,30 @@ class CrossPlatformFareArbiterTest {
             ActionClaimLifecyclePolicy.blockedState(CrossPlatformFareArbiter.LOCKED_REASON),
         )
     }
+
+    @Test
+    fun uberStaysOnScreenBetweenOcrPassesOthersUseTheShortWindow() {
+        val arbiter = CrossPlatformFareArbiter()
+        arbiter.offerSeen(uber, 1_000)
+        arbiter.offerSeen(rapido, 1_000)
+        // Live 2026-12-16: Uber OCR re-saw its card every 1.8-2.2 s.
+        assertEquals(setOf(uber), arbiter.livePlatforms(3_200))
+        assertEquals(setOf(uber, rapido), arbiter.livePlatforms(2_400))
+        assertEquals(emptySet<RidePlatform>(), arbiter.livePlatforms(4_100))
+        // An explicit age still applies to every platform.
+        assertEquals(emptySet<RidePlatform>(), arbiter.livePlatforms(2_600, maxAgeMs = 1_500))
+    }
+
+    @Test
+    fun runStartMarksEachNewOfferForTheClickerCount() {
+        val arbiter = CrossPlatformFareArbiter()
+        arbiter.offerSeen(rapido, 1_000)
+        arbiter.offerSeen(rapido, 1_800)
+        assertEquals(1_000L, arbiter.runStartedAt(rapido, 2_000))
+        // Gone (not live): no run.
+        assertEquals(null, arbiter.runStartedAt(rapido, 4_000))
+        // A later sighting after the gap is a new offer run.
+        arbiter.offerSeen(rapido, 6_000)
+        assertEquals(6_000L, arbiter.runStartedAt(rapido, 6_100))
+    }
 }

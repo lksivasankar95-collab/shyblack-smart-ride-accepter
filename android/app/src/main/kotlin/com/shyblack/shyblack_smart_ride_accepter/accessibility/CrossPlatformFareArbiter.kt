@@ -95,10 +95,15 @@ class CrossPlatformFareArbiter(
         return Decision.Proceed
     }
 
+    /** When the current offer run of [platform] started, while it is live; null otherwise. */
+    @Synchronized
+    fun runStartedAt(platform: RidePlatform, now: Long): Long? =
+        sightings[platform]?.takeIf { now - it.lastSeenAt <= onScreenMs(platform) }?.runStartedAt
+
     /** Platforms whose offer window was seen within [maxAgeMs] (Multi-clicker gate). */
     @Synchronized
-    fun livePlatforms(now: Long, maxAgeMs: Long = OFFER_ON_SCREEN_MS): Set<RidePlatform> =
-        sightings.filterValues { now - it.lastSeenAt <= maxAgeMs }.keys.toSet()
+    fun livePlatforms(now: Long, maxAgeMs: Long? = null): Set<RidePlatform> =
+        sightings.filter { (platform, s) -> now - s.lastSeenAt <= (maxAgeMs ?: onScreenMs(platform)) }.keys.toSet()
 
     @Synchronized
     fun committed(platform: RidePlatform, recordId: String, now: Long) {
@@ -120,6 +125,16 @@ class CrossPlatformFareArbiter(
         const val LOCK_MS = 10_000L
         /** An offer seen this recently is still on screen (one 800 ms tick plus margin). */
         const val OFFER_ON_SCREEN_MS = 1_500L
+
+        /**
+         * Uber is read by OCR only; live 2026-12-16 its offer was re-seen every
+         * 1.8–2.2 s, so a 1.5 s window dropped it between OCR passes and the
+         * Multi-clicker paused. Uber gets [UBER_OFFER_ON_SCREEN_MS].
+         */
+        const val UBER_OFFER_ON_SCREEN_MS = 3_000L
+
+        fun onScreenMs(platform: RidePlatform): Long =
+            if (platform == RidePlatform.UBER) UBER_OFFER_ON_SCREEN_MS else OFFER_ON_SCREEN_MS
 
         const val OUTBID_REASON = "blocked_higher_fare_other_platform"
         const val LOCKED_REASON = "blocked_other_platform_accepting"

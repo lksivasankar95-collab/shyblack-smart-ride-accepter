@@ -199,6 +199,8 @@ class ShyBlackAccessibilityService : AccessibilityService() {
                 override fun premium() = EntitlementGate.isValid(this@ShyBlackAccessibilityService)
                 override fun offerPlatforms() = fareArbiter.livePlatforms(SystemClock.elapsedRealtime())
                 override fun onTapDelivered(platform: RidePlatform) = markClickerTap(platform)
+                override fun offerRunStart(platform: RidePlatform) =
+                    fareArbiter.runStartedAt(platform, SystemClock.elapsedRealtime())
             },
         )
     }

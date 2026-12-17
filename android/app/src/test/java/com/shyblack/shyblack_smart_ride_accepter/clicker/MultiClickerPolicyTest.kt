@@ -208,4 +208,97 @@ class MultiClickerPolicyTest {
         assertEquals(Reason.NOT_PREMIUM, MultiClickerPolicy.decide(free).reason)
         assertFalse(MultiClickerPolicy.showTargets(free))
     }
+
+    @Test
+    fun `hiding the clicker UI never changes the taps`() {
+        val shown = ready()
+        val hidden = ready(config = shown.config.copy(showUi = false))
+        assertEquals(MultiClickerPolicy.decide(shown), MultiClickerPolicy.decide(hidden))
+        assertTrue(MultiClickerPolicy.decide(hidden).tap)
+        assertTrue(MultiClickerPolicy.showTargets(shown))
+        assertFalse(MultiClickerPolicy.showTargets(hidden))
+        // Default keeps the old behaviour: shown.
+        assertTrue(MultiClickerPolicy.Config().showUi)
+    }
+
+    // ---- Per-platform clickers (owner request 2026-12-17) ----
+    private val porter = RidePlatform.PORTER.packageNames.first()
+    private val ola = RidePlatform.OLA.packageNames.first()
+
+    private fun forPlatform(
+        platform: RidePlatform,
+        target: String?,
+        live: Set<RidePlatform> = setOf(platform),
+        settings: MultiClickerPolicy.PlatformSettings = MultiClickerPolicy.PlatformSettings(),
+        tapsThisOffer: Int = 0,
+    ): MultiClickerPolicy.Inputs {
+        val p = point.copy(platform = platform)
+        val config = MultiClickerPolicy.Config(enabled = true, points = listOf(p), platforms = mapOf(platform to settings))
+        return ready(config = config, target = target).copy(point = p, offerPlatforms = live, tapsThisOffer = tapsThisOffer)
+    }
+
+    @Test
+    fun `a point only taps over its own platform's window`() {
+        val uberOverRapido = forPlatform(RidePlatform.UBER, target = rapido, live = setOf(RidePlatform.UBER, RidePlatform.RAPIDO))
+        assertEquals(Reason.WRONG_PLATFORM, MultiClickerPolicy.decide(uberOverRapido).reason)
+        val rapidoOverUber = forPlatform(RidePlatform.RAPIDO, target = uber, live = setOf(RidePlatform.UBER, RidePlatform.RAPIDO))
+        assertEquals(Reason.WRONG_PLATFORM, MultiClickerPolicy.decide(rapidoOverUber).reason)
+        val olaOverOla = forPlatform(RidePlatform.OLA, target = ola)
+        assertEquals(Reason.TAP, MultiClickerPolicy.decide(olaOverOla).reason)
+        assertEquals(RidePlatform.OLA, MultiClickerPolicy.decide(olaOverOla).platform)
+        // Unknown window under an Uber point: never tapped.
+        assertEquals(Reason.NOT_RIDE_APP, MultiClickerPolicy.decide(forPlatform(RidePlatform.UBER, target = null)).reason)
+    }
+
+    @Test
+    fun `a point never taps while only another platform has an offer`() {
+        val rapidoNoOffer = forPlatform(RidePlatform.RAPIDO, target = rapido, live = setOf(RidePlatform.UBER))
+        assertEquals(Reason.NO_OFFER, MultiClickerPolicy.decide(rapidoNoOffer).reason)
+        val uberNoOffer = forPlatform(RidePlatform.UBER, target = uber, live = setOf(RidePlatform.RAPIDO, RidePlatform.OLA))
+        assertEquals(Reason.NO_OFFER, MultiClickerPolicy.decide(uberNoOffer).reason)
+    }
+
+    @Test
+    fun `count mode stops after N taps per offer and unlimited ignores the count`() {
+        val three = MultiClickerPolicy.PlatformSettings(unlimited = false, count = 3)
+        assertEquals(Reason.TAP, MultiClickerPolicy.decide(forPlatform(RidePlatform.UBER, uber, settings = three, tapsThisOffer = 2)).reason)
+        assertEquals(Reason.COUNT_REACHED, MultiClickerPolicy.decide(forPlatform(RidePlatform.UBER, uber, settings = three, tapsThisOffer = 3)).reason)
+        // A new offer run starts again from 0.
+        assertEquals(Reason.TAP, MultiClickerPolicy.decide(forPlatform(RidePlatform.UBER, uber, settings = three, tapsThisOffer = 0)).reason)
+        val unlimited = MultiClickerPolicy.PlatformSettings(unlimited = true, count = 3)
+        assertEquals(Reason.TAP, MultiClickerPolicy.decide(forPlatform(RidePlatform.UBER, uber, settings = unlimited, tapsThisOffer = 500)).reason)
+        assertEquals(1, MultiClickerPolicy.clampCount(0))
+        assertEquals(MultiClickerPolicy.MAX_COUNT, MultiClickerPolicy.clampCount(1_000))
+    }
+
+    @Test
+    fun `a platform's own clicker can be turned off`() {
+        val off = MultiClickerPolicy.PlatformSettings(enabled = false)
+        assertEquals(Reason.PLATFORM_CLICKER_OFF, MultiClickerPolicy.decide(forPlatform(RidePlatform.RAPIDO, rapido, settings = off)).reason)
+    }
+
+    @Test
+    fun `porter is capture only and is never tapped`() {
+        assertFalse(RidePlatform.PORTER in MultiClickerPolicy.clickerPlatforms)
+        assertEquals(listOf(RidePlatform.RAPIDO, RidePlatform.UBER, RidePlatform.OLA), MultiClickerPolicy.clickerPlatforms)
+        // Even a legacy untagged point over Porter, with Porter "live" and enabled.
+        val legacy = ready(target = porter).copy(
+            enabledPlatforms = RidePlatform.entries.toSet(),
+            offerPlatforms = RidePlatform.entries.toSet(),
+        )
+        assertEquals(Reason.PLATFORM_NOT_SUPPORTED, MultiClickerPolicy.decide(legacy).reason)
+    }
+
+    @Test
+    fun `rings are labelled and keyed per platform`() {
+        val points = listOf(
+            point.copy(platform = RidePlatform.UBER),
+            point.copy(x = 100, platform = RidePlatform.UBER),
+            point.copy(x = 200, platform = RidePlatform.RAPIDO),
+            point.copy(x = 300, savedWidth = 720, platform = RidePlatform.RAPIDO),
+        )
+        val markers = MultiClickerPolicy.visibleMarkers(points, 1080, 2400)
+        assertEquals(listOf("U1", "U2", "R1"), markers.map { it.label })
+        assertEquals(listOf("uber:0", "uber:1", "rapido:0"), markers.map { it.key })
+    }
 }

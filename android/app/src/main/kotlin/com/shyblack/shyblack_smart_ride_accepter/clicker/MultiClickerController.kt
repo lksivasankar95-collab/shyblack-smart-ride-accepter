@@ -46,6 +46,9 @@ class MultiClickerController(
 
         /** A tap was delivered over [platform] (for the History label). */
         fun onTapDelivered(platform: RidePlatform)
+
+        /** Start time of the current offer run of [platform] (new offer = new value), or null. */
+        fun offerRunStart(platform: RidePlatform): Long?
     }
 
     private val handler = Handler(Looper.getMainLooper())
@@ -57,6 +60,23 @@ class MultiClickerController(
     private var cursor = 0
     private var premiumCached = false
     private var premiumCheckedAt = 0L
+
+    /** Taps sent per platform for its current offer run (run start, taps). */
+    private val offerTaps = mutableMapOf<RidePlatform, Pair<Long, Int>>()
+
+    private fun tapsThisOffer(platform: RidePlatform?): Int {
+        if (platform == null) return 0
+        val run = runCatching { signals.offerRunStart(platform) }.getOrNull() ?: return 0
+        val (start, count) = offerTaps[platform] ?: return 0
+        return if (start == run) count else 0
+    }
+
+    private fun countTap(platform: RidePlatform?) {
+        if (platform == null) return
+        val run = runCatching { signals.offerRunStart(platform) }.getOrNull() ?: return
+        val (start, count) = offerTaps[platform] ?: (run to 0)
+        offerTaps[platform] = run to (if (start == run) count + 1 else 1)
+    }
 
     @Volatile var lastReason: MultiClickerPolicy.Reason = MultiClickerPolicy.Reason.OFF
         private set
@@ -99,9 +119,10 @@ class MultiClickerController(
      * Shows the draggable crosshair for point [index] (null = add a new point);
      * tapping pauses until Save or Cancel. Returns an error message, or null.
      */
-    fun startPositioning(index: Int?): String? {
+    fun startPositioning(platform: RidePlatform, index: Int?): String? {
         if (!running) return "Accessibility service is not running"
-        val points = store.points()
+        if (platform !in MultiClickerPolicy.clickerPlatforms) return "${platform.displayName} cannot have a clicker yet"
+        val points = store.points(platform)
         if (index == null && points.size >= MultiClickerPolicy.MAX_POINTS) {
             return "Up to ${MultiClickerPolicy.MAX_POINTS} points"
         }
@@ -117,10 +138,14 @@ class MultiClickerController(
             if (point != null) {
                 val (w, h) = displaySize()
                 val tapPoint = MultiClickerPolicy.TapPoint(
-                    point.first.coerceIn(0, w - 1), point.second.coerceIn(0, h - 1), w, h,
+                    point.first.coerceIn(0, w - 1), point.second.coerceIn(0, h - 1), w, h, platform,
                 )
-                val saved = if (index == null) store.addPoint(tapPoint) else store.updatePoint(index, tapPoint)
-                Log.i(TAG, "point-saved source=drag index=${index ?: "new"} ok=$saved x=${tapPoint.x} y=${tapPoint.y} display=${w}x$h")
+                val saved = if (index == null) {
+                    store.addPoint(platform, tapPoint)
+                } else {
+                    store.updatePoint(platform, index, tapPoint)
+                }
+                Log.i(TAG, "point-saved source=drag platform=${platform.wireName} index=${index ?: "new"} ok=$saved x=${tapPoint.x} y=${tapPoint.y} display=${w}x$h")
             }
         }
         return if (overlay.isShowing) null else "Could not show the position marker"
@@ -165,7 +190,7 @@ class MultiClickerController(
         // Green rings at the saved points while the clicker is active.
         markers.update(
             if (MultiClickerPolicy.showTargets(base)) {
-                MultiClickerPolicy.visibleTargets(config.points, width, height)
+                MultiClickerPolicy.visibleMarkers(config.points, width, height)
             } else {
                 emptyList()
             },
@@ -173,27 +198,38 @@ class MultiClickerController(
         // Cheap global gates first; windows are read only when they all pass.
         var decision = MultiClickerPolicy.decide(base)
         var tapped: MultiClickerPolicy.TapPoint? = null
+        var tappedKey = ""
+        var lastPackage: String? = null
         if (decision.reason.pointSpecific) {
             // Try each point once, in order from the cursor; a point over a
             // non-ride window (or saved before a rotation) is skipped.
             repeat@ for (attempt in config.points.indices) {
                 val point = MultiClickerPolicy.pointAt(config.points, cursor) ?: break
+                val key = keyOf(config.points, cursor)
+                lastPackage = packageAt(point.x, point.y)
                 decision = MultiClickerPolicy.decide(
-                    base.copy(point = point, targetPackage = packageAt(point.x, point.y)),
+                    base.copy(
+                        point = point,
+                        targetPackage = lastPackage,
+                        tapsThisOffer = tapsThisOffer(point.platform ?: RidePlatform.fromPackage(lastPackage)),
+                    ),
                 )
                 cursor = MultiClickerPolicy.nextIndex(cursor, config.points.size)
                 if (decision.tap) {
                     tapped = point
+                    tappedKey = key
                     break
                 }
                 if (!decision.reason.pointSpecific) break
             }
         }
         if (decision.reason != lastReason) {
-            Log.i(TAG, "state ${lastReason.wireName}->${decision.reason.wireName}")
+            // Point-specific skips name the window under the last point tried
+            // (e.g. no_offer over Uber vs. a point over a non-ride window).
+            Log.i(TAG, "state ${lastReason.wireName}->${decision.reason.wireName} pkg=${lastPackage ?: "-"} live=${base.offerPlatforms.joinToString(",") { it.wireName }}")
             lastReason = decision.reason
         }
-        if (tapped != null) dispatchTap(tapped.x, tapped.y, decision.platform)
+        if (tapped != null) dispatchTap(tappedKey, tapped.x, tapped.y, decision.platform, config.showUi)
         return if (tapped != null) {
             config.intervalMs
         } else if (decision.reason == MultiClickerPolicy.Reason.TAP_IN_FLIGHT) {
@@ -220,7 +256,16 @@ class MultiClickerController(
         null
     }
 
-    private fun dispatchTap(x: Int, y: Int, platform: RidePlatform?) {
+    /** Ring key of the point at [cursor]: its platform and its index within that platform. */
+    private fun keyOf(points: List<MultiClickerPolicy.TapPoint>, cursor: Int): String {
+        if (points.isEmpty()) return ""
+        val at = cursor.mod(points.size)
+        val platform = points[at].platform
+        val index = (0 until at).count { points[it].platform == platform }
+        return MultiClickerPolicy.markerKey(platform, index)
+    }
+
+    private fun dispatchTap(key: String, x: Int, y: Int, platform: RidePlatform?, showUi: Boolean) {
         val path = Path().apply { moveTo(x.toFloat(), y.toFloat()) }
         val gesture = GestureDescription.Builder()
             .addStroke(GestureDescription.StrokeDescription(path, 0L, MultiClickerPolicy.tapDurationMs(platform)))
@@ -228,6 +273,7 @@ class MultiClickerController(
         // Last gate, immediately before the tap (same rule as auto-accept).
         if (signals.phoneCallBlocks()) return
         tapInFlight = true
+        countTap(platform)
         val sent = try {
             service.dispatchGesture(
                 gesture,
@@ -237,10 +283,12 @@ class MultiClickerController(
                         taps++
                         lastTapAtMs = System.currentTimeMillis()
                         if (platform != null) runCatching { signals.onTapDelivered(platform) }
+                        tapResult(key, x, y, platform, completed = true, showUi = showUi)
                     }
 
                     override fun onCancelled(gestureDescription: GestureDescription?) {
                         tapInFlight = false
+                        tapResult(key, x, y, platform, completed = false, showUi = showUi)
                     }
                 },
                 handler,
@@ -250,9 +298,20 @@ class MultiClickerController(
             false
         }
         if (!sent) tapInFlight = false
-        if (taps % LOG_EVERY_TAPS == 0L) {
-            Log.i(TAG, "taps=$taps platform=${platform?.wireName} at=${SystemClock.elapsedRealtime()}")
-        }
+    }
+
+    /**
+     * One line per tap (point, where, which app, completed/cancelled) and,
+     * when the clicker is shown, a pulse in that point's ring: green =
+     * Android delivered the tap ("tap sent", not "accepted"), red = cancelled.
+     */
+    private fun tapResult(key: String, x: Int, y: Int, platform: RidePlatform?, completed: Boolean, showUi: Boolean) {
+        Log.i(
+            TAG,
+            "tap point=$key x=$x y=$y platform=${platform?.wireName ?: "-"} " +
+                "result=${if (completed) "completed" else "cancelled"} offerTaps=${tapsThisOffer(platform)} taps=$taps",
+        )
+        if (showUi) runCatching { markers.pulse(key, completed) }
     }
 
     /** Premium is re-verified at most every [PREMIUM_CHECK_MS] (signature check is not free). */
@@ -281,7 +340,6 @@ class MultiClickerController(
     companion object {
         private const val TAG = "ShyBlackClicker"
         private const val IDLE_CHECK_MS = 1_000L
-        private const val LOG_EVERY_TAPS = 50L
         private const val PREMIUM_CHECK_MS = 30_000L
 
         /** The running controller (set by the accessibility service), for MainActivity. */
