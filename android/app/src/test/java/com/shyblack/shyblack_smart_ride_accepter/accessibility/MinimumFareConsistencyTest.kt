@@ -21,6 +21,8 @@ class MinimumFareConsistencyTest {
         RidePlatform.RAPIDO -> "Auto Xtra duty\n$fare\n$pickupKm km\nArea One\n0.8 km\nArea Two\nAccept"
         RidePlatform.UBER -> "Uber\nSaver\n$fare\n4 min ($pickupKm km)\n18 min (8.1 km)\nMatch"
         RidePlatform.OLA -> "Ride request\n$fare\nPickup: $pickupKm km\nDrop 6 km\nAccept"
+        // Capture only: no parser until real Porter offers are captured.
+        RidePlatform.PORTER -> error("Porter is capture-only")
     }
 
     private fun evaluate(platform: RidePlatform, fare: String, minimumPaise: Long, maxKm: Double = 3.0): OfferEvaluation {
@@ -37,7 +39,7 @@ class MinimumFareConsistencyTest {
         evaluate(platform, fare, minimumPaise).eligibility
 
     private fun assertBoundary(minimumPaise: Long, below: String, at: String) {
-        for (p in RidePlatform.entries) {
+        for (p in OfferAdapters.actionable) {
             assertEquals("$p $below", Eligibility.IGNORED, fareDecision(p, below, minimumPaise))
             assertEquals("$p $at", Eligibility.ELIGIBLE, fareDecision(p, at, minimumPaise))
             assertEquals("$p ₹74", Eligibility.ELIGIBLE, fareDecision(p, "₹74.00", minimumPaise))
@@ -52,7 +54,7 @@ class MinimumFareConsistencyTest {
 
     @Test
     fun fareSurvivesExtractionForEveryPlatform() {
-        for (p in RidePlatform.entries) {
+        for (p in OfferAdapters.actionable) {
             val e = evaluate(p, "₹74.00", 4_200L)
             assertEquals("$p", 7_400L, e.reading.farePaise)
             assertEquals("$p", 1.4, e.pickup.distanceKm!!, 1e-9)

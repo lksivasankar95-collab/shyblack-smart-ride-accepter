@@ -153,4 +153,17 @@ class RapidoMultiCardTest {
             assertTrue(line, !OfferAddressExtractor.isAddress(line))
         }
     }
+
+    @Test
+    fun `uber card layout from the live screenshot gives both legs`() {
+        // Layout of the real Uber card seen 2026-12-16 22:41 (addresses replaced).
+        val uber = OfferAddressExtractor.extract(
+            "Bike | 0% Tax ₹39 ₹16.96/km est. Cash payment 4.74 7 min (2.1 km) " +
+                "12 Example Main Rd, Area One, City, 600001 6 mins (2.3 km) " +
+                "Sample St, Area Two, City, 600002 Match",
+        )
+        assertEquals("12 Example Main Rd, Area One, City, 600001", uber.pickup)
+        assertEquals("Sample St, Area Two, City, 600002", uber.drop)
+        assertEquals(2.3, uber.dropDistanceKm!!, 1e-9)
+    }
 }

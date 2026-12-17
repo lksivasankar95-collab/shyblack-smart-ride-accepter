@@ -72,7 +72,8 @@ object AutoAcceptPolicy {
     ): AutoAcceptDecision {
         val eligible = eligibility == Eligibility.ELIGIBLE
         val validFare = farePaise != null && farePaise > 0L
-        val platformSupported = platform in RidePlatform.entries
+        // Capture-only platforms (Porter) are never supported for acceptance.
+        val platformSupported = platform in OfferAdapters.actionable
         val pickupDistanceAvailable = pickupDistanceKm != null &&
             pickupDistanceKm.isFinite() &&
             pickupDistanceKm >= 0.0 // 0.0 only via PickupDistancePolicy short-ETA rule

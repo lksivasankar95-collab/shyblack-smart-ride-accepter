@@ -34,7 +34,7 @@ class PlatformInteractionPolicyTest {
 
     @Test
     fun everyPlatformFollowsTheSwitchInTheShippedBuildAndIsManualWithGateOff() {
-        for (p in RidePlatform.entries) {
+        for (p in OfferAdapters.actionable) {
             // Shipped (gate on since 2026-12-13).
             assertTrue(PlatformInteractionPolicy.autoSupported(p))
             assertTrue(PlatformInteractionPolicy.productionEnabledFor(p, true))
@@ -81,7 +81,7 @@ class PlatformInteractionPolicyTest {
                 hasActionTarget = true,
             )
         }
-        for (p in RidePlatform.entries) {
+        for (p in OfferAdapters.actionable) {
             assertTrue("$p", decision(p).realPlatformActionPerformed)
             assertTrue("$p", decision(p).autoAcceptDecision)
         }

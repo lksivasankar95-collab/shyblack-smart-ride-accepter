@@ -75,7 +75,7 @@ class ComplianceHardBlockTest {
 
     @Test
     fun shippedBuildIsAutoOnEveryPlatformOnlyWithTheSwitchOn() {
-        for (p in RidePlatform.entries) {
+        for (p in OfferAdapters.actionable) {
             assertEquals(
                 PlatformInteractionPolicy.Mode.AUTO,
                 PlatformInteractionPolicy.mode(p, productionEnabled = true, testMode = false),
@@ -112,7 +112,7 @@ class ComplianceHardBlockTest {
 
     @Test
     fun shippedBuildDispatchesOnlyWithTheSwitchOn() {
-        for (p in RidePlatform.entries) {
+        for (p in OfferAdapters.actionable) {
             val on = serviceChainDecision(p, gate = true, production = true)
             assertTrue("$p switch on", on.realPlatformActionPerformed)
             assertTrue(AcceptancePipeline.dispatchOutcome(on, hasActionTarget = true)!!.realDispatch)

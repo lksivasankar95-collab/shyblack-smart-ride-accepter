@@ -34,7 +34,10 @@ object PlatformInteractionPolicy {
     fun autoSupported(
         platform: RidePlatform,
         complianceAuthorized: Boolean = ComplianceGate.PLATFORM_ACCEPTANCE_AUTHORIZED,
-    ): Boolean = complianceAuthorized && platform !in MANUAL_ONLY
+    ): Boolean = complianceAuthorized && platform !in MANUAL_ONLY &&
+        // 2026-12-16: a capture-only platform (Porter, selectors not yet
+        // written from real captures) is never AUTO, whatever the flags say.
+        !OfferAdapters.isCaptureOnly(platform)
 
     /** The production auto-accept flag as it applies to [platform]. */
     fun productionEnabledFor(

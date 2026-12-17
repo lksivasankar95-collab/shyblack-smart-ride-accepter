@@ -150,6 +150,17 @@ enum class RidePlatform(
             "நீங்கள் சம்பாதிப்பது",
             "வருமானம்",
         ),
+    ),
+    // Porter Partner (goods delivery). Package confirmed on the test phone
+    // 2026-12-16 (com.theporter.android.driverapp 5.177.0). CAPTURE ONLY:
+    // keywords stay empty until real offer screens are captured; the
+    // service only dumps its node tree (OfferAdapters.isCaptureOnly).
+    PORTER(
+        displayName = "Porter",
+        packageNames = setOf("com.theporter.android.driverapp"),
+        strongOfferKeywords = emptyList(),
+        indicatorKeywords = emptyList(),
+        fareKeywords = emptyList(),
     );
 
     val wireName: String

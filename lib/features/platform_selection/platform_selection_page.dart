@@ -109,6 +109,9 @@ class _PlatformCard extends StatelessWidget {
       'Detects Uber trip offers and extracts the displayed fare.',
     RidePlatform.ola =>
       'Detects Ola ride requests and extracts the displayed fare.',
+    RidePlatform.porter =>
+      'Capture only: records Porter screens so its offer layout can be '
+          'learned. No fare filter, no auto accept yet.',
   };
 
   @override

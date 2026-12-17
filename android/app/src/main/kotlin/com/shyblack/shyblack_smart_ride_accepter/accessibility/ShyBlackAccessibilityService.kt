@@ -798,14 +798,9 @@ class ShyBlackAccessibilityService : AccessibilityService() {
                     allowMisreadRecovery = false,
                 )
             } else null
-            val looksLikeOffer = if (detectedPlatform == RidePlatform.UBER) {
-                // For Uber the strict engine is authoritative. The generic
-                // currency heuristic is not used because it can accept fuel
-                // prices, promos or unrelated amounts.
-                UberOrderDetectionEngine.isUberOrderText(text, confirmAvailable)
-            } else {
-                FareExtractor.looksLikeOffer(text, detectedPlatform)
-            }
+            // Uber: the strict engine; others: the platform keywords (OfferAdapter).
+            val looksLikeOffer = OfferAdapters.forPlatform(detectedPlatform)
+                .detectOffer(text, emptyList(), confirmAvailable)
             if (!looksLikeOffer) {
                 logNodeSkip(rootSnapshot, "not-offer")
                 rootSnapshot.actionNode?.recycle()
@@ -1560,6 +1555,7 @@ class ShyBlackAccessibilityService : AccessibilityService() {
         if (!store.isMonitoringActive()) return false
         val settings = store.loadSettings()
         if (platform !in settings.platforms) return false
+        if (OfferAdapters.isCaptureOnly(platform)) return false
 
         val confirmAvailable = OcrOfferPolicy.hasAction(clean)
         val actionLabel = OcrOfferPolicy.actionLabel(clean)
@@ -1656,7 +1652,7 @@ class ShyBlackAccessibilityService : AccessibilityService() {
             abandon()
             return
         }
-        if (platform !in settings.platforms) {
+        if (platform !in settings.platforms || OfferAdapters.isCaptureOnly(platform)) {
             abandon()
             return
         }
@@ -3644,6 +3640,12 @@ class ShyBlackAccessibilityService : AccessibilityService() {
                 ) {
                     continue
                 }
+                // Capture-only platform (Porter): dump the node tree for
+                // capture, never evaluate, tap, reject or multi-click it.
+                if (OfferAdapters.isCaptureOnly(platform)) {
+                    captureDump(root, platform, entry.windowId)
+                    continue
+                }
                 val builder = StringBuilder()
                 var confirmAvailable = false
                 val actionCandidates =
@@ -3660,6 +3662,7 @@ class ShyBlackAccessibilityService : AccessibilityService() {
                     builder,
                     0,
                     onTextPiece = textPieces?.let { list -> { piece -> list.add(piece) } },
+                    adapter = OfferAdapters.forPlatform(platform),
                     onConfirmNode = { confirmAvailable = true },
                     onActionNode = { label, node ->
                         // The traversal root is recycled before evaluation is
@@ -4163,6 +4166,45 @@ class ShyBlackAccessibilityService : AccessibilityService() {
                 }
             }
         }
+    }
+
+    private val captureDumps = CaptureDumpPolicy()
+
+    /**
+     * Capture-only platform: one node dump per distinct screen (see
+     * [CaptureDumpPolicy]) to logcat tag ShyBlackCapture. Read only: no
+     * action is ever performed on these nodes.
+     */
+    private fun captureDump(root: AccessibilityNodeInfo, platform: RidePlatform, windowId: Int) {
+        val nodes = ArrayList<NodeSnapshot>()
+        val r = Rect()
+        val stack = ArrayDeque<Pair<AccessibilityNodeInfo, Int>>()
+        stack.addLast(root to 0)
+        while (stack.isNotEmpty() && nodes.size < CaptureDumpPolicy.MAX_NODES) {
+            val (node, depth) = stack.removeLast()
+            if (node.isPassword || depth > MAX_DEPTH) continue
+            node.getBoundsInScreen(r)
+            nodes += NodeSnapshot(
+                className = node.className?.toString(),
+                viewId = node.viewIdResourceName,
+                text = node.text?.toString(),
+                description = node.contentDescription?.toString(),
+                left = r.left, top = r.top, right = r.right, bottom = r.bottom,
+                clickable = node.isClickable,
+                enabled = node.isEnabled,
+                visible = node.isVisibleToUser,
+                depth = depth,
+            )
+            for (i in node.childCount - 1 downTo 0) {
+                val child = try { node.getChild(i) } catch (_: Exception) { null } ?: continue
+                stack.addLast(child to depth + 1)
+            }
+        }
+        if (!captureDumps.shouldDump(platform, nodes, SystemClock.elapsedRealtime())) return
+        val dumpId = java.lang.Long.toString(System.currentTimeMillis() % 100_000_000L, 36)
+        Log.i(CaptureDumpPolicy.TAG, CaptureDumpPolicy.header(dumpId, platform, root.packageName?.toString(), windowId, nodes))
+        nodes.forEachIndexed { index, node -> Log.i(CaptureDumpPolicy.TAG, CaptureDumpPolicy.line(dumpId, index, node)) }
+        Log.i(CaptureDumpPolicy.TAG, "capture-end dump=$dumpId")
     }
 
     /** Rapido: the one icon-only control beside the Accept slider ([AutoRejectPolicy.iconBesideAccept]). */
@@ -5741,13 +5783,17 @@ class ShyBlackAccessibilityService : AccessibilityService() {
         onConfirmNode: () -> Unit,
         onActionNode: (String, AccessibilityNodeInfo) -> Unit,
         onTextPiece: ((RapidoMultiCardPolicy.TextPiece) -> Unit)? = null,
+        adapter: OfferAdapter? = null,
     ) {
         if (output.length >= MAX_TEXT_LENGTH || depth > MAX_DEPTH) return
         if (node.isPassword) return
 
         val text = node.text?.toString().orEmpty()
         val description = node.contentDescription?.toString().orEmpty()
-        val label = ActionLabelPolicy.labelForNode(text, description, MAX_ACTION_LABEL_LENGTH)
+        // The platform adapter matches the accept label (same ActionLabelPolicy
+        // for Rapido, Uber and Ola); without one, the shared policy.
+        val label = adapter?.acceptLabel(text, description, MAX_ACTION_LABEL_LENGTH)
+            ?: if (adapter == null) ActionLabelPolicy.labelForNode(text, description, MAX_ACTION_LABEL_LENGTH) else null
         // Only a real, clickable, enabled control counts as the Confirm/Match
         // button. Long sentences that happen to contain "confirm" must not
         // qualify, and disabled controls must never be tapped.
@@ -5800,6 +5846,7 @@ class ShyBlackAccessibilityService : AccessibilityService() {
                     onConfirmNode,
                     onActionNode,
                     onTextPiece,
+                    adapter,
                 )
             } finally {
                 // Action candidates are copied by onActionNode, so every

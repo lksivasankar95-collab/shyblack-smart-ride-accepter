@@ -96,7 +96,8 @@ void main() {
     });
 
     test('all supported platforms use the same configured distance', () {
-      for (final platform in RidePlatform.values) {
+      // Porter is capture-only: no fare or pickup parser yet.
+      for (final platform in RidePlatform.values.where((p) => !p.captureOnly)) {
         final within = engine.evaluateText(
           rawText: offerText(1.5),
           platform: platform,
@@ -110,11 +111,7 @@ void main() {
           maxPickupDistanceKm: 2,
         );
         expect(within.eligibility, Eligibility.eligible, reason: '$platform');
-        expect(
-          outside.eligibility,
-          Eligibility.rejected,
-          reason: '$platform',
-        );
+        expect(outside.eligibility, Eligibility.rejected, reason: '$platform');
       }
     });
   });

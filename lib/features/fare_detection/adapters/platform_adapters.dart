@@ -136,6 +136,24 @@ class OlaAdapter extends PlatformAdapter {
   List<String> get fareKeywords => FareParser.defaultFareKeywords;
 }
 
+/// Capture only: no keywords until real Porter offers are captured.
+class PorterAdapter extends PlatformAdapter {
+  @override
+  RidePlatform get platform => RidePlatform.porter;
+
+  @override
+  List<String> get offerKeywords => const [];
+
+  @override
+  List<String> get strongOfferKeywords => const [];
+
+  @override
+  List<String> get fareKeywords => const [];
+
+  @override
+  bool looksLikeOffer(String rawText) => false;
+}
+
 class AdapterRegistry {
   const AdapterRegistry._();
 
@@ -143,6 +161,7 @@ class AdapterRegistry {
     RidePlatform.rapido: RapidoAdapter(),
     RidePlatform.uber: UberAdapter(),
     RidePlatform.ola: OlaAdapter(),
+    RidePlatform.porter: PorterAdapter(),
   };
 
   static PlatformAdapter forPlatform(RidePlatform platform) =>

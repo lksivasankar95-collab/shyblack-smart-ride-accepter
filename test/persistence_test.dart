@@ -59,10 +59,15 @@ void main() {
   }
 
   group('Configuration persistence', () {
-    test('defaults to ₹50 with all platforms enabled', () async {
+    test('defaults to ₹50 with all ride platforms enabled', () async {
       final settings = await settingsRepository.load();
       expect(settings.minimumFare, 50);
-      expect(settings.enabledPlatforms, RidePlatform.values.toSet());
+      // Porter is capture-only and stays off until the driver turns it on.
+      expect(
+        settings.enabledPlatforms,
+        RidePlatform.values.where((p) => !p.captureOnly).toSet(),
+      );
+      expect(settings.enabledPlatforms, isNot(contains(RidePlatform.porter)));
       expect(settings.notificationsEnabled, isTrue);
       expect(settings.overlayEnabled, isTrue);
       expect(settings.upiProtectionEnabled, isTrue);

@@ -11,6 +11,7 @@ import android.view.accessibility.AccessibilityManager
 import com.shyblack.shyblack_smart_ride_accepter.accessibility.AcceptanceLifecycle
 import com.shyblack.shyblack_smart_ride_accepter.accessibility.StateEventDetail
 import com.shyblack.shyblack_smart_ride_accepter.platform.ComplianceGate
+import com.shyblack.shyblack_smart_ride_accepter.accessibility.OfferAdapters
 import com.shyblack.shyblack_smart_ride_accepter.platform.RidePlatform
 import com.shyblack.shyblack_smart_ride_accepter.accessibility.RapidoExitFramePolicy
 import com.shyblack.shyblack_smart_ride_accepter.platform.SecureAppPolicy
@@ -491,7 +492,9 @@ class DetectionStore private constructor(context: Context) {
                 .mapNotNull { RidePlatform.fromWireName(it) }
                 .toSet()
         } else {
-            RidePlatform.entries.toSet()
+            // Default: the platforms ShyBlack can act on. A capture-only
+            // platform (Porter) is enabled by the driver for capture.
+            OfferAdapters.actionable
         }
 
         val protectedPackages = if (prefs.contains(KEY_PROTECTED_PACKAGES)) {
