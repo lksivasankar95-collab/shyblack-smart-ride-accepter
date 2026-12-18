@@ -76,6 +76,8 @@ SubscriptionStatus statusOf({
   bool manualAllowed = true,
   bool debitPending = false,
   List<Map<String, Object?>> history = const [],
+  bool testMode = true,
+  bool autopayAvailable = true,
 }) => SubscriptionStatus.fromMap({
   'entitled': entitled,
   'reason': reason,
@@ -91,7 +93,8 @@ SubscriptionStatus statusOf({
     'autopayDebitPending': debitPending,
   },
   'priceInr': 69,
-  'testMode': true,
+  'testMode': testMode,
+  'autopayAvailable': autopayAvailable,
   'history': history,
 });
 
@@ -491,6 +494,61 @@ void main() {
         );
         expect(pay.onPressed, isNotNull);
         expect(find.byKey(const Key('setup_autopay')), findsOneWidget);
+      },
+    );
+
+    testWidgets(
+      'LIVE launch: AutoPay hidden, no test banner, pay once still offered',
+      (tester) async {
+        api.status = statusOf(
+          sub: 'expired',
+          reason: 'expired',
+          expiresAt: DateTime.now().subtract(const Duration(minutes: 3)),
+          testMode: false,
+          autopayAvailable: false,
+        );
+        await pumpPage(tester);
+        expect(find.byKey(const Key('autopay_card')), findsNothing);
+        expect(find.byKey(const Key('setup_autopay')), findsNothing);
+        expect(find.text('UPI AutoPay'), findsNothing);
+        expect(find.byKey(const Key('test_mode_banner')), findsNothing);
+        final pay = tester.widget<FilledButton>(
+          find.byKey(const Key('pay_once')),
+        );
+        expect(pay.onPressed, isNotNull);
+      },
+    );
+
+    testWidgets(
+      'AutoPay off but a mandate exists: card shown so it can be cancelled',
+      (tester) async {
+        api.status = statusOf(
+          sub: 'expired',
+          reason: 'expired',
+          autopayAvailable: false,
+          mandate: {
+            'status': 'active',
+            'frequency': 'daily',
+            'maxAmount': 6900,
+          },
+        );
+        await pumpPage(tester);
+        expect(find.byKey(const Key('cancel_autopay')), findsOneWidget);
+        expect(find.byKey(const Key('setup_autopay')), findsNothing);
+      },
+    );
+
+    test(
+      'missing autopayAvailable (older backend) keeps AutoPay set-up off',
+      () {
+        final s = SubscriptionStatus.fromMap({
+          'entitled': false,
+          'serverNow': DateTime.now().millisecondsSinceEpoch,
+          'subscription': {'status': 'none'},
+          'manualPayment': {'allowed': true},
+        });
+        expect(s.autopayAvailable, isFalse);
+        expect(s.canSetUpAutoPay, isFalse);
       },
     );
 

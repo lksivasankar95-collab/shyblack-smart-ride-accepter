@@ -3,12 +3,21 @@ import { initializeApp } from "firebase-admin/app";
 import { getFirestore } from "firebase-admin/firestore";
 import { logger } from "firebase-functions";
 import { HttpsError, onCall, onRequest, type CallableRequest } from "firebase-functions/https";
-import { defineSecret } from "firebase-functions/params";
+import { defineSecret, defineString } from "firebase-functions/params";
 import { onSchedule } from "firebase-functions/scheduler";
 import Razorpay from "razorpay";
 
 import * as autopay from "./core/autopay";
 import type { GatewayPayment } from "./core/common";
+import { AUTOPAY_ENABLED } from "./core/config";
+import {
+  checkModeCredentials,
+  ModeConfigError,
+  otherMode,
+  parsePaymentMode,
+  type ModeCredentials,
+  type PaymentMode,
+} from "./core/mode";
 import * as svc from "./core/service";
 import { diagnoseSignatureMismatch } from "./core/signatures";
 import { FirestoreStore } from "./firestoreStore";
@@ -17,34 +26,71 @@ initializeApp();
 
 // All credentials live in Secret Manager (`firebase functions:secrets:set`).
 // Nothing secret is compiled into the Android app.
-const RAZORPAY_KEY_ID = defineSecret("RAZORPAY_KEY_ID");
-const RAZORPAY_KEY_SECRET = defineSecret("RAZORPAY_KEY_SECRET");
-const RAZORPAY_WEBHOOK_SECRET = defineSecret("RAZORPAY_WEBHOOK_SECRET");
+//
+// TEST and LIVE use separate secrets. The TEST secrets keep their original
+// names (they were the only ones before 2026-12-18), so the deployed TEST
+// set-up keeps working unchanged.
+const TEST_SECRETS = {
+  keyId: defineSecret("RAZORPAY_KEY_ID"),
+  keySecret: defineSecret("RAZORPAY_KEY_SECRET"),
+  webhookSecret: defineSecret("RAZORPAY_WEBHOOK_SECRET"),
+};
+const LIVE_SECRETS = {
+  keyId: defineSecret("RAZORPAY_LIVE_KEY_ID"),
+  keySecret: defineSecret("RAZORPAY_LIVE_KEY_SECRET"),
+  webhookSecret: defineSecret("RAZORPAY_LIVE_WEBHOOK_SECRET"),
+};
 const ENTITLEMENT_SIGNING_KEY = defineSecret("ENTITLEMENT_SIGNING_KEY");
+
+/**
+ * Which Razorpay mode sells access: "test" (default) or "live". Not a secret;
+ * set in functions/.env.<projectId>. Only this mode creates orders, verifies
+ * checkouts, grants entitlements and runs renewals.
+ */
+const PAYMENT_MODE = defineString("PAYMENT_MODE", {
+  default: "test",
+  description: "Razorpay mode that sells access: test or live",
+});
 
 const REGION = "asia-south1";
 const callableSecrets = [
-  RAZORPAY_KEY_ID,
-  RAZORPAY_KEY_SECRET,
-  RAZORPAY_WEBHOOK_SECRET,
+  TEST_SECRETS.keyId,
+  TEST_SECRETS.keySecret,
+  TEST_SECRETS.webhookSecret,
+  LIVE_SECRETS.keyId,
+  LIVE_SECRETS.keySecret,
+  LIVE_SECRETS.webhookSecret,
   ENTITLEMENT_SIGNING_KEY,
 ];
 
-/** Live keys are refused: this build is TEST MODE only (owner decision). */
-function requireTestKey(keyId: string): void {
-  if (!keyId.startsWith("rzp_test_")) {
-    throw new Error("Razorpay key is not a test-mode key; live payments are not enabled");
-  }
+function activeMode(): PaymentMode {
+  const mode = parsePaymentMode(PAYMENT_MODE.value().trim());
+  if (!mode) throw new Error("payment_config_refused:PAYMENT_MODE_invalid");
+  return mode;
+}
+
+function credentials(mode: PaymentMode): ModeCredentials {
+  const s = mode === "live" ? LIVE_SECRETS : TEST_SECRETS;
+  return {
+    keyId: s.keyId.value().trim(),
+    keySecret: s.keySecret.value(),
+    webhookSecret: s.webhookSecret.value(),
+  };
 }
 
 function orderOut(o: { id: string; amount: number | string; currency: string }) {
   return { id: o.id, amount: Number(o.amount), currency: o.currency };
 }
 
-function deps(): svc.Deps {
-  const keyId = RAZORPAY_KEY_ID.value();
-  requireTestKey(keyId);
-  const keySecret = RAZORPAY_KEY_SECRET.value();
+/**
+ * Dependencies bound to one Razorpay mode. Refuses (throws ModeConfigError,
+ * logged as a label only) when the credentials do not belong to that mode.
+ */
+function deps(mode: PaymentMode = activeMode()): svc.Deps {
+  const creds = credentials(mode);
+  const check = checkModeCredentials(mode, creds, credentials(otherMode(mode)));
+  if (check !== "ok") throw new ModeConfigError(mode, check);
+  const { keyId, keySecret } = creds;
   const razorpay = new Razorpay({ key_id: keyId, key_secret: keySecret });
   // The SDK's request types do not cover every documented recurring field
   // (`token`, `notification`), so those bodies are passed untyped.
@@ -121,9 +167,12 @@ function deps(): svc.Deps {
         return { status: String(r?.status ?? "") };
       },
     },
+    mode,
+    activeMode: activeMode(),
+    autopayEnabled: AUTOPAY_ENABLED[mode],
     keyId,
     keySecret,
-    webhookSecret: RAZORPAY_WEBHOOK_SECRET.value(),
+    webhookSecret: creds.webhookSecret,
     signingKeyPem: ENTITLEMENT_SIGNING_KEY.value(),
     now: () => Date.now(),
     newId: () => randomBytes(32).toString("base64url"),
@@ -142,6 +191,10 @@ async function guarded<T>(fn: () => Promise<T>): Promise<T> {
   } catch (e) {
     if (e instanceof svc.ServiceError) throw new HttpsError(e.code, e.message);
     if (e instanceof HttpsError) throw e;
+    if (e instanceof ModeConfigError) {
+      logger.error("Payment configuration refused", { mode: e.mode, check: e.check });
+      throw new HttpsError("unavailable", "payments_unavailable");
+    }
     logger.error("ShyBlack backend error", { error: String(e) });
     throw new HttpsError("internal", "internal_error");
   }
@@ -224,31 +277,49 @@ function webhookDiagnostics(
   };
 }
 
-export const razorpayWebhook = onRequest(
-  { region: REGION, secrets: callableSecrets },
-  async (req, res) => {
-    if (req.method !== "POST") {
-      res.status(405).send("method_not_allowed");
-      return;
-    }
-    try {
-      const d = deps();
-      const signature = req.get("x-razorpay-signature");
-      const r = await svc.handleWebhook(d, req.rawBody, signature, req.get("x-razorpay-event-id"));
-      const diag: Record<string, unknown> = webhookDiagnostics(req, r.result);
-      if (r.result === "invalid_signature" && typeof signature === "string") {
-        // Label only (e.g. "dashboard_secret_differs"); never secret data.
-        diag.diagnosis = diagnoseSignatureMismatch(req.rawBody, signature, d.webhookSecret, d.keySecret);
+/**
+ * One webhook endpoint per Razorpay mode, each verified with that mode's own
+ * webhook secret. Razorpay payloads carry no mode field, so the endpoint URL
+ * (configured in that mode's Dashboard) is the mode; records of the other
+ * mode are never touched, and only the active mode grants access.
+ */
+function webhookFor(mode: PaymentMode) {
+  return onRequest(
+    { region: REGION, secrets: callableSecrets },
+    async (req, res) => {
+      if (req.method !== "POST") {
+        res.status(405).send("method_not_allowed");
+        return;
       }
-      logger.info("Webhook delivery", diag);
-      res.status(r.httpStatus).json({ result: r.result });
-    } catch (e) {
-      logger.error("Webhook processing failed", { error: String(e) });
-      // Non-2xx makes Razorpay retry; processing is idempotent.
-      res.status(500).json({ result: "error" });
-    }
-  },
-);
+      try {
+        const d = deps(mode);
+        const signature = req.get("x-razorpay-signature");
+        const r = await svc.handleWebhook(d, req.rawBody, signature, req.get("x-razorpay-event-id"));
+        const diag: Record<string, unknown> = { mode, ...webhookDiagnostics(req, r.result) };
+        if (r.result === "invalid_signature" && typeof signature === "string") {
+          // Label only (e.g. "dashboard_secret_differs"); never secret data.
+          diag.diagnosis = diagnoseSignatureMismatch(req.rawBody, signature, d.webhookSecret, d.keySecret);
+        }
+        logger.info("Webhook delivery", diag);
+        res.status(r.httpStatus).json({ result: r.result });
+      } catch (e) {
+        if (e instanceof ModeConfigError) {
+          logger.error("Webhook configuration refused", { mode: e.mode, check: e.check });
+        } else {
+          logger.error("Webhook processing failed", { mode, error: String(e) });
+        }
+        // Non-2xx makes Razorpay retry; processing is idempotent.
+        res.status(500).json({ result: "error" });
+      }
+    },
+  );
+}
+
+/** TEST Dashboard webhook (unchanged URL). */
+export const razorpayWebhook = webhookFor("test");
+
+/** LIVE Dashboard webhook. */
+export const razorpayWebhookLive = webhookFor("live");
 
 export const expireEntitlements = onSchedule(
   { region: REGION, schedule: "every 15 minutes", secrets: callableSecrets },

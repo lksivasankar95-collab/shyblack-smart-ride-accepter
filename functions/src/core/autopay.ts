@@ -1,5 +1,9 @@
 /**
- * UPI AutoPay (Razorpay Recurring Payments, UPI, decoupled flow) — TEST MODE.
+ * UPI AutoPay (Razorpay Recurring Payments, UPI, decoupled flow).
+ *
+ * Enabled per Razorpay mode by AUTOPAY_ENABLED (config.ts): TEST on, LIVE off
+ * at launch. Every mandate, renewal and customer id is kept per mode, and a
+ * record of one mode is never sent to the other mode's Razorpay API.
  *
  * What this does and does not promise (see docs/billing/):
  * - The customer authorises a ₹69 `daily` UPI mandate. The authorisation
@@ -17,6 +21,7 @@
  *   manually, and AutoPay continues from the next paid period.
  */
 import {
+  AUTOPAY_ENABLED,
   C,
   CURRENCY,
   MANDATE_FREQUENCY,
@@ -34,6 +39,7 @@ import {
   type GatewayPayment,
 } from "./common";
 import { evaluateEntitlement } from "./entitlement";
+import { docMode, sameMode, type PaymentMode } from "./mode";
 import type {
   DenyReason,
   EntitlementDoc,
@@ -71,6 +77,18 @@ export function renewalId(uid: string, cycleExpiresAt: number): string {
   return `${uid}_${cycleExpiresAt}`;
 }
 
+/** True when AutoPay may run for `d` (its mode is active and enabled). */
+export function autopayRunnable(d: Deps): boolean {
+  return d.autopayEnabled && AUTOPAY_ENABLED[d.mode] && d.mode === d.activeMode;
+}
+
+/** The Razorpay customer of `mode`; the legacy field is TEST only. */
+export function customerIdFor(user: UserDoc, mode: PaymentMode): string | null {
+  const id = user.razorpayCustomerIds?.[mode];
+  if (id) return id;
+  return mode === "test" ? user.razorpayCustomerId ?? null : null;
+}
+
 function isActive(ent: EntitlementDoc | null, now: number): boolean {
   return ent !== null && ent.status === "active" && now < ent.expiresAt;
 }
@@ -104,11 +122,15 @@ export async function createMandateOrder(
   currency: string;
   keyId: string;
 }> {
+  if (!autopayRunnable(d)) {
+    // LIVE launch: one-time payments only (owner decision D3).
+    throw new ServiceError("failed-precondition", "autopay_disabled");
+  }
   const now = d.now();
   const user = await d.store.runTransaction(async (tx) => {
     const { user } = await requireActiveSession(tx, uid, sessionId);
-    const ent = await tx.get<EntitlementDoc>(C.entitlements, uid);
-    const mandate = await tx.get<MandateDoc>(C.mandates, uid);
+    const ent = sameMode(await tx.get<EntitlementDoc>(C.entitlements, uid), d.mode);
+    const mandate = sameMode(await tx.get<MandateDoc>(C.mandates, uid), d.mode);
     if (isActive(ent, now)) {
       // Paying now would charge for time the driver already has.
       throw new ServiceError("failed-precondition", "already_active");
@@ -123,8 +145,9 @@ export async function createMandateOrder(
   const email = typeof profile.email === "string" && profile.email ? profile.email : null;
   const rawName = typeof profile.name === "string" ? profile.name.trim() : "";
   const name = rawName.length >= 3 ? rawName.slice(0, 50) : "ShyBlack driver";
+  // Never a customer id of the other mode (they do not exist there).
   const customerId =
-    user.razorpayCustomerId ?? (await d.gateway.createCustomer({ name, email })).id;
+    customerIdFor(user, d.mode) ?? (await d.gateway.createCustomer({ name, email })).id;
 
   const order = await d.gateway.createMandateOrder({
     amount: PRICE_PAISE,
@@ -142,7 +165,13 @@ export async function createMandateOrder(
 
   await d.store.runTransaction(async (tx) => {
     const u = (await tx.get<UserDoc>(C.users, uid)) ?? emptyUser();
+    const previous = await tx.get<MandateDoc>(C.mandates, uid);
+    if (previous && docMode(previous) !== d.mode) {
+      // Keep the other mode's mandate for auditing before it is replaced.
+      audit(tx, d, { type: "mandate_replaced_other_mode", uid, previous });
+    }
     tx.set(C.payments, order.id, {
+      mode: d.mode,
       uid,
       orderId: order.id,
       kind: "mandate_auth",
@@ -162,10 +191,11 @@ export async function createMandateOrder(
     } satisfies PaymentDoc);
     tx.set(C.users, uid, {
       ...u,
-      razorpayCustomerId: customerId,
+      razorpayCustomerIds: { ...u.razorpayCustomerIds, [d.mode]: customerId },
       lastPayment: { orderId: order.id, status: "created", updatedAt: now },
     } satisfies UserDoc);
     tx.set(C.mandates, uid, {
+      mode: d.mode,
       uid,
       customerId,
       authOrderId: order.id,
@@ -201,7 +231,7 @@ export function linkMandateToken(
   now: number,
 ): void {
   const tokenId = payment.token_id;
-  if (!tokenId || mandate.tokenId) return;
+  if (!tokenId || mandate.tokenId || docMode(mandate) !== d.mode) return;
   if (mandate.authOrderId !== orderId) {
     audit(tx, d, { type: "mandate_token_for_stale_order", uid: mandate.uid, orderId, tokenId });
     return;
@@ -217,7 +247,7 @@ export function linkMandateToken(
     contact: payment.contact ?? mandate.contact,
     updatedAt: now,
   } satisfies MandateDoc);
-  tx.set(C.mandateTokens, tokenId, { uid: mandate.uid, customerId: mandate.customerId });
+  tx.set(C.mandateTokens, tokenId, { uid: mandate.uid, customerId: mandate.customerId, mode: d.mode });
   audit(tx, d, { type: "mandate_token_linked", uid: mandate.uid, tokenId, status });
 }
 
@@ -241,6 +271,7 @@ export async function applyTokenEvent(
   }
   const mandate = await tx.get<MandateDoc>(C.mandates, link.uid);
   if (!mandate || mandate.tokenId !== tokenId) return "stale_token";
+  if (docMode(mandate) !== d.mode) return "mode_mismatch";
   const status = nextMandateStatus(mandate.status, ev);
   if (status !== mandate.status) {
     tx.set(C.mandates, link.uid, {
@@ -265,14 +296,16 @@ export async function applyTokenEvent(
 async function startRenewal(d: Deps, uid: string): Promise<string> {
   const now = d.now();
   const claim = await d.store.runTransaction(async (tx) => {
-    const mandate = await tx.get<MandateDoc>(C.mandates, uid);
-    const ent = await tx.get<EntitlementDoc>(C.entitlements, uid);
+    // Never a mandate or entitlement of the other Razorpay mode.
+    const mandate = sameMode(await tx.get<MandateDoc>(C.mandates, uid), d.mode);
+    const ent = sameMode(await tx.get<EntitlementDoc>(C.entitlements, uid), d.mode);
     if (!mandate || mandate.status !== "active" || !mandate.tokenId) return null;
     if (!ent || !isActive(ent, now)) return null; // nothing to continue
     if (now >= mandate.expireAt) return null;
     const id = renewalId(uid, ent.expiresAt);
     if (await tx.get<RenewalDoc>(C.renewals, id)) return null; // one per period
     const r: RenewalDoc = {
+      mode: d.mode,
       uid,
       customerId: mandate.customerId,
       tokenId: mandate.tokenId,
@@ -315,6 +348,7 @@ async function startRenewal(d: Deps, uid: string): Promise<string> {
     const r = await tx.get<RenewalDoc>(C.renewals, claim.id);
     if (!r) return;
     tx.set(C.payments, order.id, {
+      mode: d.mode,
       uid,
       orderId: order.id,
       kind: "autopay_renewal",
@@ -354,8 +388,9 @@ async function submitDebit(d: Deps, id: string): Promise<string> {
   const claim = await d.store.runTransaction(async (tx) => {
     const r = await tx.get<RenewalDoc>(C.renewals, id);
     if (!r || r.status !== "notified" || r.earliestDebitAt === null || !r.orderId) return null;
-    const mandate = await tx.get<MandateDoc>(C.mandates, r.uid);
-    const ent = await tx.get<EntitlementDoc>(C.entitlements, r.uid);
+    if (docMode(r) !== d.mode) return null; // never debit with the other mode's keys
+    const mandate = sameMode(await tx.get<MandateDoc>(C.mandates, r.uid), d.mode);
+    const ent = sameMode(await tx.get<EntitlementDoc>(C.entitlements, r.uid), d.mode);
     if (now < r.earliestDebitAt || now < r.cycleExpiresAt) return null; // not yet
     let skip: string | null = null;
     if (!mandate || mandate.tokenId !== r.tokenId || mandate.status !== "active") {
@@ -426,16 +461,20 @@ async function markRenewal(
 /** Scheduled every few minutes. Each step is idempotent and claim-based. */
 export async function runAutopayRenewals(
   d: Deps,
-): Promise<{ notificationsRequested: number; debitsSubmitted: number }> {
+): Promise<{ notificationsRequested: number; debitsSubmitted: number; disabled: boolean }> {
   let notificationsRequested = 0;
   let debitsSubmitted = 0;
+  if (!autopayRunnable(d)) {
+    // LIVE launch: no pre-debit notifications and no debits at all.
+    return { notificationsRequested, debitsSubmitted, disabled: true };
+  }
   for (const uid of await d.store.listIdsWhere(C.mandates, "status", "active")) {
     if ((await startRenewal(d, uid)) === "notification_requested") notificationsRequested++;
   }
   for (const id of await d.store.listIdsWhere(C.renewals, "status", "notified")) {
     if ((await submitDebit(d, id)) === "debit_submitted") debitsSubmitted++;
   }
-  return { notificationsRequested, debitsSubmitted };
+  return { notificationsRequested, debitsSubmitted, disabled: false };
 }
 
 /** order.notification.delivered / .failed webhooks. */
@@ -447,6 +486,7 @@ export async function applyNotificationEvent(
   reason: string | null,
 ): Promise<string | null> {
   const pay = await tx.get<PaymentDoc>(C.payments, orderId);
+  if (pay && docMode(pay) !== d.mode) return "mode_mismatch";
   if (!pay || pay.kind !== "autopay_renewal" || !pay.renewalId) return null;
   const r = await tx.get<RenewalDoc>(C.renewals, pay.renewalId);
   if (!r) return null;
@@ -485,7 +525,8 @@ export async function cancelMandate(
 ): Promise<{ status: MandateStatus; debitInProgress: boolean }> {
   const m = await d.store.runTransaction(async (tx) => {
     await requireActiveSession(tx, uid, sessionId);
-    return tx.get<MandateDoc>(C.mandates, uid);
+    // A mandate of the other mode is never sent to this mode's API.
+    return sameMode(await tx.get<MandateDoc>(C.mandates, uid), d.mode);
   });
   if (!m || m.status === "cancelled" || m.status === "rejected") {
     throw new ServiceError("failed-precondition", "no_active_mandate");
@@ -503,7 +544,7 @@ export async function cancelMandate(
   }
   const now = d.now();
   return d.store.runTransaction(async (tx) => {
-    const mandate = await tx.get<MandateDoc>(C.mandates, uid);
+    const mandate = sameMode(await tx.get<MandateDoc>(C.mandates, uid), d.mode);
     const r = mandate?.lastRenewalId
       ? await tx.get<RenewalDoc>(C.renewals, mandate.lastRenewalId)
       : null;
@@ -562,6 +603,8 @@ export interface SubscriptionStatus {
   priceInr: number;
   /** True while the backend uses Razorpay test keys (no real money). */
   testMode: boolean;
+  /** UPI AutoPay can be set up (false in LIVE at launch). */
+  autopayAvailable: boolean;
   /** Most recent payment attempts, newest first (no ids or payment details). */
   history: PaymentHistoryItem[];
 }
@@ -578,13 +621,18 @@ export interface PaymentHistoryItem {
 
 export const HISTORY_LIMIT = 10;
 
-async function paymentHistory(d: Deps, uid: string): Promise<PaymentHistoryItem[]> {
+async function paymentHistory(
+  d: Deps,
+  uid: string,
+  mode: PaymentMode,
+): Promise<PaymentHistoryItem[]> {
   const ids = await d.store.listIdsWhere(C.payments, "uid", uid);
   const docs = await d.store.runTransaction(async (tx) => {
     const out: PaymentDoc[] = [];
     for (const id of ids) {
       const doc = await tx.get<PaymentDoc>(C.payments, id);
-      if (doc && doc.uid === uid) out.push(doc);
+      // TEST records stay in Firestore but are not shown as LIVE payments.
+      if (doc && doc.uid === uid && docMode(doc) === mode) out.push(doc);
     }
     return out;
   });
@@ -615,10 +663,11 @@ export async function getSubscriptionStatus(
   const { user, session, ent, mandate, renewal } = await d.store.runTransaction(async (tx) => {
     const user = await tx.get<UserDoc>(C.users, uid);
     const session = sid ? await tx.get<SessionDoc>(C.sessions, sid) : null;
-    const ent = await tx.get<EntitlementDoc>(C.entitlements, uid);
-    const mandate = await tx.get<MandateDoc>(C.mandates, uid);
+    // Only records of the active mode are shown or counted.
+    const ent = sameMode(await tx.get<EntitlementDoc>(C.entitlements, uid), d.activeMode);
+    const mandate = sameMode(await tx.get<MandateDoc>(C.mandates, uid), d.activeMode);
     const renewal = mandate?.lastRenewalId
-      ? await tx.get<RenewalDoc>(C.renewals, mandate.lastRenewalId)
+      ? sameMode(await tx.get<RenewalDoc>(C.renewals, mandate.lastRenewalId), d.activeMode)
       : null;
     return { user, session, ent, mandate, renewal };
   });
@@ -635,7 +684,8 @@ export async function getSubscriptionStatus(
     renewal: null,
     manualPayment: { allowed: false, blockedReason: "session", autopayDebitPending: false },
     priceInr: PRICE_PAISE / 100,
-    testMode: d.keyId.startsWith("rzp_test_"),
+    testMode: d.activeMode === "test",
+    autopayAvailable: autopayRunnable(d),
     history: [],
   };
   // A revoked or foreign session sees nothing about the account.
@@ -674,6 +724,6 @@ export async function getSubscriptionStatus(
       blockedReason: active ? "already_active" : null,
       autopayDebitPending: debitPending,
     },
-    history: await paymentHistory(d, uid),
+    history: await paymentHistory(d, uid, d.activeMode),
   };
 }

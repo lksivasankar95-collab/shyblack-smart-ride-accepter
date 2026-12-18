@@ -1,8 +1,11 @@
 # ShyBlack subscription backend — API and Firestore schema
 
 Firebase Cloud Functions (2nd gen, TypeScript), region **asia-south1**, project
-`shyblack-trading-intelli-3ce5b`. Source: `functions/src/`. **Razorpay TEST MODE only**:
-`deps()` refuses any key id that does not start with `rzp_test_`.
+`shyblack-trading-intelli-3ce5b`. Source: `functions/src/`. **Razorpay mode is chosen by the
+`PAYMENT_MODE` param (`test` default, or `live`)**; each mode has its own secrets and webhook
+endpoint (`razorpayWebhook` = TEST, `razorpayWebhookLive` = LIVE), and every record is tagged
+with its `mode`. See `reports/RAZORPAY_LIVE/PHASE3_IMPLEMENTATION.md` (2026-12-18). The
+original "TEST MODE only" `requireTestKey()` guard was replaced by `checkModeCredentials()`.
 
 ## Callable functions (Firebase Auth required)
 

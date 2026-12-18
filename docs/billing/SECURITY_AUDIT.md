@@ -32,8 +32,9 @@ independent audit.
    call the callables from outside the app. Every operation is still per-uid and server-
    validated, but order creation could be spammed. Recommend Play Integrity App Check
    before going live.
-2. **Firestore rules were not run in the emulator** in this session. Verify with the
-   Firestore emulator or the Rules Playground before deploying.
+2. ~~**Firestore rules were not run in the emulator** in this session.~~ **Resolved
+   2026-12-18:** `firestore-rules-test/` runs the rules in the Firestore emulator
+   (EMULATOR 11/11 pass; see `reports/RAZORPAY_LIVE/PHASE3_IMPLEMENTATION.md`).
 3. **The AutoPay flow has only been tested against a fake gateway.** Real Razorpay
    behaviour of the decoupled flow (`notification.payment_after`, notification event names,
    daily-cycle rule, debit timing) needs a Test Mode end-to-end run after deployment.

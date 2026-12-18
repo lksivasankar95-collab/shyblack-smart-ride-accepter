@@ -118,13 +118,17 @@ class _StatusBody extends ConsumerWidget {
           const SizedBox(height: 12),
           _FlowBanner(flow: flow),
         ],
-        const SizedBox(height: 18),
-        const SectionHeader(
-          title: 'UPI AutoPay',
-          subtitle: '₹69 per 24-hour period, cancel anytime',
-        ),
-        const SizedBox(height: 10),
-        _AutoPayCard(status: s, busy: flow.busy),
+        // Hidden while the server has AutoPay off (LIVE launch), unless a
+        // mandate of the current mode still exists and may need cancelling.
+        if (s.autopayAvailable || s.mandate != null) ...[
+          const SizedBox(height: 18),
+          const SectionHeader(
+            title: 'UPI AutoPay',
+            subtitle: '₹69 per 24-hour period, cancel anytime',
+          ),
+          const SizedBox(height: 10),
+          _AutoPayCard(status: s, busy: flow.busy),
+        ],
         const SizedBox(height: 18),
         const SectionHeader(
           title: 'Pay once',

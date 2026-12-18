@@ -23,6 +23,17 @@ export const MANDATE_MAX_AMOUNT_PAISE = PRICE_PAISE; // never above the price
 export const MANDATE_VALIDITY_MS = 365 * 24 * 60 * 60 * 1000;
 export const PDN_MIN_NOTICE_MS = 24 * 60 * 60 * 1000;
 
+/**
+ * Whether UPI AutoPay may be set up and renewals run, per Razorpay mode.
+ * LIVE stays off at launch (owner decision D3, 2026-12-18) until Razorpay
+ * confirms live UPI AutoPay eligibility for a daily ₹69 mandate and the
+ * end-to-end tests pass. Turning it on is a code change, reviewed and tested.
+ */
+export const AUTOPAY_ENABLED: Readonly<Record<"test" | "live", boolean>> = {
+  test: true,
+  live: false,
+};
+
 /** Firestore collection names. */
 export const C = {
   users: "users",

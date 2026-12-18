@@ -72,6 +72,9 @@ beforeEach(() => {
         return { status: "cancellation_initiated" };
       },
     },
+    mode: "test",
+    activeMode: "test",
+    autopayEnabled: true,
     keyId: "rzp_test_key",
     keySecret: KEY_SECRET,
     webhookSecret: WEBHOOK_SECRET,

@@ -26,6 +26,7 @@ import {
   type Deps,
   type GatewayPayment,
 } from "./common";
+import { docMode, sameMode } from "./mode";
 import { checkWebhookSignature, verifyCheckoutSignature } from "./signatures";
 import type { Tx } from "./store";
 import { signEntitlementToken } from "./token";
@@ -130,11 +131,16 @@ export async function createOrder(
   keyId: string;
 }> {
   const now = d.now();
+  if (d.mode !== d.activeMode) {
+    // Only the active mode sells access (never a TEST order in LIVE).
+    throw new ServiceError("failed-precondition", "payment_mode_inactive");
+  }
   // Revoked or foreign sessions cannot start a purchase.
   await d.store.runTransaction(async (tx) => {
     await requireActiveSession(tx, uid, sessionId);
-    const ent = await tx.get<EntitlementDoc>(C.entitlements, uid);
-    const mandate = await tx.get<MandateDoc>(C.mandates, uid);
+    // Records of the other Razorpay mode never block or count here.
+    const ent = sameMode(await tx.get<EntitlementDoc>(C.entitlements, uid), d.mode);
+    const mandate = sameMode(await tx.get<MandateDoc>(C.mandates, uid), d.mode);
     const renewal = mandate?.lastRenewalId
       ? await tx.get<RenewalDoc>(C.renewals, mandate.lastRenewalId)
       : null;
@@ -158,6 +164,7 @@ export async function createOrder(
   await d.store.runTransaction(async (tx) => {
     const user = (await tx.get<UserDoc>(C.users, uid)) ?? emptyUser();
     tx.set(C.payments, order.id, {
+      mode: d.mode,
       uid,
       orderId: order.id,
       kind: "one_time",
@@ -206,12 +213,19 @@ async function applyCapturedPayment(
     audit(tx, d, { type: "capture_unknown_order", orderId, paymentId: payment.id, source });
     return { granted: false, reason: "unknown_order" };
   }
+  if (docMode(doc) !== d.mode) {
+    // An order of the other Razorpay mode: never processed with these keys.
+    audit(tx, d, { type: "capture_mode_mismatch", uid: doc.uid, orderId, paymentId: payment.id, source, mode: d.mode });
+    return { granted: false, reason: "mode_mismatch" };
+  }
   // All reads first (Firestore transactions forbid reads after writes).
-  const ent = await tx.get<EntitlementDoc>(C.entitlements, doc.uid);
+  const storedEnt = await tx.get<EntitlementDoc>(C.entitlements, doc.uid);
+  // An entitlement of the other mode never continues into this one.
+  const ent = sameMode(storedEnt, d.mode);
   const user = (await tx.get<UserDoc>(C.users, doc.uid)) ?? emptyUser();
   const kind = doc.kind ?? "one_time";
   const mandate = kind === "mandate_auth"
-    ? await tx.get<MandateDoc>(C.mandates, doc.uid) : null;
+    ? sameMode(await tx.get<MandateDoc>(C.mandates, doc.uid), d.mode) : null;
   const tokenEvent = mandate && payment.token_id
     ? await tx.get<TokenEventDoc>(C.tokenEvents, payment.token_id) : null;
   const renewal = kind === "autopay_renewal" && doc.renewalId
@@ -252,6 +266,19 @@ async function applyCapturedPayment(
     audit(tx, d, { type: "capture_rejected_amount", uid: doc.uid, orderId, paymentId: payment.id, source });
     return { granted: false, reason: "amount_mismatch" };
   }
+  if (d.mode !== d.activeMode) {
+    // A real capture of an inactive mode (e.g. a late TEST payment after the
+    // LIVE cutover): recorded, but it never grants access.
+    tx.set(C.payments, orderId, {
+      ...doc,
+      status: "captured",
+      paymentId: payment.id,
+      updatedAt: now,
+      note: "captured_in_inactive_mode",
+    } satisfies PaymentDoc);
+    audit(tx, d, { type: "capture_inactive_mode", uid: doc.uid, orderId, paymentId: payment.id, source, mode: d.mode });
+    return { granted: false, reason: "inactive_mode" };
+  }
 
   const period = nextPeriod(ent, now);
   tx.set(C.payments, orderId, {
@@ -263,7 +290,12 @@ async function applyCapturedPayment(
     periodEnd: period.end,
     updatedAt: now,
   } satisfies PaymentDoc);
+  if (storedEnt && !ent) {
+    // Replacing the other mode's entitlement: keep a copy for auditing.
+    audit(tx, d, { type: "entitlement_replaced_other_mode", uid: doc.uid, previous: storedEnt });
+  }
   tx.set(C.entitlements, doc.uid, {
+    mode: d.mode,
     uid: doc.uid,
     status: "active",
     activatedAt: period.continuing && ent ? ent.activatedAt : period.start,
@@ -304,7 +336,7 @@ async function setPaymentStatus(
   extra: Partial<PaymentDoc> = {},
 ): Promise<PaymentDoc | null> {
   const doc = await tx.get<PaymentDoc>(C.payments, orderId);
-  if (!doc) return null;
+  if (!doc || docMode(doc) !== d.mode) return null;
   const user = (await tx.get<UserDoc>(C.users, doc.uid)) ?? emptyUser();
   if (doc.status === "captured" && (status === "pending" || status === "failed")) {
     return doc; // never downgrade a captured payment from a late event
@@ -337,11 +369,12 @@ async function applyFailedPayment(
 ): Promise<string> {
   const doc = await tx.get<PaymentDoc>(C.payments, orderId);
   if (!doc) return "unknown_order";
+  if (docMode(doc) !== d.mode) return "mode_mismatch";
   const kind = doc.kind ?? "one_time";
   const renewal = kind === "autopay_renewal" && doc.renewalId
     ? await tx.get<RenewalDoc>(C.renewals, doc.renewalId) : null;
   const mandate = kind === "mandate_auth"
-    ? await tx.get<MandateDoc>(C.mandates, doc.uid) : null;
+    ? sameMode(await tx.get<MandateDoc>(C.mandates, doc.uid), d.mode) : null;
   await setPaymentStatus(tx, d, orderId, "failed", pay.id);
   const now = d.now();
   const reason = (pay.error_description ?? "payment_failed").slice(0, 200);
@@ -381,6 +414,11 @@ export async function verifyCheckout(
   });
   if (!pre || pre.uid !== uid) {
     throw new ServiceError("not-found", "order_not_found");
+  }
+  if (docMode(pre) !== d.mode || d.mode !== d.activeMode) {
+    // e.g. a TEST order retried after the LIVE cutover: never checked with
+    // the other mode's key secret, never granted.
+    throw new ServiceError("failed-precondition", "order_mode_mismatch");
   }
   if (!verifyCheckoutSignature(orderId, input.paymentId, input.signature, d.keySecret)) {
     await d.store.runTransaction(async (tx) => {
@@ -528,6 +566,7 @@ async function markRefundFailed(
 ): Promise<string> {
   const doc = await tx.get<PaymentDoc>(C.payments, orderId);
   if (!doc || doc.paymentId !== paymentId) return "unknown_payment";
+  if (docMode(doc) !== d.mode) return "mode_mismatch";
   tx.set(C.payments, orderId, { ...doc, refundFailedAt: d.now(), updatedAt: d.now() });
   audit(tx, d, { type: "refund_failed_review", uid: doc.uid, orderId, paymentId });
   return "refund_failed_review";
@@ -546,7 +585,9 @@ async function revokePaymentPeriod(
 ): Promise<string> {
   const doc = await tx.get<PaymentDoc>(C.payments, orderId);
   if (!doc || doc.paymentId !== paymentId) return "unknown_payment";
-  const ent = await tx.get<EntitlementDoc>(C.entitlements, doc.uid);
+  if (docMode(doc) !== d.mode) return "mode_mismatch";
+  // Only the entitlement of the payment's own mode can lose time.
+  const ent = sameMode(await tx.get<EntitlementDoc>(C.entitlements, doc.uid), d.mode);
   const user = (await tx.get<UserDoc>(C.users, doc.uid)) ?? emptyUser();
   const now = d.now();
   if (doc.status === status) return "already_" + status;
@@ -609,7 +650,9 @@ export async function getEntitlement(
   const { user, session, ent } = await d.store.runTransaction(async (tx) => ({
     user: await tx.get<UserDoc>(C.users, uid),
     session: sid ? await tx.get<SessionDoc>(C.sessions, sid) : null,
-    ent: await tx.get<EntitlementDoc>(C.entitlements, uid),
+    // Only the active mode's entitlement counts: a TEST entitlement never
+    // grants LIVE access (and the reverse).
+    ent: sameMode(await tx.get<EntitlementDoc>(C.entitlements, uid), d.activeMode),
   }));
   const decision = evaluateEntitlement(uid, sid, user, session, ent, now);
   const subscription = {

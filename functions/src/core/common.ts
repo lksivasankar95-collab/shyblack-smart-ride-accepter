@@ -1,4 +1,5 @@
 import { C } from "./config";
+import type { PaymentMode } from "./mode";
 import type { SessionDoc, UserDoc } from "./model";
 import type { Store, Tx } from "./store";
 
@@ -17,7 +18,7 @@ export interface GatewayPayment {
   error_description?: string | null;
 }
 
-/** The subset of the Razorpay API the backend uses (TEST MODE keys only). */
+/** The subset of the Razorpay API the backend uses (one mode's keys). */
 export interface PaymentGateway {
   /** One-time order, auto-captured. */
   createOrder(input: {
@@ -69,7 +70,17 @@ export interface PaymentGateway {
 
 export interface Deps {
   store: Store;
+  /** Razorpay API bound to the credentials of `mode`. */
   gateway: PaymentGateway;
+  /**
+   * The Razorpay mode of these credentials: of the webhook endpoint that was
+   * called, or the active mode for callables and schedulers.
+   */
+  mode: PaymentMode;
+  /** The deployment's active mode (PAYMENT_MODE). Only it grants access. */
+  activeMode: PaymentMode;
+  /** UPI AutoPay set-up and renewals allowed (AUTOPAY_ENABLED[mode]). */
+  autopayEnabled: boolean;
   keyId: string;
   keySecret: string;
   webhookSecret: string;

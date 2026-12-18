@@ -37,6 +37,7 @@ class SubscriptionStatus {
     required this.autopayDebitPending,
     required this.priceInr,
     this.testMode = false,
+    this.autopayAvailable = false,
     this.history = const [],
   });
 
@@ -80,6 +81,8 @@ class SubscriptionStatus {
       autopayDebitPending: manual['autopayDebitPending'] == true,
       priceInr: _int(map['priceInr']) ?? 69,
       testMode: map['testMode'] == true,
+      // Absent (older backend) or false: AutoPay set-up stays hidden.
+      autopayAvailable: map['autopayAvailable'] == true,
       history: [
         for (final h
             in (map['history'] is List ? map['history'] as List : const []))
@@ -119,6 +122,9 @@ class SubscriptionStatus {
   final int priceInr;
   final bool testMode;
 
+  /// Whether the server allows UPI AutoPay set-up (off in LIVE at launch).
+  final bool autopayAvailable;
+
   /// Recent payment attempts from the server, newest first.
   final List<PaymentHistoryItem> history;
 
@@ -132,6 +138,7 @@ class SubscriptionStatus {
           mandate!.status == 'authorizing');
 
   bool get canSetUpAutoPay =>
+      autopayAvailable &&
       !entitled &&
       (mandate == null ||
           mandate!.status == 'cancelled' ||
@@ -204,7 +211,7 @@ class CheckoutOrder {
   final int amountPaise;
   final String currency;
 
-  /// Public Razorpay key id (test mode). Never the key secret.
+  /// Public Razorpay key id of the server's active mode. Never the key secret.
   final String keyId;
 
   /// Set for UPI AutoPay mandate orders.

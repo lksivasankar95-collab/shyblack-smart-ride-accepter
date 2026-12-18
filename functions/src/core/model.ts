@@ -1,9 +1,18 @@
-/** Firestore document shapes. All times are server ms since epoch. */
+/**
+ * Firestore document shapes. All times are server ms since epoch.
+ *
+ * `mode`: the Razorpay mode the record belongs to. Written on every new
+ * payment, entitlement, mandate and renewal; absent on records written before
+ * 2026-12-18, which are all TEST (see mode.ts).
+ */
+import type { PaymentMode } from "./mode";
 
 export interface UserDoc {
   activeSessionId: string | null;
-  /** Razorpay customer (needed for UPI AutoPay mandates). */
+  /** Legacy TEST-mode Razorpay customer (before per-mode ids existed). */
   razorpayCustomerId?: string | null;
+  /** Razorpay customer per mode (needed for UPI AutoPay mandates). */
+  razorpayCustomerIds?: Partial<Record<PaymentMode, string>>;
   sessionStartedAt: number | null;
   lastPayment: { orderId: string; status: PaymentStatus; updatedAt: number } | null;
 }
@@ -28,6 +37,7 @@ export type PaymentStatus =
 export type PaymentKind = "one_time" | "mandate_auth" | "autopay_renewal";
 
 export interface PaymentDoc {
+  mode?: PaymentMode;
   uid: string;
   orderId: string;
   kind?: PaymentKind;
@@ -54,6 +64,7 @@ export interface PaymentDoc {
 export type EntitlementStatus = "active" | "expired" | "revoked";
 
 export interface EntitlementDoc {
+  mode?: PaymentMode;
   uid: string;
   status: EntitlementStatus;
   activatedAt: number;
@@ -82,6 +93,7 @@ export type MandateStatus =
   | "cancelled";
 
 export interface MandateDoc {
+  mode?: PaymentMode;
   uid: string;
   customerId: string;
   authOrderId: string;
@@ -113,6 +125,7 @@ export type RenewalStatus =
   | "skipped"; // already renewed manually, or mandate no longer active
 
 export interface RenewalDoc {
+  mode?: PaymentMode;
   uid: string;
   customerId: string;
   tokenId: string;
