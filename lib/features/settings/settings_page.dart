@@ -17,6 +17,7 @@ import '../platform_rules/platform_rules_page.dart';
 import '../subscription/auto_accept_state.dart';
 import '../subscription/entitlement_bridge.dart';
 import '../subscription/subscription_page.dart';
+import '../subscription/subscription_controller.dart';
 import '../upi_safety/upi_safety_page.dart';
 import 'accept_delay_tile.dart';
 import '../../core/compliance.dart';
@@ -289,6 +290,16 @@ class SettingsPage extends ConsumerWidget {
                         // Turning ON needs a server-verified subscription,
                         // as checked by the native gate that also guards
                         // every tap. Turning OFF is always allowed.
+                        // 2026-12-17: the signed token lives 60 s and is
+                        // renewed in the background only while auto accept
+                        // is ON, so fetch a fresh one before checking
+                        // ("paid but not synced"). A failed fetch leaves
+                        // the gate as it was (fail closed).
+                        try {
+                          await ref
+                              .read(subscriptionStatusProvider.notifier)
+                              .refresh();
+                        } catch (_) {}
                         final entitlement = await ref
                             .read(entitlementBridgeProvider)
                             .getStatus();

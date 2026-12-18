@@ -104,6 +104,12 @@ tasks.configureEach {
                     "SHYBLACK_KEY_ALIAS, SHYBLACK_KEYSTORE_PASSWORD, and " +
                     "SHYBLACK_KEY_PASSWORD in the authorized build environment."
             }
+            // 2026-12-17: a release built without this key refuses every
+            // server-signed subscription token ("paid but not synced").
+            check(entitlementPublicKey.isNotEmpty()) {
+                "SHYBLACK_ENTITLEMENT_PUBLIC_KEY is not set: this release could " +
+                    "never verify a paid subscription. Set it in the build environment."
+            }
         }
     }
 }
