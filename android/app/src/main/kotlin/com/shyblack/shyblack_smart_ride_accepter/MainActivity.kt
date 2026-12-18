@@ -270,6 +270,44 @@ class MainActivity : FlutterActivity() {
                 }
             }
 
+            // Official website / Telegram, opened in the external browser.
+            // Only the ShyBlack site and t.me links are allowed.
+            "openOfficialLink" -> {
+                val url = call.argument<String>("url")
+                val allowed = url != null && (
+                    url.startsWith("https://shyblack-trading-intelli-3ce5b.web.app/") ||
+                        url.startsWith("https://t.me/")
+                    )
+                if (!allowed) {
+                    result.error("bad_url", "only official ShyBlack links", null)
+                } else {
+                    try {
+                        startActivity(
+                            Intent(Intent.ACTION_VIEW, android.net.Uri.parse(url))
+                                .addCategory(Intent.CATEGORY_BROWSABLE)
+                                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+                        )
+                        result.success(true)
+                    } catch (_: android.content.ActivityNotFoundException) {
+                        result.success(false)
+                    }
+                }
+            }
+
+            "getAppVersion" -> {
+                val info = try {
+                    packageManager.getPackageInfo(packageName, 0)
+                } catch (_: Exception) {
+                    null
+                }
+                result.success(
+                    mapOf(
+                        "versionName" to info?.versionName,
+                        "versionCode" to info?.longVersionCode,
+                    ),
+                )
+            }
+
             "getAcceptDelayMs" -> result.success(store.acceptDelayMs())
 
             // Owner request 2026-12-17: own minimum fare / pickup km per platform.

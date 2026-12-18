@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Features – Ride Offer Detection, Fare and Pickup Filters | ShyBlack</title>
+<meta name="description" content="On-device ride offer detection for Rapido, Uber and Ola driver apps, minimum fare and pickup distance filters per platform, and local offer history.">
+<link rel="canonical" href="https://shyblack-trading-intelli-3ce5b.web.app/features">
+<meta name="robots" content="index, follow">
+<meta name="theme-color" content="#050706">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="ShyBlack">
+<meta property="og:title" content="Features – Ride Offer Detection, Fare and Pickup Filters | ShyBlack">
+<meta property="og:description" content="On-device ride offer detection for Rapido, Uber and Ola driver apps, minimum fare and pickup distance filters per platform, and local offer history.">
+<meta property="og:url" content="https://shyblack-trading-intelli-3ce5b.web.app/features">
+<meta property="og:image" content="https://shyblack-trading-intelli-3ce5b.web.app/assets/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="ShyBlack Smart Ride Accepter: smarter ride offer filtering for Android">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/assets/site.css">
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"SoftwareApplication","name":"ShyBlack Smart Ride Accepter","operatingSystem":"Android 9 or later","applicationCategory":"UtilitiesApplication","description":"On-device ride offer detection and fare filtering assistant for drivers on Android.","url":"https://shyblack-trading-intelli-3ce5b.web.app/","downloadUrl":"https://shyblack-trading-intelli-3ce5b.web.app/download/latest.apk","softwareVersion":"1.0.37","offers":{"@type":"Offer","price":"0","priceCurrency":"INR"},"publisher":{"@type":"Organization","name":"ShyBlack"}}</script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="site-header">
+  <div class="wrap nav">
+    <a class="brand" href="/" aria-label="ShyBlack home"><svg width="34" height="34" viewBox="0 0 64 64" aria-hidden="true" focusable="false"><rect width="64" height="64" rx="16" fill="#0d1210" stroke="#39ff14" stroke-width="3"/><path d="M44 18H27a8 8 0 0 0 0 16h10a7 7 0 0 1 0 14H19" fill="none" stroke="#39ff14" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/></svg><span>SHY<b>BLACK</b></span></a>
+    <button class="nav-toggle" type="button" aria-expanded="false" aria-controls="menu">Menu</button>
+    <ul class="menu" id="menu"><li><a href="/">Home</a></li><li><a href="/features" aria-current="page">Features</a></li><li><a href="/how-it-works">How it works</a></li><li><a href="/faq">FAQ</a></li><li><a href="/privacy">Privacy</a></li><li><a href="/contact">Support</a></li><li><a class="cta-link" href="/download">Download APK</a></li></ul>
+  </div>
+</header>
+<main id="main">
+
+<section class="page-hero"><div class="wrap">
+  <p class="eyebrow">Features</p>
+  <h1>Everything ShyBlack does, <span class="accent">and what it doesn't</span></h1>
+  <p class="lead">A ride offer detector and filtering assistant for drivers on Android. Here is exactly what the current release can do.</p>
+</div></section>
+<section aria-labelledby="f1"><div class="wrap">
+  <h2 id="f1">On-device ride offer detection</h2>
+  <p>ShyBlack's Accessibility service reads the text of the ride offer card shown by a supported driver app. When the text is not readable that way, it takes a screenshot and reads it with Google ML Kit text recognition, which runs entirely on the phone. A foreground notification shows while monitoring is on.</p>
+  <div class="grid">
+    <div class="card"><h3>Rapido, Uber, Ola</h3><p>Fare and pickup distance are read and filtered.</p></div>
+    <div class="card"><h3>Porter, Namma Yatri, inDrive</h3><p>Experimental and not yet tested on real offers: the app only tries to record their offer screens. No filtering or actions.</p></div>
+    <div class="card"><h3>Works in the background</h3><p>Monitoring keeps running while the driver app is on screen and restarts after a phone reboot or app update.</p></div>
+  </div>
+</div></section>
+<section aria-labelledby="f2"><div class="wrap">
+  <h2 id="f2">Fare filtering with a configurable minimum fare</h2>
+  <p>Set the lowest fare you accept. Offers below it are marked <em>ignored</em>; offers at or above it are marked <em>eligible</em>. You can keep one minimum for all apps or set a different one for each driver app.</p>
+  <h2 id="f3">Pickup distance filtering</h2>
+  <p>Set the farthest pickup (up to 50 km) you are willing to drive. This works where the driver app shows the pickup distance on the offer card. An offer whose pickup distance cannot be read is never treated as eligible.</p>
+  <h2 id="f4">Platform-specific settings</h2>
+  <p>Turn each driver app on or off, and give each its own minimum fare and pickup limit under <em>Rules per platform</em>.</p>
+  <h2 id="f5">Offer history and local storage</h2>
+  <p>Detected offers are saved in a database on your phone with fare, distance, platform and the filter decision. History stays on the device; it is not uploaded to ShyBlack.</p>
+</div></section>
+<section aria-labelledby="f6"><div class="wrap">
+  <h2 id="f6">Optional automation (paid, off by default)</h2>
+  <p>The app also includes optional automation for Rapido, Uber and Ola. Each feature is <strong>off by default</strong>, must be switched on by you in Settings, and needs an active ₹69 pass for 24 hours, bought in the app through Razorpay:</p>
+  <ul>
+    <li><strong>Automatic acceptance</strong>: taps the driver app's Accept button for offers that meet your fare and distance limits, after a confirmation dialog when you switch it on, and only after safety checks (the offer must still be on screen, no call in progress, no payment app open).</li>
+    <li><strong>Auto reject</strong>: taps the driver app's own Reject or Skip button on offers that clearly fail your filters.</li>
+    <li><strong>Multi-clicker</strong>: taps points you place yourself, only while that driver app's offer card is on screen.</li>
+  </ul>
+  <p class="notice warn">Automation does not guarantee a ride. The platform decides who gets each trip, offers can be withdrawn, and driver apps may not respond to automated taps. You are responsible for following each platform's driver terms.</p>
+</div></section>
+<section aria-labelledby="lim"><div class="wrap">
+  <h2 id="lim">Honest limitations</h2>
+  <ul>
+    <li>Some offers can be missed or read late, for example when the phone is slow, the screen is off, or a driver app changes its layout.</li>
+    <li>On-screen text recognition can misread numbers; uncertain fares are never treated as eligible.</li>
+    <li>Behaviour can differ between phone brands, Android versions and driver-app versions.</li>
+    <li>ShyBlack does not guarantee rides, bookings or earnings.</li>
+    <li>ShyBlack is not on Google Play; it is installed from this website as an APK.</li>
+  </ul>
+  <p class="notice">ShyBlack is an independent third-party application. It is not affiliated with, endorsed by, or sponsored by Uber, Ola or Rapido.</p>
+</div></section>
+</main>
+<footer class="site-footer">
+  <div class="wrap">
+    <nav aria-label="Footer">
+      <a href="/download">Download</a><a href="/features">Features</a><a href="/how-it-works">How it works</a>
+      <a href="/faq">FAQ</a><a href="/privacy">Privacy Policy</a><a href="/terms">Terms &amp; Conditions</a>
+      <a href="/refund">Refund &amp; Cancellation</a><a href="/contact">Contact &amp; Support</a>
+    </nav>
+    <p class="disclaimer">ShyBlack is an independent third-party application. It is not affiliated with, endorsed by, or sponsored by Uber, Ola or Rapido. Uber, Ola and Rapido are trademarks of their respective owners and are named only to describe compatibility.</p>
+    <p>© 2026 ShyBlack. All rights reserved.</p>
+  </div>
+</footer>
+<script>
+(function(){var b=document.querySelector('.nav-toggle'),m=document.getElementById('menu');
+if(b&&m){b.addEventListener('click',function(){var o=m.classList.toggle('open');b.setAttribute('aria-expanded',o?'true':'false');});}
+
+})();
+</script>
+</body>
+</html>

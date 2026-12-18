@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://shyblack-trading-intelli-3ce5b.web.app/sitemap.xml

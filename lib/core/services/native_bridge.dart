@@ -214,6 +214,47 @@ class NativeBridge {
     }
   }
 
+  /// Official ShyBlack website (Firebase Hosting, deployed 2026-12-18).
+  static const String websiteUrl =
+      'https://shyblack-trading-intelli-3ce5b.web.app/';
+  static const String downloadPageUrl = '${websiteUrl}download';
+  static const String privacyPolicyUrl = '${websiteUrl}privacy';
+  static const String supportUrl = '${websiteUrl}contact';
+
+  /// Opens an official ShyBlack link (website or Telegram) in the external
+  /// browser. Native code refuses any other URL. False when nothing opened.
+  Future<bool> openOfficialLink(String url) async {
+    if (!_isAndroid) return false;
+    try {
+      final opened = await _channel.invokeMethod<bool>('openOfficialLink', {
+        'url': url,
+      });
+      return opened ?? false;
+    } on PlatformException {
+      return false;
+    } on MissingPluginException {
+      return false;
+    }
+  }
+
+  /// Installed version, e.g. `1.0.37 (39)`; null when unavailable.
+  Future<String?> getAppVersion() async {
+    if (!_isAndroid) return null;
+    try {
+      final raw = await _channel.invokeMapMethod<String, Object?>(
+        'getAppVersion',
+      );
+      final name = raw?['versionName'] as String?;
+      if (name == null) return null;
+      final code = raw?['versionCode'];
+      return code == null ? name : '$name ($code)';
+    } on PlatformException {
+      return null;
+    } on MissingPluginException {
+      return null;
+    }
+  }
+
   /// Owner request 2026-12-17: each ride app's own minimum fare and pickup
   /// limit (null = the global setting). Stored natively.
   Future<List<PlatformRuleState>> getPlatformRules() async {

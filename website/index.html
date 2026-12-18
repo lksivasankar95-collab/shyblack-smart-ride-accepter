@@ -1,128 +1,111 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-<meta charset="UTF-8">
+<meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="theme-color" content="#080b0a">
-<title>ShyBlack Smart Ride Accepter</title>
-<meta name="description" content="ShyBlack Smart Ride Accepter — ride offer monitoring and filtering for drivers.">
-<style>
-:root{--bg:#080b0a;--panel:#111815;--green:#39ff14;--muted:#a7b3aa;--line:#26342b}
-*{box-sizing:border-box}
-html{scroll-behavior:smooth}
-body{margin:0;background:var(--bg);color:#f4f8f4;font-family:Arial, sans-serif;line-height:1.65}
-a{color:var(--green)}
-.wrap{width:min(1080px,92%);margin:auto}
-header{padding:22px 0;border-bottom:1px solid var(--line)}
-.brand{font-size:21px;font-weight:800;letter-spacing:.5px}
-.brand span{color:var(--green)}
-.hero{padding:85px 0 65px;text-align:center}
-.tag{color:var(--green);font-weight:700;letter-spacing:2px;font-size:12px}
-h1{font-size:clamp(36px,7vw,64px);line-height:1.1;margin:18px 0}
-h1 span{color:var(--green)}
-.hero p{max-width:700px;margin:20px auto;color:var(--muted);font-size:18px}
-.notice{max-width:760px;margin:28px auto;padding:15px 18px;border:1px solid #52633f;border-radius:12px;color:#d7e6d3;background:#10170f}
-section{padding:48px 0;border-top:1px solid var(--line)}
-h2{font-size:28px;margin:0 0 18px}
-h3{color:var(--green);margin-top:25px}
-p,li{color:#c2ccc5}
-.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:16px}
-.card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:22px}
-.price{font-size:38px;font-weight:800;color:var(--green)}
-.small{font-size:13px;color:var(--muted)}
-footer{padding:30px 0;border-top:1px solid var(--line);color:var(--muted);font-size:14px}
-footer a{margin-right:18px}
-.policy{scroll-margin-top:20px}
-</style>
+<title>ShyBlack Smart Ride Accepter – Ride Offer Filtering App for Android</title>
+<meta name="description" content="ShyBlack detects ride offers from supported driver apps on your Android phone and filters them by your minimum fare and pickup distance. On-device, free to download.">
+<link rel="canonical" href="https://shyblack-trading-intelli-3ce5b.web.app/">
+<meta name="robots" content="index, follow">
+<meta name="theme-color" content="#050706">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="ShyBlack">
+<meta property="og:title" content="ShyBlack Smart Ride Accepter – Ride Offer Filtering App for Android">
+<meta property="og:description" content="ShyBlack detects ride offers from supported driver apps on your Android phone and filters them by your minimum fare and pickup distance. On-device, free to download.">
+<meta property="og:url" content="https://shyblack-trading-intelli-3ce5b.web.app/">
+<meta property="og:image" content="https://shyblack-trading-intelli-3ce5b.web.app/assets/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="ShyBlack Smart Ride Accepter: smarter ride offer filtering for Android">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/assets/site.css">
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"Organization","name":"ShyBlack","url":"https://shyblack-trading-intelli-3ce5b.web.app/","email":"shyblacktrader@gmail.com"}</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"WebSite","name":"ShyBlack","url":"https://shyblack-trading-intelli-3ce5b.web.app/"}</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"SoftwareApplication","name":"ShyBlack Smart Ride Accepter","operatingSystem":"Android 9 or later","applicationCategory":"UtilitiesApplication","description":"On-device ride offer detection and fare filtering assistant for drivers on Android.","url":"https://shyblack-trading-intelli-3ce5b.web.app/","downloadUrl":"https://shyblack-trading-intelli-3ce5b.web.app/download/latest.apk","softwareVersion":"1.0.37","offers":{"@type":"Offer","price":"0","priceCurrency":"INR"},"publisher":{"@type":"Organization","name":"ShyBlack"}}</script>
 </head>
 <body>
-<header><div class="wrap brand">SHY<span>BLACK</span></div></header>
+<a class="skip" href="#main">Skip to content</a>
+<header class="site-header">
+  <div class="wrap nav">
+    <a class="brand" href="/" aria-label="ShyBlack home"><svg width="34" height="34" viewBox="0 0 64 64" aria-hidden="true" focusable="false"><rect width="64" height="64" rx="16" fill="#0d1210" stroke="#39ff14" stroke-width="3"/><path d="M44 18H27a8 8 0 0 0 0 16h10a7 7 0 0 1 0 14H19" fill="none" stroke="#39ff14" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/></svg><span>SHY<b>BLACK</b></span></a>
+    <button class="nav-toggle" type="button" aria-expanded="false" aria-controls="menu">Menu</button>
+    <ul class="menu" id="menu"><li><a href="/" aria-current="page">Home</a></li><li><a href="/features">Features</a></li><li><a href="/how-it-works">How it works</a></li><li><a href="/faq">FAQ</a></li><li><a href="/privacy">Privacy</a></li><li><a href="/contact">Support</a></li><li><a class="cta-link" href="/download">Download APK</a></li></ul>
+  </div>
+</header>
+<main id="main">
 
-<main>
-<div class="wrap hero">
-<div class="tag">SMART RIDE OFFER ASSISTANT</div>
-<h1>Make smarter<br><span>ride decisions.</span></h1>
-<p>ShyBlack Smart Ride Accepter is an Android companion designed to help drivers monitor incoming ride offers and apply configurable filters.</p>
-<div class="notice">Ride offer monitoring and filtering are the focus of this app. Availability of features depends on app version, device permissions and supported platform behavior. Automatic acceptance is not currently advertised as an available feature.</div>
-</div>
+<section class="hero">
+  <div class="wrap">
+    <p class="eyebrow">Ride offer detection &amp; filtering for Android</p>
+    <h1>Smarter Ride <span class="accent">Offer Filtering</span></h1>
+    <p class="lead">ShyBlack Smart Ride Accepter watches ride offers from supported driver apps on your phone, reads the fare and pickup distance, and tells you at a glance which offers meet the limits you set.</p>
+    <div class="btn-row"><a class="btn btn-primary" href="/download/latest.apk" download>Download APK · v1.0.37</a><a class="btn" href="/how-it-works">How it works</a></div>
+    <p class="small">Android 9 or newer · Free to download · Not available on Google Play</p>
+  </div>
+</section>
+<section aria-labelledby="what-h">
+  <div class="wrap">
+    <h2 id="what-h">What ShyBlack does</h2>
+    <div class="grid">
+      <div class="card"><h3>Detects offers on your phone</h3><p>Reads ride offer cards from the Rapido, Uber and Ola driver apps while you drive, including when the offer appears over another screen.</p></div>
+      <div class="card"><h3>Filters by fare</h3><p>Set a minimum fare once, or a different one for each driver app. Offers below it are marked as ignored.</p></div>
+      <div class="card"><h3>Filters by pickup distance</h3><p>Set the farthest pickup you will drive to. Works where the driver app shows the pickup distance on the offer.</p></div>
+      <div class="card"><h3>Keeps an offer history</h3><p>Every detected offer is saved on your phone with its fare, distance and decision, so you can review your day.</p></div>
+    </div>
+  </div>
+</section>
 
-<section><div class="wrap">
-<h2>App features</h2>
-<div class="grid">
-<div class="card"><h3>Offer monitoring</h3><p>Monitor supported ride-offer screens using enabled Android permissions.</p></div>
-<div class="card"><h3>Fare filters</h3><p>Configure minimum fare preferences to help identify offers that match your criteria.</p></div>
-<div class="card"><h3>Offer history</h3><p>Review detected offer information saved by the application.</p></div>
-<div class="card"><h3>Driver control</h3><p>Review offers and make acceptance decisions yourself in the relevant driver app.</p></div>
-</div>
-</div></section>
-
-<section><div class="wrap">
-<h2>Subscription information</h2>
-<div class="card">
-<div class="price">₹69</div>
-<strong>Proposed 24-hour access plan</strong>
-<p>The proposed price and access duration are subject to final payment-provider approval and activation. Subscription purchase is not available through this website at present.</p>
-<p class="small">No recurring debit or AutoPay mandate will be created through this page.</p>
-</div>
-</div></section>
-
-<section id="privacy" class="policy"><div class="wrap">
-<h2>Privacy Policy</h2>
-<p><strong>Last updated: 13 December 2026</strong></p>
-<p>ShyBlack Smart Ride Accepter is provided by ShyBlack. For privacy questions, contact <a href="mailto:shyblacktrader@gmail.com">shyblacktrader@gmail.com</a>.</p>
-<h3>Information the app may process</h3>
-<ul>
-<li>Google account information used for sign-in, such as account email and authentication identifiers.</li>
-<li>Ride-offer information visible to the app when the user enables the required Android accessibility or screen-reading permissions.</li>
-<li>App settings and offer history stored by the app.</li>
-<li>Technical information needed to operate, secure and troubleshoot the service.</li>
-</ul>
-<h3>How information is used</h3>
-<p>Information is used to provide sign-in, offer monitoring, filtering, history and app support. Do not use the app to collect another person's information without permission.</p>
-<h3>Payments</h3>
-<p>If paid features are introduced, payment processing will be handled by the disclosed payment provider. Do not enter payment credentials into unofficial pages or share them with ShyBlack support.</p>
-<h3>Permissions and third parties</h3>
-<p>Android permissions should be enabled only when needed for the app's stated features. Uber, Rapido and Ola are independent services and are not owned or operated by ShyBlack.</p>
-<h3>Contact</h3>
-<p>For privacy requests or questions: <a href="mailto:shyblacktrader@gmail.com">shyblacktrader@gmail.com</a>.</p>
-</div></section>
-
-<section id="terms" class="policy"><div class="wrap">
-<h2>Terms &amp; Conditions</h2>
-<p><strong>Last updated: 13 December 2026</strong></p>
-<p>By using ShyBlack Smart Ride Accepter, you agree to use the app lawfully and responsibly.</p>
-<ul>
-<li>You are responsible for reviewing ride details and making your own ride decisions.</li>
-<li>Feature availability may vary by device, Android version and third-party app changes.</li>
-<li>The app does not guarantee that every offer will be detected or that any ride will be assigned.</li>
-<li>You must comply with the terms and policies of the ride-hailing platforms you use.</li>
-<li>Do not misuse the app, interfere with third-party services or attempt unauthorized access.</li>
-</ul>
-<p>ShyBlack is an independent app and is not affiliated with or endorsed by Uber, Rapido or Ola.</p>
-<p>Questions: <a href="mailto:shyblacktrader@gmail.com">shyblacktrader@gmail.com</a>.</p>
-</div></section>
-
-<section id="refund" class="policy"><div class="wrap">
-<h2>Refund &amp; Cancellation Policy</h2>
-<p><strong>Last updated: 13 December 2026</strong></p>
-<p>Paid subscriptions are not yet available for purchase on this website. If subscriptions are launched, the final checkout terms will be shown before payment.</p>
-<p>Any future refund policy will remain subject to applicable consumer-protection laws. Duplicate charges, payment taken without activation, and verified billing errors can be reported for investigation.</p>
-<p>Where recurring billing is offered, users will be given a way to cancel future renewals. Cancelling a renewal does not automatically reverse a payment already processed.</p>
-<p>For billing support: <a href="mailto:shyblacktrader@gmail.com">shyblacktrader@gmail.com</a>.</p>
-</div></section>
-
-<section id="contact"><div class="wrap">
-<h2>Contact &amp; Support</h2>
-<p>Email: <a href="mailto:shyblacktrader@gmail.com">shyblacktrader@gmail.com</a></p>
-</div></section>
+<section aria-labelledby="how-h">
+  <div class="wrap">
+    <h2 id="how-h">How it works</h2>
+    <ol class="steps">
+      <li><strong>Download and install</strong> the APK from this website.</li>
+      <li><strong>Allow the permissions</strong> ShyBlack asks for, including its Accessibility service.</li>
+      <li><strong>Set your filters</strong>: minimum fare and maximum pickup distance.</li>
+      <li><strong>Start monitoring</strong> and open your driver app as usual. Eligible offers are highlighted for you.</li>
+    </ol>
+    <p><a href="/how-it-works">Read the full setup guide →</a></p>
+  </div>
+</section>
+<section aria-labelledby="req-h">
+  <div class="wrap">
+    <h2 id="req-h">Requirements</h2>
+    <ul>
+      <li>Android 9 (API level 28) or newer.</li>
+      <li>A supported driver app installed: Rapido, Uber or Ola. (Porter, Namma Yatri and inDrive are experimental and not yet tested on real offers.)</li>
+      <li>A Google account to sign in.</li>
+    </ul>
+    <p class="notice">ShyBlack is an independent third-party application. It is not affiliated with, endorsed by, or sponsored by Uber, Ola or Rapido.</p>
+  </div>
+</section>
+<section aria-labelledby="faq-h">
+  <div class="wrap">
+    <h2 id="faq-h">Frequently asked questions</h2>
+    <details><summary>Is ShyBlack an official Uber, Ola or Rapido app?</summary><p>No. ShyBlack is an independent third-party application. It is not affiliated with, endorsed by, or sponsored by Uber, Ola or Rapido.</p></details>
+    <details><summary>Is ShyBlack affiliated with any ride-hailing platform?</summary><p>No. The platform names are used only to describe which driver apps ShyBlack can read offers from. ShyBlack has no partnership with any of them.</p></details>
+    <details><summary>Which Android versions are supported?</summary><p>Android 9 (API level 28) or newer. The current release is developed and tested on a recent Motorola phone; behaviour can differ on other devices, manufacturer skins and driver-app versions.</p></details>
+    <details><summary>Why does ShyBlack need the Accessibility permission?</summary><p>Android's Accessibility service is the only way for an app to read what another app shows on screen. ShyBlack uses it to read ride offer cards (fare, pickup distance) from supported driver apps, and to take a screenshot for on-device text recognition when the text cannot be read directly. If you turn on one of the optional paid features (automatic acceptance, auto reject or the multi-clicker), the same service is used to tap the driver app's buttons. ShyBlack ignores its own screens and payment apps.</p></details>
+    <p><a href="/faq">All questions →</a></p>
+  </div>
+</section>
 </main>
-
-<footer><div class="wrap">
-<p>© 2026 ShyBlack. All rights reserved.</p>
-<a href="#privacy">Privacy Policy</a>
-<a href="#terms">Terms &amp; Conditions</a>
-<a href="#refund">Refund Policy</a>
-<a href="#contact">Contact</a>
-</div></footer>
+<footer class="site-footer">
+  <div class="wrap">
+    <nav aria-label="Footer">
+      <a href="/download">Download</a><a href="/features">Features</a><a href="/how-it-works">How it works</a>
+      <a href="/faq">FAQ</a><a href="/privacy">Privacy Policy</a><a href="/terms">Terms &amp; Conditions</a>
+      <a href="/refund">Refund &amp; Cancellation</a><a href="/contact">Contact &amp; Support</a>
+    </nav>
+    <p class="disclaimer">ShyBlack is an independent third-party application. It is not affiliated with, endorsed by, or sponsored by Uber, Ola or Rapido. Uber, Ola and Rapido are trademarks of their respective owners and are named only to describe compatibility.</p>
+    <p>© 2026 ShyBlack. All rights reserved.</p>
+  </div>
+</footer>
+<script>
+(function(){var b=document.querySelector('.nav-toggle'),m=document.getElementById('menu');
+if(b&&m){b.addEventListener('click',function(){var o=m.classList.toggle('open');b.setAttribute('aria-expanded',o?'true':'false');});}
+var h={'#privacy':'/privacy','#terms':'/terms','#refund':'/refund','#contact':'/contact'}[location.hash];if(h){location.replace(h);}
+})();
+</script>
 </body>
 </html>

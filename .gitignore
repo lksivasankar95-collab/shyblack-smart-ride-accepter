@@ -113,3 +113,6 @@ reports/**/live_logcat*.txt
 
 # Firebase CLI deploy cache
 .firebase/
+
+# Website APK downloads (published to Hosting, not to git)
+website/downloads/

@@ -20,6 +20,7 @@ import '../subscription/subscription_page.dart';
 import '../subscription/subscription_controller.dart';
 import '../upi_safety/upi_safety_page.dart';
 import 'accept_delay_tile.dart';
+import 'official_links_card.dart';
 import '../../core/compliance.dart';
 
 class SettingsPage extends ConsumerWidget {
@@ -465,6 +466,8 @@ class SettingsPage extends ConsumerWidget {
                 ),
               ),
               const SizedBox(height: 12),
+              const OfficialLinksCard(),
+              const SizedBox(height: 12),
               ShyCard(
                 child: Column(
                   children: [
@@ -497,14 +500,7 @@ class SettingsPage extends ConsumerWidget {
                             ],
                           ),
                         ),
-                        Text(
-                          'v1.0.0',
-                          style: TextStyle(
-                            fontSize: 11,
-                            fontWeight: FontWeight.w700,
-                            color: AppColors.textMuted,
-                          ),
-                        ),
+                        _VersionLabel(),
                       ],
                     ),
                     const SizedBox(height: 16),
@@ -526,7 +522,8 @@ class SettingsPage extends ConsumerWidget {
                         onPressed: () => showLicensePage(
                           context: context,
                           applicationName: 'ShyBlack Smart Ride Accepter',
-                          applicationVersion: '1.0.0',
+                          applicationVersion:
+                              ref.read(installedVersionProvider).value ?? '',
                         ),
                         style: OutlinedButton.styleFrom(
                           minimumSize: const Size(0, 42),
@@ -641,6 +638,24 @@ class _SwitchTile extends StatelessWidget {
           const SizedBox(width: 8),
           Switch(value: value, onChanged: onChanged),
         ],
+      ),
+    );
+  }
+}
+
+/// Installed version next to the brand mark (was a hard-coded "v1.0.0").
+class _VersionLabel extends ConsumerWidget {
+  const _VersionLabel();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final v = ref.watch(installedVersionProvider).value;
+    return Text(
+      v == null ? '' : 'v$v',
+      style: const TextStyle(
+        fontSize: 11,
+        fontWeight: FontWeight.w700,
+        color: AppColors.textMuted,
       ),
     );
   }
