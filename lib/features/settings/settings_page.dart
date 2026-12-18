@@ -5,6 +5,7 @@ import '../../core/providers.dart';
 import '../../core/services/native_bridge.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/widgets/shy_widgets.dart';
+import '../admin/admin_users_page.dart';
 import '../auth/account_card.dart';
 import '../background_reliability/background_reliability_page.dart';
 import '../auto_reject/auto_reject_page.dart';
@@ -31,6 +32,9 @@ class SettingsPage extends ConsumerWidget {
     final settingsAsync = ref.watch(settingsProvider);
     final permissions = ref.watch(permissionsProvider).value;
     final entitled = ref.watch(nativeEntitlementProvider).value?.valid == true;
+    // Display only: the server re-checks role + claim on every admin call.
+    final isAdmin =
+        ref.watch(subscriptionStatusProvider).value?.isAdmin == true;
 
     return Scaffold(
       appBar: AppBar(title: const Text('Settings')),
@@ -105,6 +109,24 @@ class SettingsPage extends ConsumerWidget {
                   ),
                 ),
               ),
+              if (isAdmin) ...[
+                const SizedBox(height: 12),
+                ShyCard(
+                  padding: EdgeInsets.zero,
+                  child: _NavTile(
+                    key: const Key('admin-users-entry'),
+                    icon: Icons.admin_panel_settings_rounded,
+                    title: 'User management (admin)',
+                    subtitle: 'Roles · admins pay in Razorpay TEST mode',
+                    accent: AppColors.neon,
+                    onTap: () => Navigator.of(context).push(
+                      MaterialPageRoute<void>(
+                        builder: (_) => const AdminUsersPage(),
+                      ),
+                    ),
+                  ),
+                ),
+              ],
               const SizedBox(height: 22),
               const SectionHeader(title: 'Detection & safety'),
               const SizedBox(height: 10),

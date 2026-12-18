@@ -57,33 +57,47 @@ class DetectionSchedulingTest {
     // ---- H2: adaptive cadence, unchanged-screen OCR gate, OCR watchdog ----
 
     @Test
-    fun `cadence slows down with ride inactivity and keeps a quiet watch`() {
-        // Behaviour change 2026-12-13: it used to stop (null) after 10 min and
-        // before any ride event; a quiet-period Uber card was then never seen.
+    fun `while monitoring every phase checks at least once per second`() {
+        // Behaviour change 2026-12-18 (owner speed fix): warm/idle/quiet were
+        // 2 s / 5 s / 3 s; an offer drawn without an accessibility event could
+        // wait up to 5 s. Now <= 1 s in every phase while monitoring runs.
         val c = AdaptiveInspectionCadence
         assertEquals(800L, c.intervalFor(0L))
         assertEquals(800L, c.intervalFor(10_000L))
-        assertEquals(2_000L, c.intervalFor(60_000L))
-        assertEquals(5_000L, c.intervalFor(5 * 60_000L))
-        assertEquals(3_000L, c.intervalFor(11 * 60_000L))
-        assertEquals(3_000L, c.intervalFor(54 * 60_000L))
-        assertEquals(3_000L, c.intervalFor(null))
+        assertEquals(1_000L, c.intervalFor(60_000L))
+        assertEquals(1_000L, c.intervalFor(5 * 60_000L))
+        assertEquals(1_000L, c.intervalFor(11 * 60_000L))
+        assertEquals(1_000L, c.intervalFor(54 * 60_000L))
+        assertEquals(1_000L, c.intervalFor(null))
+        for (t in listOf<Long?>(null, 0L, 15_001L, 120_001L, 600_001L, 3_600_000L)) {
+            assertTrue("t=$t", c.intervalFor(t) <= c.MONITORING_MAX_INTERVAL_MS)
+        }
         assertEquals("active", c.phase(5 * 60_000L))
         assertEquals("quiet", c.phase(11 * 60_000L))
         assertEquals("quiet", c.phase(null))
     }
 
     @Test
-    fun `a card arriving after a long quiet period is inspected within one quiet tick`() {
+    fun `monitoring off keeps only a slow service-heal beat`() {
+        val c = AdaptiveInspectionCadence
+        for (t in listOf<Long?>(null, 0L, 60_000L, 54 * 60_000L)) {
+            assertEquals(c.NOT_MONITORING_INTERVAL_MS, c.intervalFor(t, monitoring = false))
+        }
+        assertEquals(5_000L, c.NOT_MONITORING_INTERVAL_MS)
+    }
+
+    @Test
+    fun `a card arriving after a long quiet period is inspected within one second`() {
         // Live 10:25:35-10:25:54 (19 s), 54 min after the last ride event.
         val tick = AdaptiveInspectionCadence.intervalFor(54 * 60_000L)
-        assertTrue(tick < 19_000L / 4)
+        assertTrue(tick <= 1_000L)
     }
 
     @Test
     fun `cadence ticks in a one hour idle period are bounded`() {
-        // Simulated hour after the last ride event: old behaviour ticked every
-        // 800 ms for the whole hour (4,500 ticks).
+        // Simulated hour after the last ride event while monitoring. 2026-12-18:
+        // about 3,600 ticks/h (was ~1,170). Each tick without a large ride window
+        // only lists windows (logged p50 40-45 ms); OCR has its own gates.
         var t = 0L
         var ticks = 0
         while (t < 3_600_000L) {
@@ -91,10 +105,15 @@ class DetectionSchedulingTest {
             ticks++
             t += next
         }
-        // Old behaviour: 4,500 ticks/h at 800 ms. The quiet watch adds a 3 s
-        // tick after 10 min (window enumeration only unless a large ride
-        // window is visible): about 1,170 ticks/h.
-        assertTrue("ticks=$ticks", ticks < 1_300)
+        assertTrue("ticks=$ticks", ticks in 3_000..3_700)
+        // Monitoring off: about 720 ticks/h, no inspection.
+        var off = 0
+        t = 0L
+        while (t < 3_600_000L) {
+            t += AdaptiveInspectionCadence.intervalFor(t, monitoring = false)
+            off++
+        }
+        assertEquals(720, off)
     }
 
     @Test

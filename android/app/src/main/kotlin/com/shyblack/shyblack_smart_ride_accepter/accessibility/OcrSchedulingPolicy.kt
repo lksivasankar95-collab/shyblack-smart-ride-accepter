@@ -22,17 +22,32 @@ object AdaptiveInspectionCadence {
     const val ACTIVE_WINDOW_MS = 15_000L
     const val WARM_WINDOW_MS = 120_000L
     const val ACTIVE_INTERVAL_MS = 800L
-    const val WARM_INTERVAL_MS = 2_000L
-    const val IDLE_INTERVAL_MS = 5_000L
+
+    /**
+     * Speed fix 2026-12-18 (owner request): while monitoring runs, a window
+     * check happens at least once per second in every phase. Was 2 s (warm),
+     * 5 s (idle) and 3 s (quiet): an offer drawn without an accessibility event
+     * could wait up to 5 s. A tick with no large ride window only lists
+     * windows (logged p50 40-45 ms); OCR stays behind OcrIdleGate and the
+     * 1.5 s OCR minimum, so this does not add OCR.
+     */
+    const val MONITORING_MAX_INTERVAL_MS = 1_000L
+    const val WARM_INTERVAL_MS = MONITORING_MAX_INTERVAL_MS
+    const val IDLE_INTERVAL_MS = MONITORING_MAX_INTERVAL_MS
+    const val QUIET_INTERVAL_MS = MONITORING_MAX_INTERVAL_MS
+
+    /** Loop beat while monitoring is OFF: only service healing, no inspection. */
+    const val NOT_MONITORING_INTERVAL_MS = 5_000L
     const val IDLE_STOP_MS = 10 * 60_000L
-    const val QUIET_INTERVAL_MS = 3_000L
 
     /** Returns the next tick interval. Never stops while monitoring runs. */
     fun intervalFor(
         sinceLastRideEventMs: Long?,
         activeIntervalMs: Long = ACTIVE_INTERVAL_MS,
         idleStopMs: Long = IDLE_STOP_MS,
+        monitoring: Boolean = true,
     ): Long {
+        if (!monitoring) return NOT_MONITORING_INTERVAL_MS
         if (sinceLastRideEventMs == null || sinceLastRideEventMs < 0L) return QUIET_INTERVAL_MS
         return when {
             sinceLastRideEventMs <= ACTIVE_WINDOW_MS -> activeIntervalMs

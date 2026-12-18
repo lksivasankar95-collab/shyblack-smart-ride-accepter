@@ -15,6 +15,16 @@ export interface UserDoc {
   razorpayCustomerIds?: Partial<Record<PaymentMode, string>>;
   sessionStartedAt: number | null;
   lastPayment: { orderId: string; status: PaymentStatus; updatedAt: number } | null;
+  // Roles (2026-12-18). Written only by Cloud Functions; see core/roles.ts.
+  email?: string | null;
+  role?: "normal_user" | "admin_user";
+  /** Display only, derived from role; never used to route a payment. */
+  paymentMode?: PaymentMode;
+  status?: "active" | "disabled";
+  createdAt?: number;
+  updatedAt?: number;
+  roleUpdatedAt?: number;
+  roleUpdatedBy?: string;
 }
 
 export interface SessionDoc {

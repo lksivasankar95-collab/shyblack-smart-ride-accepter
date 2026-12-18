@@ -46,4 +46,6 @@ export const C = {
   mandateTokens: "mandateTokens", // tokenId -> uid (server only)
   tokenEvents: "tokenEvents", // token status seen before the token was linked
   renewals: "renewals", // `${uid}_${cycleExpiresAt}`
+  meta: "meta", // meta/admins: admin uid index (last-admin protection)
+  roleAudit: "roleAudit", // immutable role-change log
 } as const;

@@ -1,4 +1,5 @@
 import 'package:cloud_functions/cloud_functions.dart';
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -68,6 +69,15 @@ class UnavailableSubscriptionApi implements SubscriptionApi {
   Future<bool> cancelMandate(String sessionId) async => _fail();
 }
 
+/// Forces a new Firebase ID token (picks up changed custom claims).
+Future<void> refreshIdToken() async {
+  try {
+    await FirebaseAuth.instance.currentUser?.getIdToken(true);
+  } catch (_) {
+    // Offline or signed out: the server call fails closed anyway.
+  }
+}
+
 class FirebaseSubscriptionApi implements SubscriptionApi {
   FirebaseSubscriptionApi({FirebaseFunctions? functions})
     : _functions =
@@ -78,6 +88,7 @@ class FirebaseSubscriptionApi implements SubscriptionApi {
   Future<Map<String, Object?>> _call(
     String name, [
     Map<String, Object?> data = const {},
+    bool retried = false,
   ]) async {
     try {
       final result = await _functions
@@ -93,6 +104,12 @@ class FirebaseSubscriptionApi implements SubscriptionApi {
       // transport error: use the gRPC-style code instead.
       final m = e.message;
       final code = m != null && RegExp(r'^[a-z_]+$').hasMatch(m) ? m : e.code;
+      if (code == 'role_conflict' && !retried) {
+        // A role change updates the custom claim; fetch a fresh ID token
+        // once and retry. Still a conflict -> fail closed.
+        await refreshIdToken();
+        return _call(name, data, true);
+      }
       debugPrint('ShyBlackSubscription: $name failed (${e.code})');
       throw SubscriptionFailure(code, subscriptionErrorMessage(code));
     }

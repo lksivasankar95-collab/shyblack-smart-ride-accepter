@@ -1,5 +1,6 @@
 import { randomBytes } from "node:crypto";
 import { initializeApp } from "firebase-admin/app";
+import { getAuth } from "firebase-admin/auth";
 import { getFirestore } from "firebase-admin/firestore";
 import { logger } from "firebase-functions";
 import { HttpsError, onCall, onRequest, type CallableRequest } from "firebase-functions/https";
@@ -18,6 +19,8 @@ import {
   type ModeCredentials,
   type PaymentMode,
 } from "./core/mode";
+import * as roles from "./core/roles";
+import type { UserDoc } from "./core/model";
 import * as svc from "./core/service";
 import { diagnoseSignatureMismatch } from "./core/signatures";
 import { FirestoreStore } from "./firestoreStore";
@@ -83,8 +86,62 @@ function orderOut(o: { id: string; amount: number | string; currency: string }) 
 }
 
 /**
- * Dependencies bound to one Razorpay mode. Refuses (throws ModeConfigError,
- * logged as a label only) when the credentials do not belong to that mode.
+ * Trusted mode of a payer: Firestore role + Auth custom claim. A role
+ * conflict, disabled or deleted account is `null` (no grant). A failed lookup
+ * THROWS instead: the payment transaction aborts with nothing recorded, so a
+ * webhook returns 5xx and Razorpay redelivers, and a real capture is never
+ * lost to a transient error.
+ */
+async function payerMode(uid: string): Promise<PaymentMode | null> {
+  const [snap, user] = await Promise.all([
+    getFirestore().collection("users").doc(uid).get(),
+    getAuth().getUser(uid).catch((e: { code?: string }) => {
+      if (e?.code === "auth/user-not-found") return null;
+      throw new svc.ServiceError("unavailable", "role_lookup_failed");
+    }),
+  ]).catch((e) => {
+    if (e instanceof svc.ServiceError) throw e;
+    throw new svc.ServiceError("unavailable", "role_lookup_failed");
+  });
+  if (!user) return null;
+  return roles.payerModeOf(
+    snap.exists ? (snap.data() as UserDoc) : null,
+    user.customClaims?.admin,
+    activeMode(),
+  );
+}
+
+/**
+ * The verified caller of a payment callable. Role from Firestore, admin claim
+ * from the verified ID token; anything the client sends is ignored.
+ */
+async function callerOf(req: CallableRequest): Promise<roles.Caller> {
+  const uid = requireUid(req);
+  const snap = await getFirestore().collection("users").doc(uid).get();
+  return roles.resolveCaller(
+    uid,
+    snap.exists ? (snap.data() as UserDoc) : null,
+    req.auth?.token.admin,
+    activeMode(),
+  );
+}
+
+const adminDirectory: roles.AdminDirectory = {
+  setAdminClaim: async (uid, admin) => {
+    const user = await getAuth().getUser(uid);
+    const claims = { ...(user.customClaims ?? {}) } as Record<string, unknown>;
+    if (admin) claims.admin = true;
+    else delete claims.admin;
+    await getAuth().setCustomUserClaims(uid, claims);
+  },
+  revokeTokens: (uid) => getAuth().revokeRefreshTokens(uid),
+};
+
+/**
+ * Dependencies bound to one Razorpay mode `mode`. Callables pass the
+ * verified caller's mode; webhooks the endpoint's mode; schedulers each mode.
+ * Refuses (throws ModeConfigError, logged as a label only) when the
+ * credentials do not belong to that mode.
  */
 function deps(mode: PaymentMode = activeMode()): svc.Deps {
   const creds = credentials(mode);
@@ -160,6 +217,12 @@ function deps(mode: PaymentMode = activeMode()): svc.Deps {
         } as never);
         return { paymentId: r.razorpay_payment_id ?? null };
       },
+      fetchTokenStatus: async (customerId, tokenId) => {
+        const r = await razorpay.api.get<undefined, { status?: string }>({
+          url: `/customers/${encodeURIComponent(customerId)}/tokens/${encodeURIComponent(tokenId)}`,
+        });
+        return String(r?.status ?? "");
+      },
       cancelToken: async (customerId, tokenId) => {
         const r = await razorpay.api.put<undefined, { status?: string }>({
           url: `/customers/${encodeURIComponent(customerId)}/tokens/${encodeURIComponent(tokenId)}/cancel`,
@@ -168,7 +231,9 @@ function deps(mode: PaymentMode = activeMode()): svc.Deps {
       },
     },
     mode,
-    activeMode: activeMode(),
+    activeMode: mode,
+    normalMode: activeMode(),
+    payerMode,
     autopayEnabled: AUTOPAY_ENABLED[mode],
     keyId,
     keySecret,
@@ -203,7 +268,10 @@ async function guarded<T>(fn: () => Promise<T>): Promise<T> {
 const callOpts = { region: REGION, secrets: callableSecrets, enforceAppCheck: false };
 
 export const startSession = onCall(callOpts, (req) =>
-  guarded(() => svc.startSession(deps(), requireUid(req))),
+  guarded(() => {
+    const email = typeof req.auth?.token.email === "string" ? req.auth.token.email : null;
+    return svc.startSession(deps(), requireUid(req), email);
+  }),
 );
 
 export const endSession = onCall(callOpts, (req) =>
@@ -212,41 +280,46 @@ export const endSession = onCall(callOpts, (req) =>
 
 export const createOrder = onCall(callOpts, (req) =>
   guarded(() =>
-    svc.createOrder(deps(), requireUid(req), req.data?.sessionId, {
+    callerOf(req).then((c) => svc.createOrder(deps(c.mode), c.uid, req.data?.sessionId, {
       allowWhileAutopayPending: req.data?.allowWhileAutopayPending,
-    }),
+    })),
   ),
 );
 
 export const createMandateOrder = onCall(callOpts, (req) =>
   guarded(() =>
-    autopay.createMandateOrder(deps(), requireUid(req), req.data?.sessionId, {
+    callerOf(req).then((c) => autopay.createMandateOrder(deps(c.mode), c.uid, req.data?.sessionId, {
       name: req.auth?.token.name,
       email: req.auth?.token.email,
-    }),
+    })),
   ),
 );
 
 export const cancelMandate = onCall(callOpts, (req) =>
-  guarded(() => autopay.cancelMandate(deps(), requireUid(req), req.data?.sessionId)),
+  guarded(() => callerOf(req).then((c) => autopay.cancelMandate(deps(c.mode), c.uid, req.data?.sessionId))),
 );
 
 export const getSubscriptionStatus = onCall(callOpts, (req) =>
-  guarded(() => autopay.getSubscriptionStatus(deps(), requireUid(req), req.data?.sessionId)),
+  guarded(() =>
+    callerOf(req).then(async (c) => ({
+      ...(await autopay.getSubscriptionStatus(deps(c.mode), c.uid, req.data?.sessionId)),
+      role: c.role,
+    })),
+  ),
 );
 
 export const verifyPayment = onCall(callOpts, (req) =>
   guarded(() =>
-    svc.verifyCheckout(deps(), requireUid(req), req.data?.sessionId, {
+    callerOf(req).then((c) => svc.verifyCheckout(deps(c.mode), c.uid, req.data?.sessionId, {
       orderId: req.data?.orderId,
       paymentId: req.data?.paymentId,
       signature: req.data?.signature,
-    }),
+    })),
   ),
 );
 
 export const getEntitlement = onCall(callOpts, (req) =>
-  guarded(() => svc.getEntitlement(deps(), requireUid(req), req.data?.sessionId)),
+  guarded(() => callerOf(req).then((c) => svc.getEntitlement(deps(c.mode), c.uid, req.data?.sessionId))),
 );
 
 /**
@@ -333,7 +406,94 @@ export const expireEntitlements = onSchedule(
 export const autopayRenewals = onSchedule(
   { region: REGION, schedule: "every 5 minutes", secrets: callableSecrets },
   async () => {
-    const r = await autopay.runAutopayRenewals(deps());
-    logger.info("AutoPay renewals", r);
+    // Each mode with its own keys: admin (TEST) mandates and normal (LIVE)
+    // mandates; LIVE stays disabled by AUTOPAY_ENABLED.
+    for (const mode of ["test", "live"] as const) {
+      try {
+        const r = await autopay.runAutopayRenewals(deps(mode));
+        logger.info("AutoPay renewals", { mode, ...r });
+      } catch (e) {
+        // One mode failing (e.g. a role lookup error) never blocks the other;
+        // unsubmitted renewals stay "notified" and are retried next run.
+        logger.error("AutoPay renewals failed", { mode, error: String(e) });
+      }
+    }
   },
+);
+
+/* ------------------------------------------------------------------ */
+/* Admin user management (admin_user only; verified server-side).      */
+/* ------------------------------------------------------------------ */
+
+async function requireAdmin(req: CallableRequest): Promise<roles.Caller> {
+  const caller = await callerOf(req);
+  if (caller.role !== "admin_user") throw new svc.ServiceError("permission-denied", "admin_required");
+  return caller;
+}
+
+interface AdminUserRow {
+  uid: string;
+  email: string | null;
+  role: roles.Role | "conflict";
+  paymentMode: PaymentMode | null;
+  status: string;
+  roleUpdatedAt: number | null;
+  roleUpdatedBy: string | null;
+  lastSignIn: string | null;
+}
+
+/** Lists users, or finds one by exact email or uid. No payment details. */
+export const adminListUsers = onCall(callOpts, (req) =>
+  guarded(async () => {
+    await requireAdmin(req);
+    const query = typeof req.data?.query === "string" ? req.data.query.trim() : "";
+    const auth = getAuth();
+    let users: import("firebase-admin/auth").UserRecord[];
+    if (query) {
+      const found = query.includes("@")
+        ? await auth.getUserByEmail(query).catch(() => null)
+        : await auth.getUser(query).catch(() => null);
+      users = found ? [found] : [];
+    } else {
+      users = (await auth.listUsers(100)).users;
+    }
+    const db = getFirestore();
+    const rows: AdminUserRow[] = [];
+    for (const u of users) {
+      const snap = await db.collection("users").doc(u.uid).get();
+      const doc = snap.exists ? (snap.data() as UserDoc) : null;
+      const role = roles.resolveRole(doc?.role, u.customClaims?.admin);
+      rows.push({
+        uid: u.uid,
+        email: u.email ?? null,
+        role,
+        paymentMode: role === "conflict" ? null : roles.modeForRole(role, activeMode()),
+        status: doc?.status ?? (u.disabled ? "disabled" : "active"),
+        roleUpdatedAt: doc?.roleUpdatedAt ?? null,
+        roleUpdatedBy: doc?.roleUpdatedBy ?? null,
+        lastSignIn: u.metadata.lastSignInTime ?? null,
+      });
+    }
+    return { users: rows };
+  }),
+);
+
+/** Promote / demote. Needs a sign-in within the last 5 minutes. */
+export const adminSetRole = onCall(callOpts, (req) =>
+  guarded(async () => {
+    const caller = await requireAdmin(req);
+    const r = await roles.setRole(
+      deps(caller.mode), adminDirectory, caller, req.auth?.token.auth_time,
+      req.data?.uid, req.data?.role, activeMode(),
+    );
+    logger.info("Role change", { by: caller.uid, target: r.uid, role: r.role, changed: r.changed });
+    return r;
+  }),
+);
+
+export const adminRoleHistory = onCall(callOpts, (req) =>
+  guarded(async () => {
+    const caller = await requireAdmin(req);
+    return { entries: await roles.roleHistory(deps(caller.mode), caller, req.data?.uid) };
+  }),
 );

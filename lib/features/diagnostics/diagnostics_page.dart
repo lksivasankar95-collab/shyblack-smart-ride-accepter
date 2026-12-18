@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -176,12 +177,16 @@ class _DiagnosticsPageState extends ConsumerState<DiagnosticsPage> {
           ],
         ),
       ),
-      const SizedBox(height: 10),
-      OutlinedButton.icon(
-        onPressed: () => unawaited(_export()),
-        icon: const Icon(Icons.ios_share_rounded, size: 18),
-        label: const Text('Export redacted diagnostics'),
-      ),
+      // Owner request 2026-12-18: export hidden in release builds; kept in
+      // debug builds for development.
+      if (kDebugMode) ...[
+        const SizedBox(height: 10),
+        OutlinedButton.icon(
+          onPressed: () => unawaited(_export()),
+          icon: const Icon(Icons.ios_share_rounded, size: 18),
+          label: const Text('Export redacted diagnostics'),
+        ),
+      ],
       const SizedBox(height: 22),
     ];
   }

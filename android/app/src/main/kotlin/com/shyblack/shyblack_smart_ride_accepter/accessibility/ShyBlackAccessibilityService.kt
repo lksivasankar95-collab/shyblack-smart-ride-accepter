@@ -152,6 +152,13 @@ class ShyBlackAccessibilityService : AccessibilityService() {
 
     private val heldActionClaims =
         java.util.concurrent.ConcurrentHashMap<String, Pair<OfferActionKey, String>>()
+    // Speed fix 2026-12-18: per-offer stage timeline (numbers only).
+    private val stageTimelines =
+        java.util.concurrent.ConcurrentHashMap<String, OfferStageTimeline>()
+    // Uber screenshot sequencing: latest OCR detection frame per window.
+    private val lastUberFrames =
+        java.util.concurrent.ConcurrentHashMap<Int, GestureTarget>()
+
     private val cadence = DetectionCadence(
         tickIntervalMs = PERIODIC_INSPECTION_MS,
         ocrMinIntervalMs = OCR_MIN_INTERVAL_MS,
@@ -237,7 +244,10 @@ class ShyBlackAccessibilityService : AccessibilityService() {
                 store.flushDiagnostics(force = false)
                 val now = SystemClock.elapsedRealtime()
                 val since = lastRideEventElapsed.takeIf { it > 0L }?.let { now - it }
-                val interval = AdaptiveInspectionCadence.intervalFor(since)
+                val interval = AdaptiveInspectionCadence.intervalFor(
+                    since,
+                    monitoring = store.isMonitoringActive(),
+                )
                 nextDelay = interval
                 val phase = AdaptiveInspectionCadence.phase(since)
                 if (phase != lastCadencePhase) {
@@ -1259,7 +1269,13 @@ class ShyBlackAccessibilityService : AccessibilityService() {
                                         windowId,
                                         Rect(safeCrop),
                                         masks,
-                                    )
+                                    )?.let { found ->
+                                        if (platform == RidePlatform.UBER) {
+                                            rememberUberFrame(found, text, cropped, safeCrop)
+                                        } else {
+                                            found
+                                        }
+                                    }
                                     store.recordOcrCompletion(
                                         success = true,
                                         textLength = text.length,
@@ -2616,6 +2632,7 @@ class ShyBlackAccessibilityService : AccessibilityService() {
         // accept tap. Once per offer, before arbitration and the claim; every
         // gate below still runs after the wait (node refresh, window,
         // foreground platform, secure app, call block, authorization).
+        timelineStart(recordId, platform, timing)
         val acceptWaitMs = AcceptDelayPolicy.waitMs(store.acceptDelayMs(), acceptDelayDone)
         if (acceptWaitMs > 0L) {
             timingLog(
@@ -2745,6 +2762,7 @@ class ShyBlackAccessibilityService : AccessibilityService() {
         }
         // This offer won: other platforms wait while it is being accepted.
         fareArbiter.committed(platform, recordId, SystemClock.elapsedRealtime())
+        timelineSafety(recordId)
         if (arbitrationHeld) {
             Log.i(DIAG_TAG, "fare-arbiter proceed-after-hold offerId=$recordId platform=${platform.wireName}")
         }
@@ -2768,7 +2786,38 @@ class ShyBlackAccessibilityService : AccessibilityService() {
             // (same label, same position, same fare) before the single tap.
             gestureTarget != null -> {
                 val located = SystemClock.elapsedRealtime()
-                val startGesture = {
+                val startGesture = startGesture@{
+                    val premeasured = gestureTarget.measured
+                    if (premeasured != null && gestureTarget.reference != null &&
+                        GestureSettlePolicy.canSkipSettle(
+                            prior = gestureTarget.prior,
+                            priorFarePaise = gestureTarget.priorFarePaise,
+                            priorAgeMs = gestureTarget.priorAt?.let { gestureTarget.frameAt - it },
+                            current = GestureSettlePolicy.Frame(gestureTarget.x, gestureTarget.y, gestureTarget.label),
+                            expectedFarePaise = expectedFarePaise,
+                        )
+                    ) {
+                        // Two detection frames already agree (label, position,
+                        // fare): no settle screenshot. The final confirmation
+                        // screenshot in confirmLabelThenTap still runs.
+                        timingLog("accept-settle-skipped offerId=$recordId reason=prior_frame_agrees " +
+                            "priorAgeMs=${gestureTarget.priorAt?.let { gestureTarget.frameAt - it }}",
+                        )
+                        showTargetThenTap(
+                            target = gestureTarget,
+                            region = null,
+                            bitmap = null,
+                            shotWallMs = lastScreenshotWallMs,
+                            confidence = confidence,
+                            actionLabel = actionLabel ?: gestureTarget.label,
+                            recordId = recordId,
+                            platform = platform,
+                            timing = timing,
+                            reference = gestureTarget.reference,
+                            premeasured = premeasured,
+                        )
+                        return@startGesture
+                    }
                     settleAndDispatchGesture(
                         target = gestureTarget,
                         actionLabel = actionLabel ?: gestureTarget.label,
@@ -2898,6 +2947,34 @@ class ShyBlackAccessibilityService : AccessibilityService() {
         }, wait)
     }
 
+    /**
+     * Uber screenshot sequencing: records this detection frame (fare, label
+     * pixels, measured button) while its bitmap is still alive, and links the
+     * previous frame of the same window so dispatch can prove the card has
+     * settled without another screenshot (GestureSettlePolicy.canSkipSettle).
+     */
+    private fun rememberUberFrame(target: GestureTarget, text: String, bitmap: Bitmap, region: Rect): GestureTarget {
+        return try {
+            val now = SystemClock.elapsedRealtime()
+            lastUberFrames.entries.removeIf { now - it.value.frameAt > 5_000L }
+            val previous = lastUberFrames[target.windowId]
+            val frame = target.copy(
+                frameFarePaise = ocrFarePaise(text, RidePlatform.UBER),
+                frameAt = now,
+                reference = labelLuma(bitmap, region, target.labelBox),
+                measured = measureButton(target.labelBox, region, bitmap),
+                prior = previous?.let { GestureSettlePolicy.Frame(it.x, it.y, it.label) },
+                priorFarePaise = previous?.frameFarePaise,
+                priorAt = previous?.frameAt,
+            )
+            lastUberFrames[target.windowId] = frame.copy(reference = null, prior = null)
+            frame
+        } catch (error: Exception) {
+            Log.w(TIMING_TAG, "uber-frame-remember-failed", error)
+            target
+        }
+    }
+
     private fun ocrFarePaise(text: String, platform: RidePlatform): Long? {
         val settings = store.loadSettings().forPlatform(platform)
         val label = OcrOfferPolicy.actionLabel(text)
@@ -2924,6 +3001,7 @@ class ShyBlackAccessibilityService : AccessibilityService() {
         recheck: Int,
         locatedAt: Long,
         confidence: Double? = null,
+        fareReadings: List<Long> = emptyList(),
     ) {
         val crop = target.crop
         if (crop == null) {
@@ -2935,6 +3013,7 @@ class ShyBlackAccessibilityService : AccessibilityService() {
                 findOcrActionTarget(recognized, region.left, region.top, target.windowId, Rect(crop), target.masks)
             } else null
             val currentFare = text?.let { ocrFarePaise(it, platform) }
+            val readings = fareReadings + listOfNotNull(currentFare)
             val decision = if (!ok) {
                 if (recheck + 1 < GestureSettlePolicy.MAX_RECHECKS) {
                     GestureSettlePolicy.Decision.RECHECK
@@ -2946,13 +3025,15 @@ class ShyBlackAccessibilityService : AccessibilityService() {
                     previous = GestureSettlePolicy.Frame(target.x, target.y, target.label),
                     current = current?.let { GestureSettlePolicy.Frame(it.x, it.y, it.label) },
                     expectedFarePaise = expectedFarePaise,
-                    currentFarePaise = currentFare,
+                    fareReadings = readings,
                     recheck = recheck,
                 )
             }
             timingLog("accept-settle offerId=$recordId recheck=$recheck ok=$ok decision=$decision " +
                     "prevX=${target.x} prevY=${target.y} curX=${current?.x} curY=${current?.y} " +
                     "fareMatch=${currentFare != null && currentFare == expectedFarePaise} " +
+                    "fareVerdict=${GestureSettlePolicy.fareVerdict(expectedFarePaise, readings)} " +
+                    "fareReadings=${readings.size} " +
                     "locatedToNowMs=${SystemClock.elapsedRealtime() - locatedAt}",
             )
             when (decision) {
@@ -2980,6 +3061,7 @@ class ShyBlackAccessibilityService : AccessibilityService() {
                     recheck = recheck + 1,
                     locatedAt = locatedAt,
                     confidence = confidence,
+                    fareReadings = readings,
                 )
                 GestureSettlePolicy.Decision.CANCEL ->
                     recordDispatchBlocked(recordId, "failed_offer_not_stable_or_gone")
@@ -3116,13 +3198,14 @@ class ShyBlackAccessibilityService : AccessibilityService() {
         platform: RidePlatform,
         timing: AcceptTiming,
         reference: IntArray?,
+        premeasured: Pair<MatchButtonBounds.Box, String>? = null,
     ) {
         if (platform == RidePlatform.UBER) {
             // U8: no untrusted ShyBlack overlay over Uber's card while tapping.
             FloatingControlPanel.hideActiveForTap(PANEL_HIDE_FOR_TAP_MS)
         }
         val label = target.labelBox
-        val measured = measureButton(label, region, bitmap)
+        val measured = premeasured ?: measureButton(label, region, bitmap)
         if (measured == null || label == null) {
             recordDispatchBlocked(recordId, "failed_target_bounds_unknown")
             return
@@ -3383,6 +3466,16 @@ class ShyBlackAccessibilityService : AccessibilityService() {
         val masks: List<Rect> = emptyList(),
         /** OCR bounding box of the label line, screen coordinates. */
         val labelBox: Rect? = null,
+        // Uber screenshot sequencing (2026-12-18): this detection frame's own
+        // fare, time, label pixels and measured button, and the previous
+        // detection frame of the same window (if any).
+        val frameFarePaise: Long? = null,
+        val frameAt: Long = 0L,
+        val reference: IntArray? = null,
+        val measured: Pair<MatchButtonBounds.Box, String>? = null,
+        val prior: GestureSettlePolicy.Frame? = null,
+        val priorFarePaise: Long? = null,
+        val priorAt: Long? = null,
     )
 
     private data class WindowSnapshot(
@@ -3960,7 +4053,40 @@ class ShyBlackAccessibilityService : AccessibilityService() {
 
     private fun phoneCallBlocks(): Boolean = CallSafetyPolicy.blocksDispatch(audioModeOrNull())
 
+    private fun timelineStart(recordId: String, platform: RidePlatform, timing: AcceptTiming) {
+        val now = SystemClock.elapsedRealtime()
+        if (stageTimelines.size > 32) {
+            stageTimelines.entries.removeIf { now - it.value.detectedAt > 120_000L }
+        }
+        stageTimelines.putIfAbsent(
+            recordId,
+            OfferStageTimeline(
+                recordId = recordId,
+                platform = platform.wireName,
+                appearedAt = OfferStageTimeline.appearedAt(timing.eventAt, timing.eventDeliveryMs),
+                detectedAt = timing.eventAt,
+                ocrAt = if (timing.ocrSource) timing.identifiedAt else null,
+                fareReadAt = timing.extractedAt,
+                fareValidatedAt = timing.decidedAt,
+            ),
+        )
+    }
+
+    private fun timelineSafety(recordId: String) =
+        stageTimelines[recordId]?.markSafety(SystemClock.elapsedRealtime())
+
+    private fun timelineAttempt(recordId: String) =
+        stageTimelines[recordId]?.markAttempt(SystemClock.elapsedRealtime())
+
+    private fun timelineResult(recordId: String, outcome: String) {
+        val timeline = stageTimelines.remove(recordId) ?: return
+        if (timeline.markResult(SystemClock.elapsedRealtime(), outcome)) {
+            Log.i(TIMING_TAG, timeline.line())
+        }
+    }
+
     private fun recordDispatchBlocked(recordId: String, reason: String) {
+        timelineResult(recordId, "blocked:$reason")
         store.recordAcceptanceAttempt(
             attemptedAt = System.currentTimeMillis(),
             verification = reason,
@@ -4511,6 +4637,7 @@ class ShyBlackAccessibilityService : AccessibilityService() {
                 )
                 val clickMs = lap()
                 val executedAt = SystemClock.elapsedRealtime()
+                timelineAttempt(recordId)
                 val timingLine = timing.describe(dispatchStartAt, executedAt)
                 timingLog("accept-dispatch offerId=$recordId action=$action path=node " +
                         "pkg=$nodePackage active=$activePackage clicked=$clicked $timingLine " +
@@ -4941,6 +5068,7 @@ class ShyBlackAccessibilityService : AccessibilityService() {
             "ran=$ran elapsedMs=${now - chain.startedAt}",
         )
         if (firstRun) {
+            timelineAttempt(chain.recordId)
             timingLog("accept-dispatch offerId=${chain.recordId} action=${chain.action} path=ola_chain " +
                 "step=${step.wireName} ${chain.timing.describe(chain.startedAt, now)}",
             )
@@ -5351,6 +5479,7 @@ class ShyBlackAccessibilityService : AccessibilityService() {
             false
         }
         val executedAt = SystemClock.elapsedRealtime()
+        timelineAttempt(recordId)
         timingLog("accept-dispatch offerId=$recordId action=$action path=gesture x=$x y=$y " +
                 "dispatched=$dispatched confirmationAgeMs=$confirmationAgeMs pressMs=$tapDurationMs " +
                 timing.describe(dispatchStartAt, executedAt),
@@ -5728,6 +5857,7 @@ class ShyBlackAccessibilityService : AccessibilityService() {
         source: String,
         learnUber: Boolean,
     ) {
+        timelineResult(recordId, "${outcome.name}:$reason")
         if (destroyed) return
         try {
             worker.execute { finalizeOnWorker(outcome, reason, action, recordId, platform, executedToObservedMs, attempt, windowCount, source, learnUber) }

@@ -49,6 +49,7 @@ enum AutoAcceptDisplay { off, checking, on }
 AutoAcceptDisplay autoAcceptDisplay({
   /// Stored switch; null while settings are still loading.
   required bool? storedOn,
+
   /// True once a native snapshot has been read in this app session.
   required bool nativeSynced,
   required bool nativeOn,

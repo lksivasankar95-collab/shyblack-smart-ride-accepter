@@ -26,7 +26,8 @@ import {
   type Deps,
   type GatewayPayment,
 } from "./common";
-import { docMode, sameMode } from "./mode";
+import { docMode, effectiveEntitlement, sameMode } from "./mode";
+import { withRoleDefaults } from "./roles";
 import { checkWebhookSignature, verifyCheckoutSignature } from "./signatures";
 import type { Tx } from "./store";
 import { signEntitlementToken } from "./token";
@@ -46,6 +47,7 @@ export type { Deps, GatewayPayment, PaymentGateway } from "./common";
 export async function startSession(
   d: Deps,
   uid: string,
+  email: string | null = null,
 ): Promise<{ sessionId: string; replacedSession: boolean }> {
   const sessionId = d.newId();
   const now = d.now();
@@ -66,8 +68,11 @@ export async function startSession(
       revokedAt: null,
       revokedReason: null,
     } satisfies SessionDoc);
+    // Role defaults are assigned here, server-side only: a missing role is
+    // normal_user; an existing role is never changed by a sign-in.
     tx.set(C.users, uid, {
-      ...user,
+      ...withRoleDefaults(user, d.normalMode, now),
+      email: email ?? user.email ?? null,
       activeSessionId: sessionId,
       sessionStartedAt: now,
     } satisfies UserDoc);
@@ -139,7 +144,9 @@ export async function createOrder(
   await d.store.runTransaction(async (tx) => {
     await requireActiveSession(tx, uid, sessionId);
     // Records of the other Razorpay mode never block or count here.
-    const ent = sameMode(await tx.get<EntitlementDoc>(C.entitlements, uid), d.mode);
+    // Records of the other mode never block or count here, except an admin's
+    // still-active paid LIVE pass (no TEST purchase over it).
+    const ent = effectiveEntitlement(await tx.get<EntitlementDoc>(C.entitlements, uid), d.mode, now);
     const mandate = sameMode(await tx.get<MandateDoc>(C.mandates, uid), d.mode);
     const renewal = mandate?.lastRenewalId
       ? await tx.get<RenewalDoc>(C.renewals, mandate.lastRenewalId)
@@ -230,6 +237,9 @@ async function applyCapturedPayment(
     ? await tx.get<TokenEventDoc>(C.tokenEvents, payment.token_id) : null;
   const renewal = kind === "autopay_renewal" && doc.renewalId
     ? await tx.get<RenewalDoc>(C.renewals, doc.renewalId) : null;
+  // The payer's trusted mode now (role + claim): a TEST payment grants only
+  // to an admin, a LIVE payment only to a normal user; conflict -> no grant.
+  const payerMode = await d.payerMode(doc.uid);
   const now = d.now();
   if (mandate) linkMandateToken(tx, d, mandate, orderId, payment, tokenEvent, now);
 
@@ -266,9 +276,10 @@ async function applyCapturedPayment(
     audit(tx, d, { type: "capture_rejected_amount", uid: doc.uid, orderId, paymentId: payment.id, source });
     return { granted: false, reason: "amount_mismatch" };
   }
-  if (d.mode !== d.activeMode) {
-    // A real capture of an inactive mode (e.g. a late TEST payment after the
-    // LIVE cutover): recorded, but it never grants access.
+  if (payerMode !== d.mode) {
+    // A real capture whose mode is not the payer's mode (a TEST payment of a
+    // normal user, a LIVE payment of an admin, a role conflict, or a late
+    // TEST payment after the LIVE cutover): recorded, never grants access.
     tx.set(C.payments, orderId, {
       ...doc,
       status: "captured",
@@ -276,7 +287,7 @@ async function applyCapturedPayment(
       updatedAt: now,
       note: "captured_in_inactive_mode",
     } satisfies PaymentDoc);
-    audit(tx, d, { type: "capture_inactive_mode", uid: doc.uid, orderId, paymentId: payment.id, source, mode: d.mode });
+    audit(tx, d, { type: "capture_inactive_mode", uid: doc.uid, orderId, paymentId: payment.id, source, mode: d.mode, payerMode });
     return { granted: false, reason: "inactive_mode" };
   }
 
@@ -650,9 +661,9 @@ export async function getEntitlement(
   const { user, session, ent } = await d.store.runTransaction(async (tx) => ({
     user: await tx.get<UserDoc>(C.users, uid),
     session: sid ? await tx.get<SessionDoc>(C.sessions, sid) : null,
-    // Only the active mode's entitlement counts: a TEST entitlement never
-    // grants LIVE access (and the reverse).
-    ent: sameMode(await tx.get<EntitlementDoc>(C.entitlements, uid), d.activeMode),
+    // Only the caller's mode counts: a TEST entitlement never grants LIVE
+    // access. Exception: an admin keeps an already-paid LIVE pass until expiry.
+    ent: effectiveEntitlement(await tx.get<EntitlementDoc>(C.entitlements, uid), d.activeMode, now),
   }));
   const decision = evaluateEntitlement(uid, sid, user, session, ent, now);
   const subscription = {

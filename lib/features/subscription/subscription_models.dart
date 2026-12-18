@@ -39,6 +39,7 @@ class SubscriptionStatus {
     this.testMode = false,
     this.autopayAvailable = false,
     this.history = const [],
+    this.isAdmin = false,
   });
 
   factory SubscriptionStatus.fromMap(Map<String, Object?> map) {
@@ -83,6 +84,8 @@ class SubscriptionStatus {
       testMode: map['testMode'] == true,
       // Absent (older backend) or false: AutoPay set-up stays hidden.
       autopayAvailable: map['autopayAvailable'] == true,
+      // Display only: every admin operation is re-checked by the server.
+      isAdmin: map['role'] == 'admin_user',
       history: [
         for (final h
             in (map['history'] is List ? map['history'] as List : const []))
@@ -124,6 +127,10 @@ class SubscriptionStatus {
 
   /// Whether the server allows UPI AutoPay set-up (off in LIVE at launch).
   final bool autopayAvailable;
+
+  /// Server-verified role is admin_user (shows the admin screen entry only;
+  /// the backend enforces every admin action).
+  final bool isAdmin;
 
   /// Recent payment attempts from the server, newest first.
   final List<PaymentHistoryItem> history;
@@ -270,6 +277,16 @@ class SubscriptionFailure implements Exception {
 
 /// Driver-facing text for backend error codes.
 String subscriptionErrorMessage(String code) => switch (code) {
+  'role_conflict' =>
+    'Your account role is being updated. Sign out and sign in again.',
+  'account_disabled' => 'This account is disabled. Contact support.',
+  'admin_required' => 'Only an administrator can do this.',
+  'recent_sign_in_required' =>
+    'For safety, sign in again before changing a role.',
+  'last_admin' => 'You cannot remove the last administrator.',
+  'admin_index_missing' =>
+    'Admin list not initialised on the server. Contact support.',
+  'user_not_found' => 'No such user.',
   'already_active' =>
     'Your 24-hour access is still active. You can pay again after it ends.',
   'autopay_debit_in_progress' =>

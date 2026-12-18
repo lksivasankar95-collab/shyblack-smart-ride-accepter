@@ -64,6 +64,12 @@ export interface PaymentGateway {
     contact: string;
     notes: Record<string, string>;
   }): Promise<{ paymentId: string | null }>;
+  /**
+   * GET /customers/:id/tokens/:token. Razorpay: "Always check the token
+   * status before attempting the debit. If the token is not `confirmed`, do
+   * not attempt the debit." Returns the token's status string.
+   */
+  fetchTokenStatus(customerId: string, tokenId: string): Promise<string>;
   /** PUT /customers/:id/tokens/:token/cancel. */
   cancelToken(customerId: string, tokenId: string): Promise<{ status: string }>;
 }
@@ -77,8 +83,21 @@ export interface Deps {
    * called, or the active mode for callables and schedulers.
    */
   mode: PaymentMode;
-  /** The deployment's active mode (PAYMENT_MODE). Only it grants access. */
+  /**
+   * The mode this call may sell and grant in. Callables: the verified
+   * caller's mode (admin -> test, normal -> normalMode). Webhooks and
+   * schedulers: the endpoint's / run's own mode (grants are additionally
+   * checked against the payer's mode through `payerMode`).
+   */
   activeMode: PaymentMode;
+  /** Normal users' mode (PAYMENT_MODE; "live" in production). */
+  normalMode: PaymentMode;
+  /**
+   * The payer's current trusted mode (Firestore role + Auth custom claim);
+   * null on a conflict or disabled account. A payment grants access only
+   * when its mode equals this.
+   */
+  payerMode: (uid: string) => Promise<PaymentMode | null>;
   /** UPI AutoPay set-up and renewals allowed (AUTOPAY_ENABLED[mode]). */
   autopayEnabled: boolean;
   keyId: string;

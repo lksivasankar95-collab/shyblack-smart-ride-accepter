@@ -30,6 +30,9 @@ let notifiedOrders: Array<{ id: string; tokenId: string; paymentAfterSec: number
 let debits: Array<{ orderId: string; tokenId: string; amount: number; email: string; contact: string }>;
 let cancels: Array<{ customerId: string; tokenId: string }>;
 let debitThrows: boolean;
+let tokenStatus: string;
+let tokenFetchThrows: boolean;
+let tokenFetches: number;
 let d: svc.Deps;
 
 beforeEach(() => {
@@ -42,6 +45,9 @@ beforeEach(() => {
   debits = [];
   cancels = [];
   debitThrows = false;
+  tokenStatus = "confirmed";
+  tokenFetchThrows = false;
+  tokenFetches = 0;
   d = {
     store,
     gateway: {
@@ -67,6 +73,11 @@ beforeEach(() => {
         debits.push({ orderId: i.orderId, tokenId: i.tokenId, amount: i.amount, email: i.email, contact: i.contact });
         return { paymentId: `pay_${i.orderId}` };
       },
+      fetchTokenStatus: async () => {
+        tokenFetches++;
+        if (tokenFetchThrows) throw new Error("timeout");
+        return tokenStatus;
+      },
       cancelToken: async (customerId, tokenId) => {
         cancels.push({ customerId, tokenId });
         return { status: "cancellation_initiated" };
@@ -74,6 +85,8 @@ beforeEach(() => {
     },
     mode: "test",
     activeMode: "test",
+    normalMode: "test",
+    payerMode: async () => "test",
     autopayEnabled: true,
     keyId: "rzp_test_key",
     keySecret: KEY_SECRET,
@@ -304,6 +317,45 @@ describe("UPI AutoPay renewals", () => {
     assert.equal(lastRenewal(uid).failureReason, "mandate_paused");
     await tokenHook("confirmed"); // customer resumed
     assert.equal(mandate(uid).status, "active");
+  });
+
+  test("mandate revoked at Razorpay but its webhook not yet received: no debit", async () => {
+    const { uid } = await withActiveMandate();
+    await notifyRenewal();
+    clock = lastRenewal(uid).earliestDebitAt!;
+    tokenStatus = "cancelled"; // revoked in the UPI app; token.cancelled not delivered yet
+    await autopay.runAutopayRenewals(d);
+    assert.equal(tokenFetches, 1);
+    assert.equal(debits.length, 0);
+    assert.equal(lastRenewal(uid).status, "skipped");
+    assert.equal(lastRenewal(uid).failureReason, "token_cancelled");
+    clock += HOUR;
+    await autopay.runAutopayRenewals(d);
+    assert.equal(debits.length, 0);
+  });
+
+  test("token status unavailable: no debit, recorded as error, never retried for the period", async () => {
+    const { uid } = await withActiveMandate();
+    await notifyRenewal();
+    clock = lastRenewal(uid).earliestDebitAt!;
+    tokenFetchThrows = true;
+    await autopay.runAutopayRenewals(d);
+    assert.equal(debits.length, 0);
+    assert.equal(lastRenewal(uid).failureReason, "token_status_unavailable");
+    tokenFetchThrows = false;
+    clock += HOUR;
+    await autopay.runAutopayRenewals(d);
+    assert.equal(debits.length, 0);
+  });
+
+  test("confirmed token at Razorpay is checked once, then debited", async () => {
+    const { uid } = await withActiveMandate();
+    await notifyRenewal();
+    clock = lastRenewal(uid).earliestDebitAt!;
+    await autopay.runAutopayRenewals(d);
+    assert.equal(tokenFetches, 1);
+    assert.equal(debits.length, 1);
+    assert.equal(lastRenewal(uid).status, "debit_pending");
   });
 
   test("notification webhook racing ahead of order creation asks Razorpay to retry", async () => {

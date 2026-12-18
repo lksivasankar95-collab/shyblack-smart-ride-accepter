@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ShyBlack AutoPay TEST harness (emulator only)</title>
+<style>
+  body { font: 15px/1.5 system-ui, sans-serif; background:#0b0b0b; color:#e8e8e8; max-width: 760px; margin: 24px auto; padding: 0 16px; }
+  h1 { font-size: 20px; } .warn { color:#ffcc66; }
+  button { background:#39ff14; color:#000; border:0; padding:9px 14px; margin:4px 4px 4px 0; border-radius:8px; font-weight:700; cursor:pointer; }
+  button.secondary { background:#333; color:#eee; }
+  pre { background:#151515; padding:12px; border-radius:8px; white-space:pre-wrap; word-break:break-word; max-height: 420px; overflow:auto; }
+</style>
+</head>
+<body>
+<h1>ShyBlack UPI AutoPay — Razorpay TEST harness</h1>
+<p class="warn">Local Firebase emulators only (Auth, Firestore, Functions with PAYMENT_MODE=test).
+Razorpay TEST mode: no real money. Production and LIVE are not touched.</p>
+<ol>
+  <li><button id="b-user">1. Create emulator test user + session</button></li>
+  <li><button id="b-status" class="secondary">Read subscription status</button></li>
+  <li><button id="b-mandate">2. Set up AutoPay (Razorpay TEST checkout)</button></li>
+  <li><button id="b-cancel" class="secondary">3. Cancel AutoPay</button></li>
+</ol>
+<pre id="log"></pre>
+<script src="https://checkout.razorpay.com/v1/checkout.js"></script>
+<script>
+const PROJECT = "shyblack-trading-intelli-3ce5b";
+const FN = `http://127.0.0.1:5001/${PROJECT}/asia-south1/`;
+const AUTH = "http://127.0.0.1:9099/identitytoolkit.googleapis.com/v1/";
+let idToken = null, sessionId = null;
+const out = document.getElementById("log");
+function log(label, v) {
+  const t = new Date().toISOString();
+  out.textContent = `[${t}] ${label}\n${typeof v === "string" ? v : JSON.stringify(v, null, 2)}\n\n` + out.textContent;
+}
+async function call(name, data = {}) {
+  const r = await fetch(FN + name, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", Authorization: `Bearer ${idToken}` },
+    body: JSON.stringify({ data: { sessionId, ...data } }),
+  });
+  const j = await r.json();
+  if (j.error) throw new Error(`${name}: ${j.error.status} ${j.error.message}`);
+  return j.result;
+}
+document.getElementById("b-user").onclick = async () => {
+  try {
+    const email = `autopay-e2e-${Date.now()}@example.com`;
+    const r = await fetch(AUTH + "accounts:signUp?key=emulator", {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ email, password: "emulator-only-" + Date.now(), displayName: "AutoPay E2E", returnSecureToken: true }),
+    });
+    const j = await r.json();
+    if (!j.idToken) throw new Error(JSON.stringify(j));
+    idToken = j.idToken;
+    const s = await call("startSession");
+    sessionId = s.sessionId;
+    log("user + session", { email, uid: j.localId, sessionIdSet: !!sessionId });
+  } catch (e) { log("ERROR", String(e)); }
+};
+document.getElementById("b-status").onclick = async () => {
+  try { log("getSubscriptionStatus", await call("getSubscriptionStatus")); } catch (e) { log("ERROR", String(e)); }
+};
+document.getElementById("b-mandate").onclick = async () => {
+  try {
+    const o = await call("createMandateOrder");
+    log("createMandateOrder", { orderId: o.orderId, customerId: o.customerId, amount: o.amount, currency: o.currency, keyIsTest: o.keyId.startsWith("rzp_test_") });
+    if (!o.keyId.startsWith("rzp_test_")) { log("STOP", "server returned a non-TEST key"); return; }
+    const rzp = new Razorpay({
+      key: o.keyId, order_id: o.orderId, customer_id: o.customerId, recurring: "1",
+      name: "ShyBlack (TEST)", description: "UPI AutoPay ₹69 daily — TEST mode",
+      prefill: { email: "autopay-e2e@example.com", contact: "9999999999", method: "upi" },
+      handler: async (resp) => {
+        log("checkout returned (client claim, not trusted)", { paymentId: resp.razorpay_payment_id, orderId: resp.razorpay_order_id });
+        try {
+          log("verifyPayment (server-side signature + Razorpay fetch)", await call("verifyPayment", {
+            orderId: resp.razorpay_order_id, paymentId: resp.razorpay_payment_id, signature: resp.razorpay_signature,
+          }));
+        } catch (e) { log("ERROR", String(e)); }
+      },
+      modal: { ondismiss: () => log("checkout", "closed by user") },
+    });
+    rzp.on("payment.failed", (r) => log("checkout payment.failed", { code: r.error?.code, reason: r.error?.reason }));
+    rzp.open();
+  } catch (e) { log("ERROR", String(e)); }
+};
+document.getElementById("b-cancel").onclick = async () => {
+  try { log("cancelMandate", await call("cancelMandate")); } catch (e) { log("ERROR", String(e)); }
+};
+</script>
+</body>
+</html>

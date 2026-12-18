@@ -36,6 +36,23 @@ export function sameMode<T extends { mode?: unknown }>(
   return doc && docMode(doc) === mode ? doc : null;
 }
 
+/**
+ * The entitlement that counts for a caller in `mode`. Same-mode only, with
+ * one exception (owner decision 2026-12-18): an admin (TEST mode) keeps an
+ * already-paid, still-active LIVE pass until it expires. A TEST entitlement
+ * never counts for a LIVE (normal) user.
+ */
+export function effectiveEntitlement<
+  T extends { mode?: unknown; status: string; expiresAt: number },
+>(doc: T | null | undefined, mode: PaymentMode, now: number): T | null {
+  const same = sameMode(doc, mode);
+  if (same) return same;
+  if (mode === "test" && doc && docMode(doc) === "live" && doc.status === "active" && now < doc.expiresAt) {
+    return doc;
+  }
+  return null;
+}
+
 export interface ModeCredentials {
   keyId: string;
   keySecret: string;

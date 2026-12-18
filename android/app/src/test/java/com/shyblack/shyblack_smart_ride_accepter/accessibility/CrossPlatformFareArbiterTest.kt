@@ -149,4 +149,24 @@ class CrossPlatformFareArbiterTest {
         arbiter.offerSeen(rapido, 6_000)
         assertEquals(6_000L, arbiter.runStartedAt(rapido, 6_100))
     }
+
+    @Test
+    fun simultaneousUberWithAmbiguousFareDoesNotOutbidRapido() {
+        // 2026-12-18: an Uber card whose fare could not be confirmed is not
+        // eligible, so a simultaneous eligible Rapido offer still proceeds.
+        val arbiter = CrossPlatformFareArbiter()
+        arbiter.evaluated(uber, null, eligible = false, now = 1_000)
+        arbiter.evaluated(rapido, 15_000, eligible = true, now = 1_010)
+        assertEquals(Decision.Proceed, arbiter.decide(rapido, 15_000, 1_020, holdUsed = false))
+    }
+
+    @Test
+    fun simultaneousOffersStillLockToOneTap() {
+        val arbiter = CrossPlatformFareArbiter()
+        arbiter.evaluated(uber, 30_000, eligible = true, now = 1_000)
+        arbiter.evaluated(ola, 30_000, eligible = true, now = 1_005)
+        assertEquals(Decision.Proceed, arbiter.decide(uber, 30_000, 1_010, holdUsed = false))
+        arbiter.committed(uber, "u1", 1_011)
+        assertEquals(Decision.Locked(uber), arbiter.decide(ola, 30_000, 1_020, holdUsed = false))
+    }
 }

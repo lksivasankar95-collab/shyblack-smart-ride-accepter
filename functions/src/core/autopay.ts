@@ -39,7 +39,7 @@ import {
   type GatewayPayment,
 } from "./common";
 import { evaluateEntitlement } from "./entitlement";
-import { docMode, sameMode, type PaymentMode } from "./mode";
+import { docMode, effectiveEntitlement, sameMode, type PaymentMode } from "./mode";
 import type {
   DenyReason,
   EntitlementDoc,
@@ -129,7 +129,7 @@ export async function createMandateOrder(
   const now = d.now();
   const user = await d.store.runTransaction(async (tx) => {
     const { user } = await requireActiveSession(tx, uid, sessionId);
-    const ent = sameMode(await tx.get<EntitlementDoc>(C.entitlements, uid), d.mode);
+    const ent = effectiveEntitlement(await tx.get<EntitlementDoc>(C.entitlements, uid), d.mode, now);
     const mandate = sameMode(await tx.get<MandateDoc>(C.mandates, uid), d.mode);
     if (isActive(ent, now)) {
       // Paying now would charge for time the driver already has.
@@ -393,7 +393,10 @@ async function submitDebit(d: Deps, id: string): Promise<string> {
     const ent = sameMode(await tx.get<EntitlementDoc>(C.entitlements, r.uid), d.mode);
     if (now < r.earliestDebitAt || now < r.cycleExpiresAt) return null; // not yet
     let skip: string | null = null;
-    if (!mandate || mandate.tokenId !== r.tokenId || mandate.status !== "active") {
+    const payerMode = await d.payerMode(r.uid);
+    if (payerMode !== d.mode) {
+      skip = "payer_mode_changed"; // e.g. admin demoted: never debit with the other mode
+    } else if (!mandate || mandate.tokenId !== r.tokenId || mandate.status !== "active") {
       skip = `mandate_${mandate?.status ?? "missing"}`;
     } else if (ent && ent.expiresAt > r.cycleExpiresAt) {
       skip = "already_renewed"; // paid manually meanwhile: no second charge
@@ -409,6 +412,20 @@ async function submitDebit(d: Deps, id: string): Promise<string> {
     return { r, mandate: mandate! };
   });
   if (!claim) return "not_due";
+
+  // Live token status from Razorpay, not only the webhook-maintained copy: a
+  // revoked or paused mandate whose webhook is late or lost is never debited.
+  let tokenStatus: string;
+  try {
+    tokenStatus = await d.gateway.fetchTokenStatus(claim.r.customerId, claim.r.tokenId);
+  } catch {
+    await markRenewal(d, id, "error", "token_status_unavailable", "debit_creating");
+    return "error";
+  }
+  if (tokenStatus !== "confirmed") {
+    await markRenewal(d, id, "skipped", `token_${tokenStatus || "unknown"}`, "debit_creating");
+    return "skipped";
+  }
 
   try {
     const res = await d.gateway.createRecurringPayment({
@@ -664,7 +681,7 @@ export async function getSubscriptionStatus(
     const user = await tx.get<UserDoc>(C.users, uid);
     const session = sid ? await tx.get<SessionDoc>(C.sessions, sid) : null;
     // Only records of the active mode are shown or counted.
-    const ent = sameMode(await tx.get<EntitlementDoc>(C.entitlements, uid), d.activeMode);
+    const ent = effectiveEntitlement(await tx.get<EntitlementDoc>(C.entitlements, uid), d.activeMode, now);
     const mandate = sameMode(await tx.get<MandateDoc>(C.mandates, uid), d.activeMode);
     const renewal = mandate?.lastRenewalId
       ? sameMode(await tx.get<RenewalDoc>(C.renewals, mandate.lastRenewalId), d.activeMode)

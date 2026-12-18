@@ -28,8 +28,10 @@ service cloud.firestore {
       allow read: if request.auth != null && resource.data.uid == request.auth.uid;
       allow write: if false;
     }
-    // webhookEvents, auditLog, mandateTokens, tokenEvents and everything
-    // else: no client access.
+    // webhookEvents, auditLog, mandateTokens, tokenEvents, meta (admin
+    // index), roleAudit and everything else: no client access. Roles are
+    // changed only by Cloud Functions (Admin SDK); an admin custom claim
+    // opens nothing here either.
     match /{document=**} {
       allow read, write: if false;
     }
