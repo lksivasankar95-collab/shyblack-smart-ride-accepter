@@ -308,6 +308,43 @@ class MainActivity : FlutterActivity() {
                 )
             }
 
+            // Multi-platform engine (2026-12-19): capability diagnostics. Read-only.
+            "getActionCapabilities" -> {
+                val caps = com.shyblack.shyblack_smart_ride_accepter.action.ActionCapabilityProbe
+                    .capabilities(this) { isAccessibilityServiceEnabled() }
+                val preference = store.actionProviderPreference()
+                val selection = com.shyblack.shyblack_smart_ride_accepter.action.ActionProviderSelector.select(
+                    preference = preference,
+                    capabilities = caps,
+                    platformAutomationAllowed = true,
+                )
+                result.success(
+                    mapOf(
+                        "androidRelease" to android.os.Build.VERSION.RELEASE,
+                        "sdkInt" to android.os.Build.VERSION.SDK_INT,
+                        "preference" to preference.wireName,
+                        "activeProvider" to selection.provider?.wireName,
+                        "activeReason" to selection.reason,
+                        "providers" to caps.values.sortedBy { it.provider.ordinal }.map { it.toWire() },
+                        "lastSelection" to store.lastActionProviderSelection(),
+                        "platforms" to com.shyblack.shyblack_smart_ride_accepter.platform.PlatformSupportRegistry
+                            .entries.map { it.toWire() },
+                    ),
+                )
+            }
+
+            "setActionProviderPreference" -> {
+                val wire = call.argument<String>("preference")
+                val parsed = com.shyblack.shyblack_smart_ride_accepter.action.ActionProviderPreference.entries
+                    .firstOrNull { it.wireName == wire }
+                if (parsed == null) {
+                    result.error("bad_preference", "Unknown action provider preference", null)
+                } else {
+                    store.setActionProviderPreference(parsed)
+                    result.success(parsed.wireName)
+                }
+            }
+
             "getAcceptDelayMs" -> result.success(store.acceptDelayMs())
 
             // Owner request 2026-12-17: own minimum fare / pickup km per platform.

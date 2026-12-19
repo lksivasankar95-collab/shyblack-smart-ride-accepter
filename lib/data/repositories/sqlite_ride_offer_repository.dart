@@ -200,7 +200,8 @@ class SqliteRideOfferRepository implements RideOfferRepository {
   /// Native lifecycle states past "pending" are owned by native evidence.
   static bool preservesNativeState(AcceptanceState current) {
     final rank = current.lifecycleRank;
-    return rank != null && rank > AcceptanceState.acceptancePending.lifecycleRank!;
+    return rank != null &&
+        rank > AcceptanceState.acceptancePending.lifecycleRank!;
   }
 
   @override
@@ -222,6 +223,7 @@ class SqliteRideOfferRepository implements RideOfferRepository {
             "drop_address IS NOT NULL OR dedupe_key != '')",
         whereArgs: [redactBefore.millisecondsSinceEpoch],
       );
+      await _deleteHistoryBefore(txn, deleteBefore.millisecondsSinceEpoch);
       if (await _hasLegacyBackup(txn)) {
         await txn.delete(
           'offers_backup_v3',
@@ -262,12 +264,7 @@ class SqliteRideOfferRepository implements RideOfferRepository {
           eventAt: eventAt ?? DateTime.now().millisecondsSinceEpoch,
         );
         if (merge.isEmpty) return NativeStateApplyResult.ignored;
-        await txn.update(
-          'offers',
-          merge,
-          where: 'id = ?',
-          whereArgs: [id],
-        );
+        await txn.update('offers', merge, where: 'id = ?', whereArgs: [id]);
         return NativeStateApplyResult.detailMerged;
       }
       final now = DateTime.now().millisecondsSinceEpoch;
@@ -295,6 +292,31 @@ class SqliteRideOfferRepository implements RideOfferRepository {
         where: 'id = ?',
         whereArgs: [id],
       );
+      // v9 history: every applied native transition, and every action
+      // attempt/result, is appended (never updated in place).
+      await txn.insert('acceptance_events', {
+        'offer_id': id,
+        'from_state': current.storageValue,
+        'to_state': state.storageValue,
+        'reason': detail?.outcomeReason,
+        'source': 'native',
+        'at': now,
+      });
+      if (state == AcceptanceState.actionAttempted ||
+          state == AcceptanceState.actionExecuted ||
+          state == AcceptanceState.actionBlocked) {
+        await txn.insert('action_attempts', {
+          'offer_id': id,
+          // Accessibility is the only provider that can ever dispatch.
+          'provider': state == AcceptanceState.actionBlocked
+              ? 'none'
+              : 'accessibility',
+          'method': detail?.actionMethod,
+          'result': state.storageValue,
+          'reason': detail?.outcomeReason,
+          'at': now,
+        });
+      }
       return NativeStateApplyResult.applied;
     });
   }
@@ -366,7 +388,8 @@ class SqliteRideOfferRepository implements RideOfferRepository {
     for (final entry in candidate.entries) {
       final existing = row[entry.key];
       // The tap method and the first tap time are never replaced.
-      final fillOnly = !sameStep ||
+      final fillOnly =
+          !sameStep ||
           entry.key == 'action_method' ||
           entry.key == 'acceptance_attempted_at' ||
           entry.key == 'acceptance_method';
@@ -390,6 +413,10 @@ class SqliteRideOfferRepository implements RideOfferRepository {
   Future<void> clear() async {
     await _db.transaction((txn) async {
       await txn.delete('offers');
+      // Clearing history clears every ride-related record (schema v9).
+      for (final table in _historyTables.keys) {
+        await txn.delete(table);
+      }
       if (await _hasLegacyBackup(txn)) {
         await txn.delete('offers_backup_v3');
       }
@@ -405,6 +432,7 @@ class SqliteRideOfferRepository implements RideOfferRepository {
         where: 'detected_at < ?',
         whereArgs: [cutoffMillis],
       );
+      await _deleteHistoryBefore(txn, cutoffMillis);
       if (await _hasLegacyBackup(txn)) {
         await txn.delete(
           'offers_backup_v3',
@@ -413,6 +441,27 @@ class SqliteRideOfferRepository implements RideOfferRepository {
         );
       }
     });
+  }
+
+  /// v9 ride-related history tables and their time column. They follow the
+  /// same on-device retention and clearing as `offers`.
+  static const Map<String, String> _historyTables = {
+    'acceptance_events': 'at',
+    'action_attempts': 'at',
+    'action_provider_diagnostics': 'checked_at',
+  };
+
+  static Future<void> _deleteHistoryBefore(
+    DatabaseExecutor txn,
+    int cutoffMillis,
+  ) async {
+    for (final entry in _historyTables.entries) {
+      await txn.delete(
+        entry.key,
+        where: '${entry.value} < ?',
+        whereArgs: [cutoffMillis],
+      );
+    }
   }
 
   Future<bool> _hasLegacyBackup(DatabaseExecutor executor) async {

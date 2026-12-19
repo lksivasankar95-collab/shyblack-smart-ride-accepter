@@ -10,7 +10,7 @@ the platform's Accept/Match/Confirm control.
 
 | Layer | Location | Notes |
 |---|---|---|
-| Flutter UI / state | `lib/features/*`, `lib/core/*`, `lib/domain/*`, `lib/data/*` | Riverpod `Notifier`/`AsyncNotifier`; SQLite DB `shyblack_smart_ride.db` (schema v5, `lib/core/database/app_database.dart`) |
+| Flutter UI / state | `lib/features/*`, `lib/core/*`, `lib/domain/*`, `lib/data/*` | Riverpod `Notifier`/`AsyncNotifier`; SQLite DB `shyblack_smart_ride.db` (schema v9, `lib/core/database/app_database.dart`) |
 | Bridge | `android/.../MainActivity.kt`, `lib/core/services/native_bridge.dart` | MethodChannel `com.shyblack.ride/control`; EventChannel `com.shyblack.ride/events` (no Dart listener) |
 | Detection | `android/.../accessibility/ShyBlackAccessibilityService.kt` | Event-driven + 800 ms periodic tick; window-tree text, OCR fallback |
 | Policies (pure, unit-tested) | `android/.../accessibility/*Policy.kt`, `UberOrderDetectionEngine.kt`, `platform/FareExtractor.kt`, `platform/RupeeMisreadRecovery.kt` | Authoritative production decision logic |
@@ -33,7 +33,7 @@ flutter build apk --debug
 flutter build apk --release                    # needs SHYBLACK_KEYSTORE_PATH/_KEY_ALIAS/_KEYSTORE_PASSWORD/_KEY_PASSWORD
 ```
 
-Logcat tags: `ShyBlackTiming`, `ShyBlackDiag`, `ShyBlackAutoAcceptTest`, `ShyBlackService`, `ShyBlackRestart`.
+Logcat tags: `ShyBlackTiming`, `ShyBlackDiag`, `ShyBlackProvider`, `ShyBlackAutoAcceptTest`, `ShyBlackService`, `ShyBlackRestart`.
 Package: `com.shyblack.shyblack_smart_ride_accepter`.
 
 ## Global engineering rules
@@ -61,6 +61,16 @@ Package: `com.shyblack.shyblack_smart_ride_accepter`.
 - Dispatch re-validates monitoring state, secure-app/UPI state, foreground platform, node freshness and window ownership (`DispatchAuthorizationPolicy`).
 - Missing pickup distance or ambiguous fare must never auto-accept (fail closed).
 - Never analyse ShyBlack's own windows or protected payment apps.
+
+## Local data privacy (permanent owner rule, 2026-12-19 — release-blocking)
+
+Audit data flows before every code change. Any change that sends ride-related data to a server is a release-blocking defect.
+
+- ALL ride-related data stays on the device in local SQLite / SharedPreferences: ride history, detected offers, OCR text, fares, pickup locations, destinations, action attempts, acceptance events, diagnostics and logs.
+- Never upload it. No cloud tables, APIs, Firebase collections, analytics events, telemetry, background uploads or sync jobs for ride data.
+- The backend (Firebase Functions/Firestore, Razorpay) is ONLY for payments: account/session, subscription, entitlement, payments, mandates, renewals, Razorpay webhooks, admin roles. Keep it completely separate from ride storage.
+- Local migrations must preserve existing history. Cloud backup/device transfer stay excluded (`data_extraction_rules.xml`, `allowBackup=false`); document honestly that clearing data, uninstalling or changing phones deletes ride history permanently.
+- Guard test: `test/data_privacy_guard_test.dart` (allow-list of the only files that may reach the network). Extend the allow-list only for payment code.
 
 ## Known open issues
 

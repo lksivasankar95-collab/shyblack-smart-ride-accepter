@@ -668,6 +668,43 @@ class DetectionStore private constructor(context: Context) {
         return safe
     }
 
+    /** Driver's action-provider choice (multi-platform engine); unset = AUTOMATIC (unchanged behaviour). */
+    fun actionProviderPreference(): com.shyblack.shyblack_smart_ride_accepter.action.ActionProviderPreference =
+        com.shyblack.shyblack_smart_ride_accepter.action.ActionProviderPreference.fromWire(
+            prefs.getString(KEY_ACTION_PROVIDER_PREFERENCE, null),
+        )
+
+    @Synchronized
+    fun setActionProviderPreference(
+        value: com.shyblack.shyblack_smart_ride_accepter.action.ActionProviderPreference,
+    ) {
+        prefs.edit().putString(KEY_ACTION_PROVIDER_PREFERENCE, value.wireName).commit()
+    }
+
+    @Volatile private var lastProviderKey: String? = null
+
+    /**
+     * Last provider selection made at dispatch time (diagnostics only, no
+     * screen text). Written only when it changes, so the dispatch path does
+     * not queue a SharedPreferences write on every re-check.
+     */
+    fun recordActionProviderSelection(provider: String?, reason: String, atEpochMs: Long) {
+        val key = "${provider ?: "none"}|$reason"
+        if (key == lastProviderKey) return
+        lastProviderKey = key
+        prefs.edit()
+            .putString(KEY_LAST_PROVIDER, provider ?: "none")
+            .putString(KEY_LAST_PROVIDER_REASON, reason)
+            .putLong(KEY_LAST_PROVIDER_AT, atEpochMs)
+            .apply()
+    }
+
+    fun lastActionProviderSelection(): Map<String, Any?> = mapOf(
+        "provider" to prefs.getString(KEY_LAST_PROVIDER, null),
+        "reason" to prefs.getString(KEY_LAST_PROVIDER_REASON, null),
+        "at" to prefs.getLong(KEY_LAST_PROVIDER_AT, 0L).takeIf { it > 0L },
+    )
+
     /** Forces production auto-accept off (boot/update restore, compliance). */
     @Synchronized
     fun forceAutomaticAcceptanceOff() {
@@ -1935,6 +1972,10 @@ class DetectionStore private constructor(context: Context) {
         private const val KEY_PROTECTED_MODE = "protected_mode_enabled"
         private const val KEY_AUTOMATIC_ACCEPTANCE = "automatic_acceptance_enabled"
         private const val KEY_ACCEPT_DELAY_MS = "accept_delay_ms"
+        private const val KEY_ACTION_PROVIDER_PREFERENCE = "action_provider_preference"
+        private const val KEY_LAST_PROVIDER = "diag_last_action_provider"
+        private const val KEY_LAST_PROVIDER_REASON = "diag_last_action_provider_reason"
+        private const val KEY_LAST_PROVIDER_AT = "diag_last_action_provider_at"
         private const val KEY_AUTO_ACCEPT_ENABLE_ARMED_AT = "auto_accept_enable_armed_at"
         private const val KEY_UBER_REJECTED_STREAK = "uber_tap_rejected_streak"
         private const val KEY_UBER_STREAK_VERSION = "uber_tap_streak_version_code"

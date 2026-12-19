@@ -1838,14 +1838,24 @@ class ShyBlackAccessibilityService : AccessibilityService() {
         signatureDedupe.commit(signature, now)
 
         val testMode = settings.autoAcceptTestMode
+        // 2026-12-19: decided MANUAL up front (ELIGIBLE_MANUAL + driver
+        // highlight) instead of being blocked later at dispatch when
+        //  - the driver chose Manual only (or a provider that is never usable), or
+        //  - Uber has ignored the last taps on this app version (UC1).
+        // The dispatch-time checks stay as the second guard.
+        val decisionAutoAllowed =
+            com.shyblack.shyblack_smart_ride_accepter.action.ActionProviderSelector
+                .permitsAutomaticDecision(store.actionProviderPreference()) &&
+                uberTapsAllowed(platform)
+        val productionOn = settings.automaticAcceptanceEnabled && decisionAutoAllowed
         // Every platform follows the confirmed switch (no manual-only platform since 2026-12-13).
         val platformProductionEnabled = PlatformInteractionPolicy.productionEnabledFor(
             platform,
-            settings.automaticAcceptanceEnabled,
+            productionOn,
         )
         val interactionMode = PlatformInteractionPolicy.mode(
             platform = platform,
-            productionEnabled = settings.automaticAcceptanceEnabled,
+            productionEnabled = productionOn,
             testMode = testMode,
         )
         val decisionEnabled = AutoAcceptPolicy.decisionEnabled(
@@ -1944,7 +1954,7 @@ class ShyBlackAccessibilityService : AccessibilityService() {
             offerExpired = offerExpired,
             pickupExceeds = pickupExceeds,
             testMode = testMode,
-            platformAutoSupported = PlatformInteractionPolicy.autoSupported(platform),
+            platformAutoSupported = PlatformInteractionPolicy.autoSupported(platform) && decisionAutoAllowed,
             productionEnabled = settings.automaticAcceptanceEnabled,
         )
         // H3: the persisted state reflects only what is known before any
@@ -4029,7 +4039,7 @@ class ShyBlackAccessibilityService : AccessibilityService() {
         ActionLabelPolicy.hasAction(text)
 
     private fun isDispatchAuthorized(settings: MonitoringSettings, platform: RidePlatform): Boolean =
-        DispatchAuthorizationPolicy.isAuthorized(
+        actionProviderAllows(platform) && DispatchAuthorizationPolicy.isAuthorized(
             monitoringActive = store.isMonitoringActive(),
             secureAppActive = store.isSecureAppActive(),
             upiProtectionActive = store.isManualUpiProtectionActive(),
@@ -4043,6 +4053,40 @@ class ShyBlackAccessibilityService : AccessibilityService() {
             // a cached "true" can never outlive logout, expiry or revocation.
             entitlementValid = EntitlementGate.isValid(this),
         )
+
+    /**
+     * Multi-platform engine (2026-12-19): the driver's action-provider choice.
+     * This can only BLOCK a dispatch, never authorize one. AUTOMATIC (default)
+     * and ACCESSIBILITY select this service's gesture path, so behaviour is
+     * unchanged; MANUAL_ONLY, Shizuku and privileged input block (the latter
+     * two are never SUPPORTED, and there is no silent fallback).
+     */
+    private fun actionProviderAllows(platform: RidePlatform): Boolean {
+        val preference = store.actionProviderPreference()
+        val capabilities = when (preference) {
+            com.shyblack.shyblack_smart_ride_accepter.action.ActionProviderPreference.AUTOMATIC,
+            com.shyblack.shyblack_smart_ride_accepter.action.ActionProviderPreference.ACCESSIBILITY,
+            com.shyblack.shyblack_smart_ride_accepter.action.ActionProviderPreference.MANUAL_ONLY ->
+                com.shyblack.shyblack_smart_ride_accepter.action.AccessibilityGestureExecutor(
+                    serviceConnected = { true },
+                    gesturesDeclared = true,
+                    sdkInt = Build.VERSION.SDK_INT,
+                ).capability().let { mapOf(it.provider to it) }
+            else -> com.shyblack.shyblack_smart_ride_accepter.action.ActionCapabilityProbe
+                .capabilities(this) { true }
+        }
+        val selection = com.shyblack.shyblack_smart_ride_accepter.action.ActionProviderSelector.select(
+            preference = preference,
+            capabilities = capabilities,
+            platformAutomationAllowed = PlatformInteractionPolicy.autoSupported(platform),
+        )
+        store.recordActionProviderSelection(selection.provider?.wireName, selection.reason, System.currentTimeMillis())
+        if (selection.provider != com.shyblack.shyblack_smart_ride_accepter.action.ActionProvider.ACCESSIBILITY) {
+            Log.i(TAG_PROVIDER, "provider-block platform=${platform.wireName} reason=${selection.reason}")
+            return false
+        }
+        return true
+    }
 
     /** Fix 1: AudioManager mode needs no permission; null (unreadable) blocks. */
     private fun audioModeOrNull(): Int? = try {
@@ -5899,7 +5943,18 @@ class ShyBlackAccessibilityService : AccessibilityService() {
                         UberInteractionCapabilityPolicy.capability(next, platform, version),
                 )
             }
-            val state = AcceptancePipeline.verificationState(outcome)
+            // 2026-12-19: the acceptance verifier decides the final state.
+            // Lifecycle result is the same as AcceptancePipeline.verificationState
+            // (tested); the verdict adds EXPIRED / PLATFORM_IGNORED / UNKNOWN.
+            val verdict = com.shyblack.shyblack_smart_ride_accepter.action.RideAcceptanceVerifier.finalVerdict(
+                outcome = outcome,
+                executedToObservedMs = executedToObservedMs,
+                platformWindowCount = windowCount,
+            )
+            val state = verdict.verdict.lifecycle
+            timingLog("accept-verdict offerId=$recordId outcome=$outcome verdict=${verdict.verdict} " +
+                    "status=${verdict.verdict.status} evidence=${verdict.evidence} state=${state.wireName}",
+            )
             store.updatePendingAcceptanceState(
                 recordId,
                 state.wireName,
@@ -5909,7 +5964,8 @@ class ShyBlackAccessibilityService : AccessibilityService() {
                     verificationSource = StateEventDetail.sanitize(source),
                     verificationResult = outcome.name,
                     evidence = "attempt=$attempt executedToObservedMs=$executedToObservedMs " +
-                        "windows=$windowCount",
+                        "windows=$windowCount verdict=${verdict.verdict.name} " +
+                        "verdictEvidence=${verdict.evidence}",
                 ),
             )
             store.recordAcceptanceAttempt(
@@ -6234,6 +6290,7 @@ class ShyBlackAccessibilityService : AccessibilityService() {
         private const val EVENT_LATE_OUTLIER_MS = 1_000L
         private const val INSPECTION_OUTLIER_MS = 200L
         private const val DIAG_TAG = "ShyBlackDiag"
+        private const val TAG_PROVIDER = "ShyBlackProvider"
         private const val SLOW_EVENT_DELIVERY_LOG_MS = 100L
         private const val SLOW_INSPECTION_LOG_MS = 40L
         private const val AUTO_ACCEPT_TEST_TAG = "ShyBlackAutoAcceptTest"

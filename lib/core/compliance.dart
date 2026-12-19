@@ -20,6 +20,16 @@ abstract final class Disclosures {
       'text, a temporary screenshot of the offer area is read by on-device '
       'OCR and discarded immediately. Nothing is uploaded.';
 
+  /// Owner-supplied text (2026-12-19). Full document:
+  /// docs/legal/THIRD_PARTY_PLATFORM_DISCLAIMER.md (Policy.disclaimer).
+  static const thirdPartyDisclaimer =
+      'ShyBlack is an independent ride-offer assistance application and is not '
+      'affiliated with, endorsed by, or officially connected to Uber, Ola, '
+      'Rapido, or any other third-party ride platform. ShyBlack does not '
+      'guarantee ride acceptance, booking confirmation, or ride allocation. '
+      'Only the respective third-party platform can confirm whether a ride has '
+      'been successfully accepted.';
+
   static const localStorage =
       'Offer history and diagnostics are stored in SQLite on this device only. '
       'Screenshots are never saved. No uploads, no analytics.';

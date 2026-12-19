@@ -7,6 +7,7 @@ import '../../core/theme/app_colors.dart';
 import '../../core/widgets/shy_widgets.dart';
 import '../admin/admin_users_page.dart';
 import '../auth/account_card.dart';
+import '../action_capabilities/action_capabilities_page.dart';
 import '../background_reliability/background_reliability_page.dart';
 import '../auto_reject/auto_reject_page.dart';
 import '../multi_clicker/multi_clicker_page.dart';
@@ -17,6 +18,7 @@ import '../pickup_distance/pickup_distance_settings_page.dart';
 import '../platform_rules/platform_rules_page.dart';
 import '../subscription/auto_accept_state.dart';
 import '../subscription/entitlement_bridge.dart';
+import '../subscription/policy_page.dart';
 import '../subscription/subscription_page.dart';
 import '../subscription/subscription_controller.dart';
 import '../upi_safety/upi_safety_page.dart';
@@ -205,6 +207,22 @@ class SettingsPage extends ConsumerWidget {
                       onTap: () => Navigator.of(context).push(
                         MaterialPageRoute<void>(
                           builder: (_) => const BackgroundReliabilityPage(),
+                        ),
+                      ),
+                    ),
+                    const Divider(
+                      height: 1,
+                      indent: 62,
+                      color: AppColors.border,
+                    ),
+                    _NavTile(
+                      icon: Icons.verified_user_outlined,
+                      title: 'Action providers',
+                      subtitle:
+                          'Accessibility, Shizuku and privileged input capability; manual-only mode',
+                      onTap: () => Navigator.of(context).push(
+                        MaterialPageRoute<void>(
+                          builder: (_) => const ActionCapabilitiesPage(),
                         ),
                       ),
                     ),
@@ -489,6 +507,23 @@ class SettingsPage extends ConsumerWidget {
               ),
               const SizedBox(height: 12),
               const OfficialLinksCard(),
+              const SizedBox(height: 12),
+              ShyCard(
+                padding: EdgeInsets.zero,
+                child: _NavTile(
+                  key: const Key('third-party-disclaimer'),
+                  icon: Icons.gavel_outlined,
+                  title: 'Third-party platform disclaimer',
+                  subtitle:
+                      'Not affiliated with Uber, Ola or Rapido. Only the platform can confirm an acceptance.',
+                  onTap: () => Navigator.of(context).push(
+                    MaterialPageRoute<void>(
+                      builder: (_) =>
+                          const PolicyPage(policy: Policy.disclaimer),
+                    ),
+                  ),
+                ),
+              ),
               const SizedBox(height: 12),
               ShyCard(
                 child: Column(

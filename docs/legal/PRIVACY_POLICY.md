@@ -21,7 +21,7 @@ why, and your choices. It is written to meet the Digital Personal Data Protectio
 | Subscription status: activation time, expiry time, status (active/expired/revoked) | Our server | Deciding whether Auto-Accept may be enabled | Google Firebase (Cloud Firestore) |
 | UPI AutoPay (only if you set it up): Razorpay customer ID, mandate (token) ID, mandate status, the email address and mobile number you enter in Razorpay checkout, renewal attempts and their results | Razorpay and our server | Requesting each AutoPay debit (Razorpay requires email and mobile number for every debit), showing renewal status, stopping debits when you cancel | Google Firebase (Cloud Firestore); Razorpay |
 | Audit records of the above events | Our server | Security, dispute resolution, preventing duplicate charges | Google Firebase (Cloud Firestore) |
-| Ride-offer screen content (fare, pickup distance, platform name, offer text) | Android AccessibilityService and on-device text recognition (OCR) on your phone | Detecting ride offers and applying your fare and pickup filters | **On your phone only** (local database). Not sent to our servers. |
+| Ride-offer screen content (fare, pickup distance, platform name, offer text), action attempts, acceptance results and diagnostics | Android AccessibilityService and on-device text recognition (OCR) on your phone | Detecting ride offers, applying your fare and pickup filters, and showing what happened to each offer | **On your phone only** (local database). Never sent to our servers, analytics or any third party. |
 | App settings (minimum fare, pickup limit, platforms, alerts) | You | Running the filters you configure | On your phone only |
 
 We do **not** collect card numbers, UPI PINs, bank passwords or OTPs. Payments are entered
@@ -63,7 +63,11 @@ there. Your payment and subscription history is kept.
   for the period required by law.
 - Payment references and audit records: for the period required by tax and accounting
   law [e.g. 8 years under the Companies Act / GST rules — owner to confirm].
-- On-device offer history: until you clear it in the app or uninstall the app.
+- On-device ride history (offers, action attempts, acceptance results): deleted automatically
+  after 30 days; pickup and drop text is removed after 7 days. You can clear it earlier in the
+  app. It is excluded from Android cloud backup and device transfer, so clearing app data,
+  uninstalling or changing phones deletes it permanently. We cannot restore it, because we
+  never receive it.
 
 ## 6. Your rights
 

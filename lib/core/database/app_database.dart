@@ -7,7 +7,7 @@ class AppDatabase {
   const AppDatabase._();
 
   static const String fileName = 'shyblack_smart_ride.db';
-  static const int version = 8;
+  static const int version = 9;
 
   static Future<Database> open({
     String? databasePath,
@@ -16,7 +16,7 @@ class AppDatabase {
     final selectedFactory = factory ?? databaseFactory;
     final resolvedPath =
         databasePath ?? path.join(await getDatabasesPath(), fileName);
-    return selectedFactory.openDatabase(
+    final db = await selectedFactory.openDatabase(
       resolvedPath,
       options: OpenDatabaseOptions(
         version: version,
@@ -27,6 +27,7 @@ class AppDatabase {
         },
       ),
     );
+    return db;
   }
 
   static Future<void> createSchema(Database db, int version) async {
@@ -71,6 +72,7 @@ class AppDatabase {
     await addOutcomeEvidenceColumns(db);
     await addV7Columns(db);
     await addV8Columns(db);
+    await addV9Tables(db);
     await db.execute(
       'CREATE INDEX idx_offers_detected_at ON offers (detected_at DESC)',
     );
@@ -183,6 +185,60 @@ class AppDatabase {
       // Existing rows read back as "not read".
       await addV8Columns(db);
     }
+    if (oldVersion < 9) {
+      // v9 (multi-platform engine): three new append-only history tables.
+      // No existing table, row or column is touched.
+      await addV9Tables(db);
+    }
+  }
+
+  /// v9 history tables. `offers` remains the ride-offer table and `settings`
+  /// the app-settings table; per-platform rules stay in the native store
+  /// (single source of truth for the decision path).
+  static Future<void> addV9Tables(Database db) async {
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS acceptance_events (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        offer_id TEXT NOT NULL,
+        from_state TEXT,
+        to_state TEXT NOT NULL,
+        reason TEXT,
+        source TEXT NOT NULL DEFAULT 'native',
+        at INTEGER NOT NULL
+      )
+    ''');
+    await db.execute(
+      'CREATE INDEX IF NOT EXISTS idx_acceptance_events_offer '
+      'ON acceptance_events (offer_id, at)',
+    );
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS action_attempts (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        offer_id TEXT NOT NULL,
+        provider TEXT NOT NULL,
+        method TEXT,
+        result TEXT NOT NULL,
+        reason TEXT,
+        at INTEGER NOT NULL
+      )
+    ''');
+    await db.execute(
+      'CREATE INDEX IF NOT EXISTS idx_action_attempts_offer '
+      'ON action_attempts (offer_id, at)',
+    );
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS action_provider_diagnostics (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        checked_at INTEGER NOT NULL,
+        provider TEXT NOT NULL,
+        status TEXT NOT NULL,
+        reason TEXT
+      )
+    ''');
+    await db.execute(
+      'CREATE INDEX IF NOT EXISTS idx_provider_diag_checked '
+      'ON action_provider_diagnostics (checked_at DESC)',
+    );
   }
 
   static Future<void> addV8Columns(Database db) async {

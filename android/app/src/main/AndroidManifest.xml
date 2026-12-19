@@ -84,5 +84,8 @@
         <package android:name="com.theporter.android.driverapp" />
         <package android:name="in.juspay.nammayatripartner" />
         <package android:name="sinet.startup.inDriver" />
+        <!-- Capability diagnostics only (2026-12-19): reports whether the Shizuku
+             manager is installed. ShyBlack never binds to it or injects input. -->
+        <package android:name="moe.shizuku.privileged.api" />
     </queries>
 </manifest>

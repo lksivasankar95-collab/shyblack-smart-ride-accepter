@@ -62,7 +62,8 @@ void main() {
         databasePath: path,
         factory: databaseFactoryFfi,
       );
-      expect(await db.getVersion(), 8);
+      // 2026-12-19: current schema is v9 (history tables only).
+      expect(await db.getVersion(), 9);
       final rows = await SqliteRideOfferRepository(db).query();
       expect(rows, hasLength(51));
       expect(rows.every((o) => o.evidence.notificationStatus == null), isTrue);

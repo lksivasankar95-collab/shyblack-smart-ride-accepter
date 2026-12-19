@@ -39,6 +39,9 @@ android {
         versionCode = flutter.versionCode
         versionName = flutter.versionName
         buildConfigField("String", "ENTITLEMENT_PUBLIC_KEY", "\"$entitlementPublicKey\"")
+        // Instrumented tests (src/androidTest). Run on an emulator only, never on
+        // the live driving phone: connectedAndroidTest replaces the installed app.
+        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
     buildFeatures {
@@ -85,6 +88,8 @@ dependencies {
     testImplementation("junit:junit:4.13.2")
     // Real org.json for JVM unit tests (Android's stub throws off-device).
     testImplementation("org.json:json:20250517")
+    androidTestImplementation("androidx.test:runner:1.6.2")
+    androidTestImplementation("androidx.test.ext:junit:1.2.1")
     implementation("com.google.mlkit:text-recognition:16.0.1")
     // Same BoM as the firebase_core/firebase_auth Flutter plugins (35.2.0):
     // the entitlement refresher needs the signed-in user's ID token.

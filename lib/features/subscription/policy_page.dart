@@ -9,6 +9,10 @@ enum Policy {
   refund(
     'Refund and Cancellation Policy',
     'docs/legal/REFUND_AND_CANCELLATION_POLICY.md',
+  ),
+  disclaimer(
+    'Third-Party Ride Platform Disclaimer',
+    'docs/legal/THIRD_PARTY_PLATFORM_DISCLAIMER.md',
   );
 
   const Policy(this.title, this.asset);
