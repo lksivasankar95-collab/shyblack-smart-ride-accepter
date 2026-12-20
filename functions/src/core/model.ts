@@ -17,7 +17,8 @@ export interface UserDoc {
   lastPayment: { orderId: string; status: PaymentStatus; updatedAt: number } | null;
   // Roles (2026-12-18). Written only by Cloud Functions; see core/roles.ts.
   email?: string | null;
-  role?: "normal_user" | "admin_user";
+  /** Owner may type it in the console; read via roles.normalizeRole. */
+  role?: "normal_user" | "admin_user" | string;
   /** Display only, derived from role; never used to route a payment. */
   paymentMode?: PaymentMode;
   status?: "active" | "disabled";

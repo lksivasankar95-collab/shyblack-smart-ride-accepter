@@ -1,10 +1,12 @@
 /**
  * Server-side roles and per-user Razorpay mode (owner request 2026-12-18).
  *
- * - Role lives in Firestore `users/{uid}.role` ("normal_user" | "admin_user")
- *   AND, for admins, in the Firebase custom claim `{ admin: true }`. Both must
- *   agree; any disagreement or unknown value is a conflict and fails closed:
- *   no admin rights and no payment calls.
+ * - Owner rule 2026-12-20: the Firestore field `users/{uid}.role` alone decides.
+ *   "admin_user" (or "admin", any case) = admin; anything else, including no
+ *   role, "user" or "normal_user", = normal user. Clients cannot write user
+ *   docs (firestore.rules), so only the owner (console) or an admin callable
+ *   sets it. The custom claim `{ admin: true }` is still kept in step by
+ *   setRole but is no longer required, and a stale claim grants nothing.
  * - The Razorpay mode is derived from the verified role, never from the client:
  *   admin_user -> TEST, normal_user -> the deployment's normal mode
  *   (PAYMENT_MODE, "live" in production).
@@ -42,18 +44,18 @@ export interface RoleAuditDoc {
   reason: string;
 }
 
+/** The stored role value, read leniently: only an explicit admin value is admin. */
+export function normalizeRole(docRole: unknown): Role {
+  const v = typeof docRole === "string" ? docRole.trim().toLowerCase() : "";
+  return v === "admin_user" || v === "admin" ? "admin_user" : "normal_user";
+}
+
 /**
- * Combines the Firestore role and the custom claim. Missing role = normal.
- * Returns "conflict" when they disagree or a value is not recognised.
+ * The trusted role: the Firestore role alone (owner rule 2026-12-20). The
+ * claim is ignored. Never "conflict" any more; the type is kept for callers.
  */
-export function resolveRole(docRole: unknown, adminClaim: unknown): Role | "conflict" {
-  const docAdmin = docRole === "admin_user";
-  const docNormal = docRole === undefined || docRole === null || docRole === "normal_user";
-  const claimAdmin = adminClaim === true;
-  const claimNone = adminClaim === undefined || adminClaim === null || adminClaim === false;
-  if (docAdmin && claimAdmin) return "admin_user";
-  if (docNormal && claimNone) return "normal_user";
-  return "conflict";
+export function resolveRole(docRole: unknown, _adminClaim?: unknown): Role | "conflict" {
+  return normalizeRole(docRole);
 }
 
 export function modeForRole(role: Role, normalMode: PaymentMode): PaymentMode {
@@ -110,7 +112,7 @@ export function withRoleDefaults(user: UserDoc, normalMode: PaymentMode, now: nu
     ...user,
     role,
     // Display only; derived from the stored role (claims are checked per call).
-    paymentMode: role === "admin_user" ? "test" : normalMode,
+    paymentMode: normalizeRole(role) === "admin_user" ? "test" : normalMode,
     status: user.status ?? "active",
     createdAt: user.createdAt ?? now,
     updatedAt: now,
@@ -156,7 +158,7 @@ export async function setRole(
     const user = await tx.get<UserDoc>(C.users, targetUid);
     const index = await tx.get<AdminIndexDoc>(C.meta, ADMIN_INDEX_ID);
     if (!user) throw new ServiceError("not-found", "user_not_found");
-    const from: Role = user.role === "admin_user" ? "admin_user" : "normal_user";
+    const from: Role = normalizeRole(user.role);
     if (!index) throw new ServiceError("failed-precondition", "admin_index_missing");
     const admins = new Set(index.uids);
     if (to === "admin_user") {

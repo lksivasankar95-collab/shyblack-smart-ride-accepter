@@ -154,16 +154,32 @@ beforeEach(() => {
 });
 
 describe("role resolution (fail closed)", () => {
-  test("role and claim must agree; anything else is a conflict", () => {
-    assert.equal(roles.resolveRole(undefined, undefined), "normal_user");
-    assert.equal(roles.resolveRole("normal_user", false), "normal_user");
+  test("the database role alone decides (owner rule 2026-12-20)", () => {
+    // Admin only when the stored role says admin.
     assert.equal(roles.resolveRole("admin_user", true), "admin_user");
-    assert.equal(roles.resolveRole("admin_user", undefined), "conflict"); // claim not synced yet
-    assert.equal(roles.resolveRole("normal_user", true), "conflict"); // stale claim after demotion
-    assert.equal(roles.resolveRole(undefined, true), "conflict");
-    assert.equal(roles.resolveRole("Admin_User", true), "conflict");
-    assert.equal(roles.resolveRole("superuser", undefined), "conflict");
-    assert.equal(roles.resolveRole("admin_user", "true"), "conflict");
+    assert.equal(roles.resolveRole("admin_user", undefined), "admin_user"); // set by hand in the console
+    assert.equal(roles.resolveRole("admin", undefined), "admin_user");
+    assert.equal(roles.resolveRole(" Admin_User ", undefined), "admin_user");
+    // Everything else is a normal user, whatever the claim says.
+    assert.equal(roles.resolveRole(undefined, undefined), "normal_user");
+    assert.equal(roles.resolveRole(null, undefined), "normal_user");
+    assert.equal(roles.resolveRole("normal_user", false), "normal_user");
+    assert.equal(roles.resolveRole("user", undefined), "normal_user");
+    assert.equal(roles.resolveRole("normal_user", true), "normal_user"); // stale claim grants nothing
+    assert.equal(roles.resolveRole(undefined, true), "normal_user");
+    assert.equal(roles.resolveRole("superuser", true), "normal_user");
+    assert.equal(roles.resolveRole("", true), "normal_user");
+    assert.equal(roles.resolveRole(true, true), "normal_user");
+  });
+
+  test("a hand-set admin role pays in TEST; a stale claim alone pays in LIVE", () => {
+    putUser("hand", { role: "admin" });
+    assert.equal(caller("hand").mode, "test");
+    assert.equal(roles.payerModeOf({ role: "admin_user" } as UserDoc, undefined, "live"), "test");
+    putUser("stale", { role: "normal_user" });
+    claims.set("stale", { admin: true });
+    assert.equal(caller("stale").mode, "live");
+    assert.equal(roles.payerModeOf({} as UserDoc, true, "live"), "live");
   });
 
   test("admin uses TEST, normal users use LIVE", () => {
@@ -171,12 +187,10 @@ describe("role resolution (fail closed)", () => {
     assert.equal(roles.modeForRole("normal_user", "live"), "live");
   });
 
-  test("conflicting or disabled accounts get no payment identity", () => {
-    putUser("u1", { role: "admin_user" });
-    assert.throws(() => caller("u1"), /role_conflict/);
+  test("disabled accounts get no payment identity", () => {
     putUser("u2", { status: "disabled" });
     assert.throws(() => caller("u2"), /account_disabled/);
-    assert.equal(roles.payerModeOf(null, true, "live"), null);
+    assert.equal(roles.payerModeOf({ status: "disabled" } as UserDoc, undefined, "live"), null);
   });
 
   test("a client-supplied role or paymentMode is never an input", () => {
@@ -196,6 +210,24 @@ describe("registration defaults", () => {
     assert.equal(u.status, "active");
     assert.equal(u.email, "newUser@example.com");
     assert.equal(typeof u.createdAt, "number");
+  });
+
+  test("an existing user with no role is stored as normal_user on sign-in", async () => {
+    putUser("old", { email: "old@example.com" }); // created before roles existed
+    await session("old");
+    const u = store.data.get(C.users)?.get("old") as UserDoc;
+    assert.equal(u.role, "normal_user");
+    assert.equal(u.paymentMode, "live");
+    assert.equal(caller("old").mode, "live");
+  });
+
+  test("a hand-typed admin role survives sign-in and shows TEST", async () => {
+    putUser("owner", { role: "admin" });
+    await session("owner");
+    const u = store.data.get(C.users)?.get("owner") as UserDoc;
+    assert.equal(u.role, "admin");
+    assert.equal(u.paymentMode, "test");
+    assert.equal(caller("owner").role, "admin_user");
   });
 
   test("an existing admin role is never changed by signing in; nobody is promoted", async () => {
@@ -274,21 +306,21 @@ describe("role changes", () => {
     await assert.rejects(roles.setRole(d, dir, c, authNow(), NORMAL, "admin_user", "live"), /admin_index_missing/);
   });
 
-  test("a failed claim update leaves a conflict, which grants nothing", async () => {
+  test("a failed claim update does not change what the database role decides", async () => {
     makeAdmin(ADMIN);
     setAdminIndex([ADMIN]);
     putUser(NORMAL, {});
     claimFails = true;
     await assert.rejects(roles.setRole(deps("test"), dir, caller(ADMIN), authNow(), NORMAL, "admin_user", "live"));
-    assert.throws(() => caller(NORMAL), /role_conflict/);
-    assert.equal(await deps("test").payerMode(NORMAL), null);
+    const stored = (store.data.get(C.users)?.get(NORMAL) as UserDoc).role;
+    assert.equal(caller(NORMAL).role, roles.normalizeRole(stored));
   });
 
-  test("setting the same role repairs a role/claim conflict without an audit entry", async () => {
+  test("setting the same role on a hand-set admin adds no audit entry", async () => {
     makeAdmin(ADMIN);
     setAdminIndex([ADMIN]);
-    putUser("half", { role: "admin_user" }); // claim missing -> conflict
-    assert.throws(() => caller("half"), /role_conflict/);
+    putUser("half", { role: "admin_user" }); // claim missing: still admin by the database
+    assert.equal(caller("half").role, "admin_user");
     const r = await roles.setRole(deps("test"), dir, caller(ADMIN), authNow(), "half", "admin_user", "live");
     assert.equal(r.changed, false);
     assert.equal(caller("half").role, "admin_user");
