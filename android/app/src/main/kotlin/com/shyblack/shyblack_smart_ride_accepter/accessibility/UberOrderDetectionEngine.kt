@@ -189,7 +189,10 @@ object UberOrderDetectionEngine {
 
         data class Scored(val farePaise: Long, val score: Int)
         val scored = mutableListOf<Scored>()
+        // Fix 3 (2026-12-20): "+₹40.00 included", "Tip ₹20" lines are add-ons,
+        // not competing fares, and never the fare themselves (fail closed).
         for ((paise, range) in candidates) {
+            if (isAddOnLine(normalized, range)) continue
             val lineStart = normalized.lastIndexOf('\n', (range.first - 1).coerceAtLeast(0))
                 .let { if (it < 0) 0 else it + 1 }
             val lineEnd = normalized.indexOf('\n', range.last + 1)
@@ -367,6 +370,17 @@ object UberOrderDetectionEngine {
         val fraction = match.groupValues[2].padEnd(2, '0').toLongOrNull() ?: 0L
         val total = rupees * 100L + fraction
         return total.takeIf { it > 0L }
+    }
+
+    private val addOnBeforeRegex = Regex("""^\s*\+|\b(?:tips?|extra|incentives?)\b""", RegexOption.IGNORE_CASE)
+    private val addOnAfterRegex = Regex("""\b(?:included|extra)\b""", RegexOption.IGNORE_CASE)
+
+    private fun isAddOnLine(text: String, range: IntRange): Boolean {
+        val lineStart = text.lastIndexOf('\n', (range.first - 1).coerceAtLeast(0))
+            .let { if (it < 0 || it >= range.first) 0 else it + 1 }
+        val lineEnd = text.indexOf('\n', range.last + 1).let { if (it < 0) text.length else it }
+        return addOnBeforeRegex.containsMatchIn(text.substring(lineStart, range.first)) ||
+            addOnAfterRegex.containsMatchIn(text.substring(range.last + 1, lineEnd))
     }
 
     private val phrasePatterns = java.util.concurrent.ConcurrentHashMap<String, Regex>()

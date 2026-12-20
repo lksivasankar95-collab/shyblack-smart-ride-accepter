@@ -99,7 +99,8 @@ void main() {
       expect(outcome.isPlatformVerified, isTrue);
       expect(outcome.tapSent, isFalse);
       expect(AcceptanceMethodText.of(o), AcceptanceMethodText.driverVerified);
-      expect(DashboardStats.fromOffers([o]).accepted, 1);
+      // Pin the day: the offer is dated 2026-12-19, stats count one day.
+      expect(DashboardStats.fromOffers([o], day: DateTime(2026, 12, 19, 12)).accepted, 1);
     });
 
     test('confirmation after a ShyBlack tap on Uber/Ola is actor-ambiguous', () {

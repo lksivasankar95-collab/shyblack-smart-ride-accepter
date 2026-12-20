@@ -56,9 +56,19 @@ object PickupDistancePolicy {
         """(?:kms?|kilometres?|kilometers?|கி\.?\s*மீ\.?|கிலோ\s*மீட்டர்)"""
     private const val AMOUNT = """([0-9]+(?:[.,][0-9]+)?)"""
 
-    private val valueRegex = Regex("""$AMOUNT\s*$UNIT""", RegexOption.IGNORE_CASE)
+    /**
+     * Fix 6 (2026-12-20): metre units ("950 m", "800 mtrs", "120 metres").
+     * Captured as group 2 so the value is converted to km. A bare "m" is a
+     * metre only from [BARE_METRE_MIN] up: "4m" can mean four minutes, and a
+     * minute misread as metres would make a far pickup look near (fail open).
+     */
+    private const val METRE_UNIT = """(m|mtrs?|metres?|meters?)(?![a-z])"""
+    private const val DIST_UNIT = """(?:$UNIT|$METRE_UNIT)"""
+    const val BARE_METRE_MIN = 100.0
+
+    private val valueRegex = Regex("""$AMOUNT\s*$DIST_UNIT""", RegexOption.IGNORE_CASE)
     private val distanceTokenRegex = Regex(
-        """[0-9]+(?:[.,][0-9]+)?\s*$UNIT""",
+        """[0-9]+(?:[.,][0-9]+)?\s*$DIST_UNIT""",
         RegexOption.IGNORE_CASE,
     )
     private val pickupLabelRegex = Regex(
@@ -77,10 +87,21 @@ object PickupDistancePolicy {
     )
     private val awayRegex = Regex("""\baway\b""", RegexOption.IGNORE_CASE)
     private val pickupRegex = Regex(
-        """(?:pickup|pick\s*up|pick-up)[^\n]{0,60}?$AMOUNT\s*$UNIT""",
+        """(?:pickup|pick\s*up|pick-up)[^\n]{0,60}?$AMOUNT\s*$DIST_UNIT""",
         RegexOption.IGNORE_CASE,
     )
     private val rateSuffixRegex = Regex("""^\s*(?:/|per\b)""", RegexOption.IGNORE_CASE)
+
+    /**
+     * Fix 2 (2026-12-20): "1 km / 3 min" is a pickup row, not a per-km rate.
+     * A "/" or "per" after a distance makes it a rate only when a currency
+     * mark is attached to the number ("₹13 per km"-style), or when it is a
+     * speed ("30 km/h").
+     */
+    private val currencyBeforeRegex = Regex("""(?:₹|rs\.?|inr)\s*$""", RegexOption.IGNORE_CASE)
+    private val speedSuffixRegex = Regex("""^\s*/\s*h(?:r|our)?s?\b""", RegexOption.IGNORE_CASE)
+    /** "13.01 km / km": a rate whose currency mark was lost. */
+    private val perKmSuffixRegex = Regex("""^\s*(?:/|per)\s*(?:kms?\b|kilomet)""", RegexOption.IGNORE_CASE)
     private val whitespaceRegex = Regex("""\s+""")
     // "2 min (" immediately before a distance on the same row.
     private val etaBeforeRegex = Regex(
@@ -104,7 +125,7 @@ object PickupDistancePolicy {
      * the unit. Negative, unparsable or bare zeros stay invalid (fail closed).
      */
     private val etaAfterRegex = Regex(
-        """^\s*[·•|,\-–]?\s*\(?\s*([0-9]{1,2})\s*(?:min(?:ute)?s?|mins)\b""",
+        """^\s*[·•|,\-–/]?\s*\(?\s*([0-9]{1,2})\s*(?:min(?:ute)?s?|mins)\b""",
         RegexOption.IGNORE_CASE,
     )
 
@@ -132,13 +153,25 @@ object PickupDistancePolicy {
         if (value.isNullOrBlank()) return null
         var match = valueRegex.find(value)
         while (match != null) {
-            if (!isPerKmRate(value, match.range.last + 1)) {
-                toPositiveKm(match.groupValues[1])?.let { return it }
+            if (!isRateAt(value, match.range.first, match.range.last + 1)) {
+                kmFrom(match.groupValues[1], match.groups[2]?.value)?.let { return it }
             }
             match = valueRegex.find(value, match.range.last + 1)
         }
         return null
     }
+
+    /** km for an amount; [metreUnit] non-null means the unit was metres (fix 6). */
+    private fun kmFrom(amount: String?, metreUnit: String?): Double? {
+        if (metreUnit == null) return toPositiveKm(amount)
+        val metres = toPositiveKm(amount) ?: return null
+        val bare = metreUnit.equals("m", ignoreCase = true)
+        if (bare && metres < BARE_METRE_MIN) return null
+        return metres / 1000.0
+    }
+
+    private fun isUnusableMetre(match: MatchResult): Boolean =
+        match.groups[2] != null && kmFrom(match.groupValues[1], match.groups[2]?.value) == null
 
     fun fromText(text: String): Double? =
         resolveResult(text, extractedPickupDistance = null).distanceKm
@@ -283,7 +316,8 @@ object PickupDistancePolicy {
     private fun findLabeledPickup(text: String): MatchResult? {
         var match = pickupRegex.find(text)
         while (match != null) {
-            if (!isPerKmRate(text, match.range.last + 1)) return match
+            val amountStart = match.groups[1]?.range?.first ?: match.range.first
+            if (!isRateAt(text, amountStart, match.range.last + 1) && !isUnusableMetre(match)) return match
             match = pickupRegex.find(text, match.range.last + 1)
         }
         return null
@@ -297,9 +331,10 @@ object PickupDistancePolicy {
     ): PickupDistanceResult {
         val raw = match.value.trim().take(MAX_RAW_TEXT)
         val amount = match.groups[1]
-        val parsed = toPositiveKm(match.groupValues[1])
-            ?: amount?.let { zeroKmWithShortEta(it.value, text, it.range.first) }
-            ?: if (allowZeroWithEtaAfter && amount != null) {
+        val metre = match.groups[2]?.value
+        val parsed = kmFrom(match.groupValues[1], metre)
+            ?: if (metre != null) null else amount?.let { zeroKmWithShortEta(it.value, text, it.range.first) }
+            ?: if (allowZeroWithEtaAfter && amount != null && metre == null) {
                 zeroKmWithShortEtaAfter(amount.value, text, match.range.last + 1)
             } else {
                 null
@@ -348,11 +383,14 @@ object PickupDistancePolicy {
     private fun collectDistances(text: String, allowZeroWithEtaAfter: Boolean = false): List<DistanceMention> {
         val mentions = mutableListOf<DistanceMention>()
         for (match in valueRegex.findAll(text)) {
+            // Fix 6: a bare small "m" (may be minutes) is not a distance at all,
+            // so it can never join or break a pickup/drop pair.
+            if (isUnusableMetre(match)) continue
+            val metre = match.groups[2]?.value
             val start = match.range.first
             val end = match.range.last + 1
-            val after = text.substring(end, (end + RATE_LOOKAHEAD).coerceAtMost(text.length))
             val raw = match.value
-            val isRate = rateSuffixRegex.containsMatchIn(after)
+            val isRate = isRateAt(text, start, end)
             val lineStart = text.lastIndexOf('\n', start - 1).let {
                 if (it < 0) 0 else it + 1
             }
@@ -375,9 +413,9 @@ object PickupDistancePolicy {
             ).replace(whitespaceRegex, " ").trim().take(MAX_RAW_TEXT)
             mentions.add(
                 DistanceMention(
-                    value = toPositiveKm(match.groupValues[1])
-                        ?: zeroKmWithShortEta(match.groupValues[1], text, start)
-                        ?: if (allowZeroWithEtaAfter) {
+                    value = kmFrom(match.groupValues[1], metre)
+                        ?: if (metre != null) null else zeroKmWithShortEta(match.groupValues[1], text, start)
+                        ?: if (allowZeroWithEtaAfter && metre == null) {
                             zeroKmWithShortEtaAfter(match.groupValues[1], text, end)
                         } else {
                             null
@@ -449,9 +487,15 @@ object PickupDistancePolicy {
         return candidate
     }
 
-    private fun isPerKmRate(text: String, fromIndex: Int): Boolean {
-        val end = (fromIndex + RATE_LOOKAHEAD).coerceAtMost(text.length)
-        return rateSuffixRegex.containsMatchIn(text.substring(fromIndex, end))
+    /** Fix 2: see [currencyBeforeRegex]. [amountStart]..[unitEnd] is the "N km" token. */
+    private fun isRateAt(text: String, amountStart: Int, unitEnd: Int): Boolean {
+        val end = (unitEnd + RATE_LOOKAHEAD).coerceAtMost(text.length)
+        val after = text.substring(unitEnd, end)
+        if (speedSuffixRegex.containsMatchIn(after)) return true
+        if (perKmSuffixRegex.containsMatchIn(after)) return true
+        if (!rateSuffixRegex.containsMatchIn(after)) return false
+        val before = text.substring((amountStart - 6).coerceAtLeast(0), amountStart)
+        return currencyBeforeRegex.containsMatchIn(before)
     }
 
     /**

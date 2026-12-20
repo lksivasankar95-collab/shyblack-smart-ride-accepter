@@ -252,9 +252,21 @@ object FareExtractor {
             val farStart = (candidate.start - 80).coerceAtLeast(0)
             val farEnd = (candidate.end + 80).coerceAtMost(lower.length)
             val farContext = lower.substring(farStart, farEnd)
-            val negativeStart = (candidate.start - 14).coerceAtLeast(0)
-            val negativeEnd = (candidate.end + 14).coerceAtMost(lower.length)
-            val negativeContext = lower.substring(negativeStart, negativeEnd)
+            // Fix 4 (2026-12-20): the ±14-char window stops at line breaks, so
+            // "Bonus ₹50" on the next line no longer disqualifies "₹600", and
+            // harmless phrases ("Drop off", "incl. tax") are neutralised.
+            val negativeStart = maxOf(
+                (candidate.start - 14).coerceAtLeast(0),
+                lineStartOf(lower, candidate.start),
+            )
+            val negativeEnd = minOf(
+                (candidate.end + 14).coerceAtMost(lower.length),
+                lineEndOf(lower, candidate.end),
+            )
+            val negativeContext = neutralNegativePhrases.replace(
+                lower.substring(negativeStart, negativeEnd),
+                " ",
+            )
 
             val hasFareBefore = fareKeywords.any { containsPhrase(beforeContext, it) }
             val hasFareAfter = fareKeywords.any { containsPhrase(afterContext, it) }
@@ -306,13 +318,17 @@ object FareExtractor {
         // add-on (bonus/incentive), not a competing fare. Only the base is
         // compared with the minimum, which can never raise a fare above it.
         val ordered = candidates.sortedBy { it.start }
-        val addOnStarts = ordered.zipWithNext()
+        val joinedAddOns = ordered.zipWithNext()
             .filter { (base, addOn) ->
                 addOn.start >= base.end &&
                     addOnJoiner.matches(normalized.substring(base.end, addOn.start))
             }
             .map { it.second.start }
-            .toSet()
+        // Fix 5 (2026-12-20): "Tip ₹20", "Extra ₹15", "+₹40 included" on their
+        // own line are add-ons too and are never the fare (an add-on alone
+        // leaves no fare: fail closed); the base is compared with the minimum.
+        val lineAddOns = candidates.filter { isAddOnLine(lower, it) }.map { it.start }
+        val addOnStarts = (joinedAddOns + lineAddOns).toSet()
         val usable = candidates
             .filter { it.start !in addOnStarts }
             .filter { it.score > 0 }
@@ -397,6 +413,28 @@ object FareExtractor {
         val fraction = match.groupValues[2].padEnd(2, '0').toLongOrNull() ?: 0L
         val total = rupees * 100L + fraction
         return total.takeIf { it > 0L }
+    }
+
+    private val neutralNegativePhrases = Regex(
+        """\bdrop[\s-]*off\b|\b(?:incl\.?|including|inclusive\s+of)\s*(?:all\s+)?tax(?:es)?\b""",
+    )
+    private val addOnLineRegex = Regex(
+        """^\s*\+|\b(?:tips?|extra|incentives?|included)\b""",
+    )
+
+    private fun lineStartOf(text: String, index: Int): Int =
+        text.lastIndexOf('\n', (index - 1).coerceAtLeast(0)).let { if (it < 0 || it >= index) 0 else it + 1 }
+
+    private fun lineEndOf(text: String, index: Int): Int =
+        text.indexOf('\n', index).let { if (it < 0) text.length else it }
+
+    /** Fix 5: the amount's own line marks it as an add-on. */
+    private fun isAddOnLine(lower: String, candidate: Candidate): Boolean {
+        val start = lineStartOf(lower, candidate.start)
+        val before = lower.substring(start, candidate.start)
+        val after = lower.substring(candidate.end, lineEndOf(lower, candidate.end))
+        return addOnLineRegex.containsMatchIn(before) ||
+            Regex("""\b(?:extra|included)\b""").containsMatchIn(after)
     }
 
     private fun rupeesToPaise(value: Double): Long =
