@@ -95,6 +95,10 @@ dependencies {
     // the entitlement refresher needs the signed-in user's ID token.
     implementation(platform("com.google.firebase:firebase-bom:35.2.0"))
     implementation("com.google.firebase:firebase-auth")
+    // 2026-12-19: official Shizuku client API, connection/authorization only
+    // (ShizukuConnectionManager). No input, no remote process (ShizukuSafetyTest).
+    implementation("dev.rikka.shizuku:api:13.1.5")
+    implementation("dev.rikka.shizuku:provider:13.1.5")
 }
 
 flutter {

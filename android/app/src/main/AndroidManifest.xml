@@ -68,6 +68,19 @@
                 android:resource="@xml/accessibility_service_config" />
         </service>
 
+        <!-- 2026-12-19: official Shizuku handshake provider. Shizuku delivers its
+             binder here; ShyBlack uses it only for connection status and the
+             permission dialog (ShizukuConnectionManager). Protected by the
+             signature|privileged INTERACT_ACROSS_USERS_FULL permission, as the
+             Shizuku API documentation requires. -->
+        <provider
+            android:name="rikka.shizuku.ShizukuProvider"
+            android:authorities="${applicationId}.shizuku"
+            android:enabled="true"
+            android:exported="true"
+            android:multiprocess="false"
+            android:permission="android.permission.INTERACT_ACROSS_USERS_FULL" />
+
         <meta-data
             android:name="flutterEmbedding"
             android:value="2" />
@@ -84,8 +97,8 @@
         <package android:name="com.theporter.android.driverapp" />
         <package android:name="in.juspay.nammayatripartner" />
         <package android:name="sinet.startup.inDriver" />
-        <!-- Capability diagnostics only (2026-12-19): reports whether the Shizuku
-             manager is installed. ShyBlack never binds to it or injects input. -->
+        <!-- Shizuku manager (2026-12-19): connection status and permission only.
+             ShyBlack never injects input through it. -->
         <package android:name="moe.shizuku.privileged.api" />
     </queries>
 </manifest>

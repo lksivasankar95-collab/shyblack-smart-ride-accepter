@@ -17,6 +17,10 @@ import com.shyblack.shyblack_smart_ride_accepter.platform.Eligibility
  *  - [ACCEPTED_CONFIRMED]: independent platform evidence confirmed the acceptance.
  *  - [ACCEPTANCE_FAILED]: the attempt failed or the offer was lost.
  *  - [ACCEPTANCE_UNVERIFIED]: outcome could not be established.
+ *  - [DRIVER_ACCEPTED_CONFIRMED] (2026-12-19): the DRIVER accepted the offer
+ *    themselves and the platform's own screen confirmed it
+ *    (ManualAcceptancePolicy). ShyBlack's input is never credited with it,
+ *    and it never counts as [ACCEPTED_CONFIRMED].
  */
 enum class AcceptanceLifecycle(val wireName: String, val rank: Int, val terminal: Boolean) {
     ELIGIBLE_MANUAL("driverActionRequired", 10, false),
@@ -29,6 +33,7 @@ enum class AcceptanceLifecycle(val wireName: String, val rank: Int, val terminal
     ACCEPTANCE_UNVERIFIED("acceptanceUnverified", 60, false),
     ACCEPTANCE_FAILED("acceptanceFailed", 70, true),
     ACCEPTED_CONFIRMED("acceptedConfirmed", 80, true),
+    DRIVER_ACCEPTED_CONFIRMED("driverAcceptedConfirmed", 80, true),
     ;
 
     companion object {
@@ -41,8 +46,9 @@ enum class AcceptanceLifecycle(val wireName: String, val rank: Int, val terminal
          * follow an executed or unverified action.
          */
         fun canTransition(from: AcceptanceLifecycle?, to: AcceptanceLifecycle): Boolean {
-            if (from == null) return true
             if (from == to) return false
+            if (to == DRIVER_ACCEPTED_CONFIRMED) return from in DRIVER_ACCEPT_FROM
+            if (from == null) return true
             if (from.terminal) return false
             if (to == ACCEPTED_CONFIRMED &&
                 from != ACTION_EXECUTED && from != ACCEPTANCE_UNVERIFIED
@@ -51,6 +57,21 @@ enum class AcceptanceLifecycle(val wireName: String, val rank: Int, val terminal
             }
             return to.rank > from.rank
         }
+
+        /**
+         * States after which the driver may still have accepted by hand:
+         * nothing was tapped (manual, blocked, simulated), or ShyBlack's tap
+         * was delivered but not confirmed. ACTION_BLOCKED / ACTION_SIMULATED
+         * are terminal for ShyBlack's own action, not for the driver's.
+         * Never from ACCEPTED_CONFIRMED or ACCEPTANCE_FAILED (offer lost).
+         */
+        val DRIVER_ACCEPT_FROM: Set<AcceptanceLifecycle> = setOf(
+            ELIGIBLE_MANUAL,
+            ACTION_BLOCKED,
+            ACTION_SIMULATED,
+            ACTION_EXECUTED,
+            ACCEPTANCE_UNVERIFIED,
+        )
     }
 }
 

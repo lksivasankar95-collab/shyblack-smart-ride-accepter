@@ -50,11 +50,14 @@ class ContractFixtureTest {
                 checked++
             }
         }
-        assertEquals(100, checked)
+        // 11 states since 2026-12-19 (driverAcceptedConfirmed).
+        assertEquals(121, checked)
         // Spot checks of the invariants the table encodes.
         assertTrue(("actionExecuted" to "acceptedConfirmed") in allowed)
         assertTrue(("acceptanceAuthorized" to "acceptedConfirmed") !in allowed)
         assertTrue(("acceptedConfirmed" to "acceptanceFailed") !in allowed)
+        assertTrue(("acceptedConfirmed" to "driverAcceptedConfirmed") !in allowed)
+        assertTrue(("driverActionRequired" to "acceptedConfirmed") !in allowed)
     }
 
     @Test

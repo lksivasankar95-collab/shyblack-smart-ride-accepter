@@ -50,12 +50,20 @@ void main() {
 
   test('terminal states are never left', () {
     for (final terminal in [
-      'actionBlocked',
-      'actionSimulated',
       'acceptanceFailed',
       'acceptedConfirmed',
+      'driverAcceptedConfirmed',
     ]) {
       expect(allowed.where((pair) => pair.startsWith('$terminal>')), isEmpty);
+    }
+    // 2026-12-19 (intentional): blocked/simulated end ShyBlack's own action,
+    // but the driver may still accept by hand afterwards. That is their only
+    // exit.
+    for (final terminal in ['actionBlocked', 'actionSimulated']) {
+      expect(
+        allowed.where((pair) => pair.startsWith('$terminal>')),
+        {'$terminal>driverAcceptedConfirmed'},
+      );
     }
   });
 }

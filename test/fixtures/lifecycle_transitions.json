@@ -1,5 +1,5 @@
 {
- "_comment": "Single source of truth for the acceptance lifecycle. Checked by LifecycleContractTest (Kotlin) and lifecycle_contract_test.dart (Dart). Edit only together with STATE_MODEL.md.",
+ "_comment": "Single source of truth for the acceptance lifecycle. Checked by LifecycleContractTest (Kotlin) and lifecycle_contract_test.dart (Dart). Edit only together with STATE_MODEL.md. 2026-12-19: driverAcceptedConfirmed (driver accepted by hand, platform-confirmed) may follow manual/blocked/simulated/executed/unverified; blocked and simulated are terminal for ShyBlack's own action only.",
  "states": [
   "driverActionRequired",
   "acceptanceAuthorized",
@@ -10,7 +10,8 @@
   "actionExecuted",
   "acceptanceUnverified",
   "acceptanceFailed",
-  "acceptedConfirmed"
+  "acceptedConfirmed",
+  "driverAcceptedConfirmed"
  ],
  "allowed": [
   [
@@ -136,6 +137,26 @@
   [
    "acceptanceUnverified",
    "acceptedConfirmed"
+  ],
+  [
+   "driverActionRequired",
+   "driverAcceptedConfirmed"
+  ],
+  [
+   "actionBlocked",
+   "driverAcceptedConfirmed"
+  ],
+  [
+   "actionSimulated",
+   "driverAcceptedConfirmed"
+  ],
+  [
+   "actionExecuted",
+   "driverAcceptedConfirmed"
+  ],
+  [
+   "acceptanceUnverified",
+   "driverAcceptedConfirmed"
   ]
  ]
 }

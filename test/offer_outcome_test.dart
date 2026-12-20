@@ -177,12 +177,17 @@ void main() {
       expect(label, isNot(contains('Action pending')));
       expect(label.toLowerCase(), isNot(contains('uber')));
     }
-    // Only the verified outcome may read as "accepted (confirmed)".
+    // Only platform-verified outcomes may read as "confirmed": ShyBlack's
+    // verified tap, or (2026-12-19) the driver's own platform-confirmed accept.
     for (final outcome in OfferOutcome.values) {
-      if (outcome != OfferOutcome.acceptedConfirmed) {
+      if (!outcome.isPlatformVerified) {
         expect(outcome.label, isNot(contains('confirmed')));
       }
     }
+    expect(
+      OfferOutcome.values.where((o) => o.isPlatformVerified).toSet(),
+      {OfferOutcome.acceptedConfirmed, OfferOutcome.driverAcceptedConfirmed},
+    );
     expect(OfferOutcome.actionDispatched.code, 'ACTION_DISPATCHED');
     expect(OfferOutcome.platformResponsePending.code, 'PLATFORM_RESPONSE_PENDING');
   });

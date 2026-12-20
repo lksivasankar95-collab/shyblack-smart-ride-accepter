@@ -23,6 +23,8 @@ enum class RideOfferStatus {
     ACCEPTANCE_UNKNOWN,
     EXPIRED,
     MANUAL_REQUIRED,
+    /** The driver accepted by hand; the platform's screen confirmed it. */
+    DRIVER_ACCEPTED_CONFIRMED,
     ;
 
     companion object {
@@ -38,6 +40,7 @@ enum class RideOfferStatus {
             AcceptanceLifecycle.ACCEPTANCE_UNVERIFIED -> ACCEPTANCE_UNKNOWN
             AcceptanceLifecycle.ACCEPTANCE_FAILED -> ACCEPTANCE_FAILED
             AcceptanceLifecycle.ACCEPTED_CONFIRMED -> ACCEPTED_CONFIRMED
+            AcceptanceLifecycle.DRIVER_ACCEPTED_CONFIRMED -> DRIVER_ACCEPTED_CONFIRMED
         }
 
         /** Wire values used for rejected/ignored offers that never entered the lifecycle. */

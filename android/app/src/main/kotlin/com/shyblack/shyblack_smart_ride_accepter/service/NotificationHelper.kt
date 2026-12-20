@@ -237,6 +237,65 @@ object NotificationHelper {
         }
     }
 
+    /**
+     * Fast alert (2026-12-19): ShyBlack tapped an eligible offer but the
+     * platform ignored the tap (card still on screen after verification;
+     * REAL DEVICE: Uber and Ola ignore accessibility input). OLA-5 kept the
+     * first alert quiet so it would not cover the card before the tap; once
+     * the tap is known to be ignored, the driver must accept by hand, so this
+     * alert is high-importance (heads-up + vibration). Separate id so it is
+     * not swallowed by setOnlyAlertOnce on the first alert.
+     * Privacy: platform name only.
+     */
+    fun showTapIgnoredAlert(
+        context: Context,
+        platform: RidePlatform,
+        notificationId: Int,
+    ): OfferNotificationPolicy.Status {
+        val manager = NotificationManagerCompat.from(context)
+        val channelEnabled = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            context.getSystemService(NotificationManager::class.java)
+                ?.getNotificationChannel(CHANNEL_ELIGIBLE)
+                ?.importance != NotificationManager.IMPORTANCE_NONE
+        } else {
+            true
+        }
+        OfferNotificationPolicy.preflight(
+            enabledInSettings = true,
+            appNotificationsAllowed = manager.areNotificationsEnabled(),
+            channelEnabled = channelEnabled,
+        )?.let { return it }
+        val rideIntent = rideAppIntent(context, platform.packageNames.firstOrNull())
+        val builder = NotificationCompat.Builder(context, CHANNEL_ELIGIBLE)
+            .setSmallIcon(R.drawable.ic_stat_shyblack)
+            .setColor(ACCENT)
+            .setContentTitle(tapIgnoredTitle(platform.displayName))
+            .setContentText(TAP_IGNORED_TEXT)
+            .setContentIntent(rideIntent ?: historyIntent(context))
+            .setAutoCancel(true)
+            .setPriority(NotificationCompat.PRIORITY_HIGH)
+            .setCategory(NotificationCompat.CATEGORY_MESSAGE)
+            .setTimeoutAfter(60 * 1000L)
+        if (rideIntent != null) {
+            builder.addAction(0, "Open ${platform.displayName}", rideIntent)
+        }
+        return try {
+            manager.notify(notificationId, builder.build())
+            OfferNotificationPolicy.Status.POSTED
+        } catch (_: SecurityException) {
+            OfferNotificationPolicy.Status.PERMISSION_DENIED
+        } catch (_: RuntimeException) {
+            OfferNotificationPolicy.Status.FAILED
+        }
+    }
+
+    fun tapIgnoredTitle(platformName: String): String = "$platformName did not take ShyBlack's tap"
+
+    const val TAP_IGNORED_TEXT = "Accept the offer yourself now if you want it."
+
+    /** Distinct from the eligible-offer id of the same record. */
+    fun tapIgnoredNotificationId(eligibleNotificationId: Int): Int = eligibleNotificationId xor 0x5A5A0000
+
     /** Opens ShyBlack on the History tab (see MainActivity.EXTRA_OPEN_TAB). */
     fun historyIntent(context: Context): PendingIntent {
         val intent = Intent(context, MainActivity::class.java).apply {

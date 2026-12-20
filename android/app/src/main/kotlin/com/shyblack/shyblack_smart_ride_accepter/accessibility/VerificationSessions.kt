@@ -64,6 +64,9 @@ class VerificationSessions(private val maxSuperseded: Int = 16) {
 
     fun activeCount(): Int = active.size
 
+    /** A post-tap check currently owns [platform]'s screen. */
+    fun hasActive(platform: RidePlatform): Boolean = active.containsKey(platform)
+
     fun supersededCount(): Int = superseded.size
 
     fun clear() {

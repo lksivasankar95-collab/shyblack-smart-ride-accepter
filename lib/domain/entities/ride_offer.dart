@@ -37,6 +37,10 @@ enum AcceptanceState {
   actionBlocked,
   actionSimulated,
   actionExecuted,
+
+  /// 2026-12-19: the driver accepted by hand and the platform's own screen
+  /// confirmed it (native ManualAcceptancePolicy). Never ShyBlack's tap.
+  driverAcceptedConfirmed,
 }
 
 extension AcceptanceStateX on AcceptanceState {
@@ -62,6 +66,7 @@ extension AcceptanceStateX on AcceptanceState {
     AcceptanceState.actionBlocked => 'Action blocked',
     AcceptanceState.actionSimulated => 'Simulated (not tapped)',
     AcceptanceState.actionExecuted => 'Tap delivered (unverified)',
+    AcceptanceState.driverAcceptedConfirmed => 'Accepted by you (verified)',
   };
 
   /// Forward-only ordering mirrored from the native AcceptanceLifecycle (H4).
@@ -77,6 +82,7 @@ extension AcceptanceStateX on AcceptanceState {
     AcceptanceState.acceptanceUnverified => 60,
     AcceptanceState.acceptanceFailed => 70,
     AcceptanceState.acceptedConfirmed => 80,
+    AcceptanceState.driverAcceptedConfirmed => 80,
     _ => null,
   };
 
@@ -85,10 +91,25 @@ extension AcceptanceStateX on AcceptanceState {
       this == AcceptanceState.actionSimulated ||
       this == AcceptanceState.acceptanceFailed ||
       this == AcceptanceState.acceptedConfirmed ||
+      this == AcceptanceState.driverAcceptedConfirmed ||
       this == AcceptanceState.dismissed;
+
+  /// Mirrors native AcceptanceLifecycle.DRIVER_ACCEPT_FROM: the driver may
+  /// still accept after ShyBlack did not tap (blocked/simulated are terminal
+  /// for ShyBlack's own action only) or after an unconfirmed tap.
+  static const driverAcceptFrom = {
+    AcceptanceState.driverActionRequired,
+    AcceptanceState.actionBlocked,
+    AcceptanceState.actionSimulated,
+    AcceptanceState.actionExecuted,
+    AcceptanceState.acceptanceUnverified,
+  };
 
   /// Whether a native state event may move a record from [this] to [next].
   bool canAdvanceTo(AcceptanceState next) {
+    if (next == AcceptanceState.driverAcceptedConfirmed) {
+      return driverAcceptFrom.contains(this);
+    }
     if (this == next || isTerminalLifecycle) return false;
     if (next == AcceptanceState.acceptedConfirmed &&
         this != AcceptanceState.actionExecuted &&

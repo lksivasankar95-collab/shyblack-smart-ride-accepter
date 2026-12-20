@@ -29,6 +29,9 @@ enum OfferOutcome {
   duplicate,
   driverReportedAccepted,
   driverDismissed,
+
+  /// The driver accepted by hand; the ride app's screen confirmed it.
+  driverAcceptedConfirmed,
 }
 
 extension OfferOutcomeX on OfferOutcome {
@@ -59,6 +62,7 @@ extension OfferOutcomeX on OfferOutcome {
     OfferOutcome.duplicate => 'Duplicate',
     OfferOutcome.driverReportedAccepted => 'You reported accepting',
     OfferOutcome.driverDismissed => 'You dismissed',
+    OfferOutcome.driverAcceptedConfirmed => 'You accepted (app confirmed)',
   };
 
   /// True only when native code reports a tap reached the platform app.
@@ -71,8 +75,11 @@ extension OfferOutcomeX on OfferOutcome {
     _ => false,
   };
 
-  /// The only outcome counted as "Accepted".
-  bool get isPlatformVerified => this == OfferOutcome.acceptedConfirmed;
+  /// The outcomes counted as "Accepted": the ride app itself confirmed the
+  /// acceptance, whether ShyBlack's tap or the driver's own did it.
+  bool get isPlatformVerified =>
+      this == OfferOutcome.acceptedConfirmed ||
+      this == OfferOutcome.driverAcceptedConfirmed;
 
   static OfferOutcome of(RideOffer offer, {DateTime? now}) {
     final clock = now ?? DateTime.now();
@@ -86,6 +93,12 @@ extension OfferOutcomeX on OfferOutcome {
       case AcceptanceState.acceptedConfirmed:
         // Only native platform verification writes this state.
         return OfferOutcome.acceptedConfirmed;
+      case AcceptanceState.driverAcceptedConfirmed:
+        // After an ignored ShyBlack tap the confirmation may be either tap:
+        // shown with the neutral "Accepted (app confirmed)" wording.
+        return AcceptanceMethodText.actorAmbiguous(offer)
+            ? OfferOutcome.acceptedConfirmed
+            : OfferOutcome.driverAcceptedConfirmed;
       case AcceptanceState.actionBlocked:
         return OfferOutcome.actionBlocked;
       case AcceptanceState.actionSimulated:
@@ -285,6 +298,13 @@ abstract final class OutcomeReasonText {
 /// platform-verified automatic tap was therefore labelled manual, and a
 /// driver's report could never be told apart from an automatic tap.
 abstract final class AcceptanceMethodText {
+  /// 2026-12-19: Uber/Ola were seen ignoring ShyBlack's taps, so a
+  /// confirmation after a ShyBlack tap may be the driver's own tap.
+  static const verifiedActorAmbiguous =
+      'Accepted — confirmed by the app (ShyBlack\'s tap or yours; '
+      'this app often ignores ShyBlack\'s taps)';
+  static const driverVerified =
+      'Manual — you accepted, confirmed by the app (no ShyBlack tap credited)';
   static const automaticVerified =
       'Automatic tap — acceptance confirmed by the app';
   static const automaticUnverified =
@@ -310,7 +330,11 @@ abstract final class AcceptanceMethodText {
     final driverSaidAccepted =
         offer.driverConfirmation == DriverConfirmation.confirmed ||
         offer.acceptanceMethod == 'driver-reported';
-    if (outcome == OfferOutcome.acceptedConfirmed) return automaticVerified;
+    if (outcome == OfferOutcome.driverAcceptedConfirmed) return driverVerified;
+    if (outcome == OfferOutcome.acceptedConfirmed ||
+        offer.acceptanceState == AcceptanceState.driverAcceptedConfirmed) {
+      return actorAmbiguous(offer) ? verifiedActorAmbiguous : automaticVerified;
+    }
     if (tapEvidence) {
       if (driverSaidAccepted) return manualAfterTap;
       if (outcome == OfferOutcome.notAccepted) return automaticNotAccepted;
@@ -320,6 +344,11 @@ abstract final class AcceptanceMethodText {
     if (evidenceMissingFor(offer)) return notRecorded;
     return offer.isEligible ? noTap : none;
   }
+
+  /// Native evidence marks a confirmation after a tap on a platform that
+  /// ignores accessibility input (ManualAcceptancePolicy.actorAmbiguous).
+  static bool actorAmbiguous(RideOffer offer) =>
+      offer.evidence.verificationEvidence?.contains('actor=ambiguous') ?? false;
 
   /// A native failure without any stage, reason or method: the History row
   /// cannot say what happened (Fix 1, explicit unknown instead of a guess).

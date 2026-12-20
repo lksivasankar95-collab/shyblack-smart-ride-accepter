@@ -20,6 +20,7 @@ class ActionCapabilitiesPage extends ConsumerWidget {
         top: false,
         child: RefreshIndicator(
           onRefresh: () async {
+            ref.invalidate(shizukuStatusProvider);
             ref.invalidate(actionCapabilitiesProvider);
             await ref.read(actionCapabilitiesProvider.future);
           },
@@ -151,13 +152,17 @@ class _Body extends ConsumerWidget {
         ),
         const SizedBox(height: 8),
         const Text(
-          'Shizuku and privileged input are never used to tap ride apps: the only ways they could tap '
+          'Shizuku and privileged input are never used to tap ride apps (Shizuku may still be connected, '
+          'for status only): the only ways they could tap '
           'are hidden-API or shell input injection, which make a tap look like a real finger to apps '
           'that ignore accessibility input. Automatic selection uses the accessibility gesture only. '
           'A tap being sent is never shown as an accepted ride; only the ride app\'s own confirmation '
           'screen counts.',
           style: TextStyle(color: AppColors.textSecondary, fontSize: 12),
         ),
+        const SizedBox(height: 16),
+        const SectionHeader(title: 'Shizuku connection'),
+        const ShizukuCard(),
         const SizedBox(height: 16),
         const SectionHeader(title: 'Platforms'),
         for (final p in caps.platforms)
@@ -240,4 +245,75 @@ class _StatusChip extends StatelessWidget {
       ),
     );
   }
+}
+
+/// Shizuku connection/authorization (official API). Shows the real state,
+/// the Android-version compatibility label, and a permission button only
+/// when Shizuku is running and asks for it. It never offers Shizuku as a
+/// way to tap: the input route is stated as unsupported.
+class ShizukuCard extends ConsumerWidget {
+  const ShizukuCard({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final async = ref.watch(shizukuStatusProvider);
+    return ShyCard(
+      key: const ValueKey('shizuku-card'),
+      child: async.when(
+        loading: () => const Padding(
+          padding: EdgeInsets.all(12),
+          child: Center(child: CircularProgressIndicator()),
+        ),
+        error: (e, _) => Text('Unavailable: $e'),
+        data: (s) => Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              s.headline,
+              key: const ValueKey('shizuku-headline'),
+              style: const TextStyle(fontWeight: FontWeight.w700),
+            ),
+            const SizedBox(height: 6),
+            _line('State', s.state),
+            _line(
+              'Android support',
+              s.compatibility == 'DOCUMENTED'
+                  ? 'Documented by the official Shizuku release'
+                  : 'Not verified on this Android version (official Shizuku '
+                        'documents up to Android 16 QPR1)',
+            ),
+            if (s.serverVersion != null)
+              _line('Server', 'v${s.serverVersion} (${s.serverMode})'),
+            _line('Permission', s.permissionGranted ? 'Granted' : 'Not granted'),
+            _line(
+              'Tapping ride apps',
+              'Not supported — Shizuku can only tap through hidden-API or '
+                  'shell input injection, which ShyBlack does not use.',
+            ),
+            if (s.error != null) _line('Error', s.error!),
+            if (s.canRequestPermission) ...[
+              const SizedBox(height: 8),
+              FilledButton(
+                key: const ValueKey('shizuku-request'),
+                onPressed: () async {
+                  await ref.read(shizukuBridgeProvider).requestPermission();
+                  ref.invalidate(shizukuStatusProvider);
+                  ref.invalidate(actionCapabilitiesProvider);
+                },
+                child: const Text('Request Shizuku permission'),
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _line(String k, String v) => Padding(
+    padding: const EdgeInsets.symmetric(vertical: 2),
+    child: Text(
+      '$k: $v',
+      style: const TextStyle(color: AppColors.textSecondary, fontSize: 12),
+    ),
+  );
 }

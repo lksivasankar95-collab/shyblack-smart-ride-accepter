@@ -58,6 +58,8 @@ class MainActivity : FlutterActivity() {
         super.onCreate(savedInstanceState)
         store = DetectionStore.get(this)
         NotificationHelper.ensureChannels(this)
+        // Listeners only (no IPC); Shizuku status is read when the driver opens Action providers.
+        com.shyblack.shyblack_smart_ride_accepter.shizuku.ShizukuConnectionManager.start(this)
         captureOpenTab(intent)
         applyControlIntent(intent)
     }
@@ -311,7 +313,7 @@ class MainActivity : FlutterActivity() {
             // Multi-platform engine (2026-12-19): capability diagnostics. Read-only.
             "getActionCapabilities" -> {
                 val caps = com.shyblack.shyblack_smart_ride_accepter.action.ActionCapabilityProbe
-                    .capabilities(this) { isAccessibilityServiceEnabled() }
+                    .capabilities(this, { isAccessibilityServiceEnabled() })
                 val preference = store.actionProviderPreference()
                 val selection = com.shyblack.shyblack_smart_ride_accepter.action.ActionProviderSelector.select(
                     preference = preference,
@@ -331,6 +333,23 @@ class MainActivity : FlutterActivity() {
                             .entries.map { it.toWire() },
                     ),
                 )
+            }
+
+            // 2026-12-19: Shizuku connection/authorization (official API). No input.
+            "getShizukuStatus" -> {
+                val status = com.shyblack.shyblack_smart_ride_accepter.shizuku.ShizukuConnectionManager.status(this)
+                result.success(
+                    status.toWire() + mapOf(
+                        "events" to com.shyblack.shyblack_smart_ride_accepter.shizuku.ShizukuConnectionManager
+                            .recentEvents(),
+                    ),
+                )
+            }
+
+            "requestShizukuPermission" -> {
+                val status = com.shyblack.shyblack_smart_ride_accepter.shizuku.ShizukuConnectionManager
+                    .requestPermission(this)
+                result.success(status.toWire())
             }
 
             "setActionProviderPreference" -> {

@@ -275,10 +275,13 @@ class SqliteRideOfferRepository implements RideOfferRepository {
           if (state == AcceptanceState.actionAttempted ||
               state == AcceptanceState.actionExecuted)
             'acceptance_attempted_at': now,
-          if (state == AcceptanceState.acceptedConfirmed)
+          if (state == AcceptanceState.acceptedConfirmed ||
+              state == AcceptanceState.driverAcceptedConfirmed)
             'confirmation_at': now,
           if (state == AcceptanceState.acceptedConfirmed)
             'acceptance_method': 'native-verified',
+          if (state == AcceptanceState.driverAcceptedConfirmed)
+            'acceptance_method': 'driver-verified',
           // Phase 2: only reported fields are written, so a later
           // verification event does not erase the earlier action method.
           if (detail != null)
@@ -304,13 +307,17 @@ class SqliteRideOfferRepository implements RideOfferRepository {
       });
       if (state == AcceptanceState.actionAttempted ||
           state == AcceptanceState.actionExecuted ||
-          state == AcceptanceState.actionBlocked) {
+          state == AcceptanceState.actionBlocked ||
+          state == AcceptanceState.driverAcceptedConfirmed) {
         await txn.insert('action_attempts', {
           'offer_id': id,
-          // Accessibility is the only provider that can ever dispatch.
-          'provider': state == AcceptanceState.actionBlocked
-              ? 'none'
-              : 'accessibility',
+          // Accessibility is the only provider that can ever dispatch; a
+          // driver-accepted offer was tapped by the driver's own finger.
+          'provider': switch (state) {
+            AcceptanceState.actionBlocked => 'none',
+            AcceptanceState.driverAcceptedConfirmed => 'driver',
+            _ => 'accessibility',
+          },
           'method': detail?.actionMethod,
           'result': state.storageValue,
           'reason': detail?.outcomeReason,

@@ -178,25 +178,50 @@ class AccessibilityGestureExecutor(
 }
 
 /**
- * Method 2. Probe only. Detects whether the Shizuku manager app is installed;
- * input execution is always UNSUPPORTED because the only Shizuku tap routes
- * are hidden-API `IInputManager.injectInputEvent` or shell-uid `input tap`.
- * Shizuku is optional and never required by ShyBlack.
+ * Method 2. Connection, authorization and lifecycle are real (official
+ * Shizuku API, ShizukuConnectionManager, 2026-12-19), and reported in
+ * [details]. Input execution is always UNSUPPORTED: the only Shizuku tap
+ * routes are hidden-API `IInputManager.injectInputEvent` or shell-uid
+ * `input tap`, both prohibited. A connected Shizuku therefore never makes
+ * this provider usable, and the selector never falls back to it.
  */
-class ShizukuInputExecutor(private val shizukuInstalled: Boolean) : RideActionExecutor {
+class ShizukuInputExecutor(
+    private val connection: com.shyblack.shyblack_smart_ride_accepter.shizuku.ShizukuStatusPolicy.Status?,
+) : RideActionExecutor {
+    /** Probe-only constructor kept for callers that know only installation. */
+    constructor(shizukuInstalled: Boolean) : this(
+        com.shyblack.shyblack_smart_ride_accepter.shizuku.ShizukuStatusPolicy.evaluate(
+            com.shyblack.shyblack_smart_ride_accepter.shizuku.ShizukuStatusPolicy.Facts(
+                sdkInt = 0,
+                managerInstalled = shizukuInstalled,
+                binderAlive = false,
+            ),
+        ).let { if (shizukuInstalled) it else null },
+    )
+
     override val provider = ActionProvider.SHIZUKU
 
-    override fun capability(): ProviderCapability =
-        if (!shizukuInstalled) {
-            ProviderCapability(provider, CapabilityStatus.NOT_INSTALLED, "shizuku_manager_not_installed")
-        } else {
-            ProviderCapability(
-                provider,
-                CapabilityStatus.UNSUPPORTED,
-                REASON_PROHIBITED,
-                mapOf("installed" to "true", "library_linked" to "false"),
-            )
+    override fun capability(): ProviderCapability {
+        val status = connection
+            ?: return ProviderCapability(provider, CapabilityStatus.NOT_INSTALLED, "shizuku_manager_not_installed")
+        if (status.state == com.shyblack.shyblack_smart_ride_accepter.shizuku.ShizukuStatusPolicy.State.NOT_INSTALLED) {
+            return ProviderCapability(provider, CapabilityStatus.NOT_INSTALLED, "shizuku_manager_not_installed")
         }
+        return ProviderCapability(
+            provider,
+            CapabilityStatus.UNSUPPORTED,
+            REASON_PROHIBITED,
+            mapOf(
+                "installed" to status.facts.managerInstalled.toString(),
+                "connection" to status.state.wire,
+                "compatibility" to status.compatibility.wire,
+                "serverVersion" to (status.facts.serverVersion?.toString() ?: "-"),
+                "serverMode" to com.shyblack.shyblack_smart_ride_accepter.shizuku.ShizukuStatusPolicy
+                    .serverMode(status.facts.serverUid),
+                "permissionGranted" to status.facts.permissionGranted.toString(),
+            ),
+        )
+    }
 
     override fun execute(request: ActionRequest, nowElapsedMs: Long): ExecutionResult =
         ExecutionResult(provider, ExecutionStatus.UNSUPPORTED, capability().reason)
@@ -214,15 +239,30 @@ class ShizukuInputExecutor(private val shizukuInstalled: Boolean) : RideActionEx
  * Even if a platform-signed build existed, this provider stays UNSUPPORTED
  * until an authorized, documented input path is implemented and reviewed.
  */
-class PrivilegedInputExecutor(private val injectEventsGranted: Boolean) : RideActionExecutor {
+class PrivilegedInputExecutor(
+    private val injectEventsGranted: Boolean,
+    /** Signed with the device's platform key (PackageManager.checkSignatures("android", self)). */
+    private val platformSigned: Boolean = false,
+) : RideActionExecutor {
     override val provider = ActionProvider.PRIVILEGED_INPUT
 
-    override fun capability(): ProviderCapability =
-        if (!injectEventsGranted) {
-            ProviderCapability(provider, CapabilityStatus.NOT_AUTHORIZED, "inject_events_not_granted_platform_signature_required")
+    override fun capability(): ProviderCapability {
+        val details = mapOf(
+            "injectEventsGranted" to injectEventsGranted.toString(),
+            "platformSigned" to platformSigned.toString(),
+            "declaredInManifest" to "false",
+        )
+        return if (!injectEventsGranted) {
+            ProviderCapability(
+                provider,
+                CapabilityStatus.NOT_AUTHORIZED,
+                "inject_events_not_granted_platform_signature_required",
+                details,
+            )
         } else {
-            ProviderCapability(provider, CapabilityStatus.UNSUPPORTED, "no_reviewed_privileged_input_implementation")
+            ProviderCapability(provider, CapabilityStatus.UNSUPPORTED, "no_reviewed_privileged_input_implementation", details)
         }
+    }
 
     override fun execute(request: ActionRequest, nowElapsedMs: Long): ExecutionResult {
         val cap = capability()

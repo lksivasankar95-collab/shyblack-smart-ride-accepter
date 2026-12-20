@@ -27,6 +27,9 @@ HistoryAction historyActionOf(RideOffer offer) {
     AcceptanceState.actionExecuted ||
     AcceptanceState.acceptanceUnverified ||
     AcceptanceState.acceptedConfirmed => true,
+    // 2026-12-19: driver-confirmed rows count as ShyBlack's tap only when a
+    // ShyBlack tap was recorded first (after-ignored-tap watch).
+    AcceptanceState.driverAcceptedConfirmed => method != null,
     _ => false,
   };
   return tapped ? HistoryAction.autoAccepted : HistoryAction.none;

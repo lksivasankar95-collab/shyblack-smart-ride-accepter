@@ -815,6 +815,7 @@ class _RangeChip extends StatelessWidget {
 
 IconData outcomeIcon(OfferOutcome outcome) => switch (outcome) {
   OfferOutcome.acceptedConfirmed => Icons.check_circle_rounded,
+  OfferOutcome.driverAcceptedConfirmed => Icons.how_to_reg_rounded,
   OfferOutcome.actionBlocked ||
   OfferOutcome.actionFailed ||
   OfferOutcome.notAccepted => Icons.block_rounded,

@@ -57,6 +57,8 @@ Rules this model enforces (each one is tested in `test/offer_outcome_test.dart` 
 
 Rules: moves go forward only, by rank. Terminal states (actionBlocked, actionSimulated, acceptanceFailed, acceptedConfirmed) are never left. acceptedConfirmed is reachable only from actionExecuted or acceptanceUnverified.
 
+**Amendment 2026-12-19 (driver-accept confirmation):** a new terminal state `driverAcceptedConfirmed` (rank 80) records that the DRIVER accepted by hand and the platform's own screen confirmed it (native `ManualAcceptancePolicy`). It is reachable only from driverActionRequired, actionBlocked, actionSimulated, actionExecuted or acceptanceUnverified. actionBlocked and actionSimulated stay terminal for ShyBlack's own action; their only exit is this driver state. It never follows or replaces acceptedConfirmed or acceptanceFailed, and acceptedConfirmed still requires ShyBlack's delivered action. Fixture: `test/fixtures/lifecycle_transitions.json` (11 states).
+
 | Rank | State |
 |---|---|
 | 10 | driverActionRequired |

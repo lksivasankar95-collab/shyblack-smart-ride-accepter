@@ -82,6 +82,12 @@ class ShyBlackAccessibilityService : AccessibilityService() {
     ).also { it.start() }
     private val dispatchHandler = Handler(dispatchThread.looper)
     private val verificationSessions = VerificationSessions()
+    /** 2026-12-19: driver-accept confirmation watches (main thread only). */
+    private val manualWatches = ManualAcceptanceWatches()
+    /** Offer window of each tapped record, for the after-ignored-tap watch (main thread, bounded). */
+    private val tappedOfferWindows = object : LinkedHashMap<String, Int>() {
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, Int>?): Boolean = size > 32
+    }
 
     // Fix 2 crash guard: set first in onDestroy. A read already running on
     // [verifyThread] may still post its result afterwards; that result, and
@@ -532,6 +538,7 @@ class ShyBlackAccessibilityService : AccessibilityService() {
         dispatchHandler.removeCallbacksAndMessages(null)
         dispatchThread.quitSafely()
         verificationSessions.clear()
+        manualWatches.clear()
         secureExit = null
         textRecognizer?.close()
         textRecognizer = null
@@ -2320,6 +2327,19 @@ class ShyBlackAccessibilityService : AccessibilityService() {
                 pickupKm = pickupDistanceKm,
             )
         }
+        // 2026-12-19: an eligible offer ShyBlack does not tap now (manual,
+        // auto-accept off, blocked, simulated, or Ola waiting for its button)
+        // is watched so the driver's own acceptance can be recorded from the
+        // platform's confirmation screen (ManualAcceptancePolicy).
+        if (eligibility == Eligibility.ELIGIBLE && persisted && !realDispatch) {
+            beginManualAcceptanceWatch(
+                recordId = record.id,
+                platform = platform,
+                action = resolvedActionLabel,
+                offerWindowId = offerWindowId,
+                origin = ManualAcceptancePolicy.Origin.MANUAL_OFFER,
+            )
+        }
         when {
             // Already dispatched above, before persistence.
             earlyDispatch -> Unit
@@ -4073,7 +4093,7 @@ class ShyBlackAccessibilityService : AccessibilityService() {
                     sdkInt = Build.VERSION.SDK_INT,
                 ).capability().let { mapOf(it.provider to it) }
             else -> com.shyblack.shyblack_smart_ride_accepter.action.ActionCapabilityProbe
-                .capabilities(this) { true }
+                .capabilities(this, { true }, liveShizuku = false)
         }
         val selection = com.shyblack.shyblack_smart_ride_accepter.action.ActionProviderSelector.select(
             preference = preference,
@@ -5597,6 +5617,13 @@ class ShyBlackAccessibilityService : AccessibilityService() {
     ) {
         if (destroyed) return
         if (attempt == 0) {
+            // ShyBlack tapped this record after all (e.g. Ola button became
+            // readable): its own post-tap check owns the result now.
+            offerWindowId?.let { tappedOfferWindows[recordId] = it }
+            if (manualWatches.isActive(platform, recordId)) {
+                manualWatches.end(platform, recordId)
+                timingLog("manual-accept-watch-end offerId=$recordId result=handed_to_tap_verification")
+            }
             verificationSessions.begin(platform, recordId, executedAt)?.let { previous ->
                 timingLog("accept-verify-superseded offerId=$previous by=$recordId platform=${platform.wireName}",
                 )
@@ -5616,6 +5643,209 @@ class ShyBlackAccessibilityService : AccessibilityService() {
             }
         }
         if (!posted) verifyOnMain(action, recordId, platform, executedAt, attempt, ocrVerify, offerWindowId)
+    }
+
+    // ---- Driver-accept confirmation (2026-12-19, ManualAcceptancePolicy) ----
+
+    /**
+     * Starts a bounded watch for [recordId]. The baseline (was the platform
+     * already showing an in-trip screen?) is read off the main thread first.
+     */
+    private fun beginManualAcceptanceWatch(
+        recordId: String,
+        platform: RidePlatform,
+        action: String?,
+        offerWindowId: Int?,
+        origin: ManualAcceptancePolicy.Origin,
+    ) {
+        if (destroyed) return
+        val label = action?.takeIf { it.isNotBlank() } ?: DEFAULT_MANUAL_ACTION
+        val posted = verifyHandler.post {
+            if (destroyed) return@post
+            val read = readPlatformTexts(platform)
+            handler.post { startManualWatch(read, recordId, platform, label, offerWindowId, origin) }
+        }
+        if (!posted) timingLog("manual-accept-watch-skipped offerId=$recordId reason=verify_thread_gone")
+    }
+
+    private fun startManualWatch(
+        read: VerifyRead,
+        recordId: String,
+        platform: RidePlatform,
+        action: String,
+        offerWindowId: Int?,
+        origin: ManualAcceptancePolicy.Origin,
+    ) {
+        if (destroyed) return
+        // A newer post-tap check for this record already owns the result.
+        if (verificationSessions.status(platform, recordId) == VerificationSessions.Status.ACTIVE) return
+        val now = SystemClock.elapsedRealtime()
+        read.windows.forEach { (windowId, _) -> windowFirstSeen.note(windowId, read.startedAt) }
+        // Fail closed: an unreadable baseline counts as "already in trip".
+        val baseline = read.error != null ||
+            ManualAcceptancePolicy.baselineConfirmed(platform, read.windows.map { it.second })
+        val watch = ManualAcceptancePolicy.start(
+            recordId, platform, action, offerWindowId, origin, now, baseline,
+        )
+        manualWatches.begin(watch)?.let { previous ->
+            timingLog("manual-accept-watch-end offerId=${previous.recordId} " +
+                    "result=${ManualAcceptancePolicy.Result.SUPERSEDED.wire} by=$recordId")
+        }
+        timingLog("manual-accept-watch-start offerId=$recordId platform=${platform.wireName} " +
+                "origin=${origin.wire} baselineConfirmed=$baseline windows=${read.windows.size} " +
+                "windowMs=${ManualAcceptancePolicy.WATCH_WINDOW_MS}")
+        handler.postDelayed({ pollManualWatch(platform, recordId) }, ManualAcceptancePolicy.POLL_INTERVAL_MS)
+    }
+
+    private fun pollManualWatch(platform: RidePlatform, recordId: String) {
+        if (destroyed) return
+        val watch = manualWatches.get(platform)?.takeIf { it.recordId == recordId } ?: return
+        val now = SystemClock.elapsedRealtime()
+        if (verificationSessions.hasActive(platform)) {
+            // ShyBlack's own post-tap check owns this platform's screen; wait.
+            if (now >= watch.deadline) {
+                finishManualWatch(watch, ManualAcceptancePolicy.Result.NO_ACCEPTANCE_OBSERVED, "a11y")
+            } else {
+                handler.postDelayed({ pollManualWatch(platform, recordId) }, ManualAcceptancePolicy.POLL_INTERVAL_MS)
+            }
+            return
+        }
+        val posted = verifyHandler.post {
+            if (destroyed) return@post
+            val read = readPlatformTexts(platform)
+            handler.post { onManualRead(read, platform, recordId) }
+        }
+        if (!posted) finishManualWatch(watch, ManualAcceptancePolicy.Result.NO_ACCEPTANCE_OBSERVED, "a11y")
+    }
+
+    private fun onManualRead(read: VerifyRead, platform: RidePlatform, recordId: String) {
+        if (destroyed) return
+        val watch = manualWatches.get(platform)?.takeIf { it.recordId == recordId } ?: return
+        val now = SystemClock.elapsedRealtime()
+        if (read.error != null) {
+            applyManualOutcome(watch, AcceptanceConfirmationPolicy.Outcome.STILL_OFFERING, "read_error", now)
+            return
+        }
+        read.windows.forEach { (windowId, _) -> windowFirstSeen.note(windowId, read.startedAt) }
+        val texts = read.windows.map { it.second }
+        fun mayConfirm(windowId: Int?) = ConfirmationWindowPolicy.mayConfirm(
+            windowId = windowId,
+            offerWindowId = watch.offerWindowId,
+            firstSeenAt = windowId?.let { windowFirstSeen.firstSeenAt(it) },
+            actionAt = watch.startedAt,
+        )
+        val confirmable = read.windows.filter { (windowId, _) -> mayConfirm(windowId) }.map { it.second }
+        val a11y = AcceptanceConfirmationPolicy.classify(platform, texts, watch.action, confirmable)
+        val detectionOcrBusy = ocrTracker.inFlight ||
+            now - lastScreenshotAt < ManualAcceptancePolicy.DETECTION_OCR_QUIET_MS
+        if (ManualAcceptancePolicy.mayOcr(watch, now, texts.size, a11y, detectionOcrBusy)) {
+            // Uber's screens carry little accessibility text: OCR the platform's
+            // own window region (same scope as post-tap verification).
+            val ocrWatch = watch.copy(lastOcrAt = now)
+            manualWatches.update(ocrWatch)
+            val captured = inspectRelevantWindows()
+            captured.roots.forEach { it.actionNode?.recycle() }
+            val plan = OcrTargetSelector.select(
+                WindowInspectionPolicy.ocrCandidates(captured.ocrCandidates, setOf(platform)),
+                displayBounds()?.toWindowRect(),
+            )
+            if (plan != null && plan.platform == platform) {
+                ocrRegion(plan.crop.toRect(), plan.masks.map { it.toRect() }) { ok, _, text, _, _ ->
+                    val current = manualWatches.get(platform)?.takeIf { it.recordId == recordId }
+                        ?: return@ocrRegion
+                    val outcome = if (ok && text != null) {
+                        AcceptanceConfirmationPolicy.classify(
+                            platform,
+                            texts + text,
+                            current.action,
+                            if (mayConfirm(plan.candidateWindowId)) confirmable + text else confirmable,
+                        )
+                    } else {
+                        a11y
+                    }
+                    applyManualOutcome(current, outcome, if (ok) "ocr" else "a11y", SystemClock.elapsedRealtime())
+                }
+                return
+            }
+            applyManualOutcome(ocrWatch, a11y, "a11y", now)
+            return
+        }
+        applyManualOutcome(watch, a11y, "a11y", now)
+    }
+
+    private fun applyManualOutcome(
+        watch: ManualAcceptancePolicy.Watch,
+        outcome: AcceptanceConfirmationPolicy.Outcome,
+        source: String,
+        now: Long,
+    ) {
+        if (!manualWatches.isActive(watch.platform, watch.recordId)) return
+        val step = ManualAcceptancePolicy.observe(watch, outcome, now)
+        manualWatches.update(step.watch)
+        if (step.result == ManualAcceptancePolicy.Result.PENDING) {
+            handler.postDelayed(
+                { pollManualWatch(watch.platform, watch.recordId) },
+                ManualAcceptancePolicy.POLL_INTERVAL_MS,
+            )
+            return
+        }
+        finishManualWatch(step.watch, step.result, source)
+    }
+
+    private fun finishManualWatch(
+        watch: ManualAcceptancePolicy.Watch,
+        result: ManualAcceptancePolicy.Result,
+        source: String,
+    ) {
+        manualWatches.end(watch.platform, watch.recordId)
+        val watchedMs = SystemClock.elapsedRealtime() - watch.startedAt
+        timingLog("manual-accept-watch-end offerId=${watch.recordId} platform=${watch.platform.wireName} " +
+                "origin=${watch.origin.wire} result=${result.wire} source=$source polls=${watch.polls} " +
+                "watchedMs=$watchedMs")
+        if (result != ManualAcceptancePolicy.Result.DRIVER_CONFIRMED) return
+        if (targetIndicator.isShowingFor(watch.recordId)) targetIndicator.hideBox(watch.recordId)
+        val detail = StateEventDetail(
+            stage = OutcomeStage.VERIFICATION,
+            reason = "driver_accept_confirmed",
+            verificationSource = StateEventDetail.sanitize(source),
+            verificationResult = AcceptanceConfirmationPolicy.Outcome.CONFIRMED.name,
+            evidence = "actor=${ManualAcceptancePolicy.driverActor(watch.origin)} origin=${watch.origin.wire} " +
+                "polls=${watch.polls} watchedMs=$watchedMs",
+        )
+        worker.execute {
+            store.updatePendingAcceptanceState(
+                watch.recordId,
+                AcceptanceLifecycle.DRIVER_ACCEPTED_CONFIRMED.wireName,
+                detail,
+            )
+        }
+    }
+
+    /**
+     * Main thread. ShyBlack's tap was delivered but the offer is still on
+     * screen: the platform ignored it. Tell the driver immediately and watch
+     * for their own acceptance.
+     */
+    private fun onTapIgnored(recordId: String, platform: RidePlatform, action: String) {
+        if (destroyed) return
+        val settings = store.loadSettings()
+        val status = if (!settings.notificationsEnabled || !store.isMonitoringActive()) {
+            OfferNotificationPolicy.Status.DISABLED_IN_SETTINGS
+        } else {
+            NotificationHelper.showTapIgnoredAlert(
+                this,
+                platform,
+                NotificationHelper.tapIgnoredNotificationId(OfferNotificationPolicy.notificationId("", recordId)),
+            )
+        }
+        timingLog("tap-ignored-alert offerId=$recordId platform=${platform.wireName} status=${status.wire}")
+        beginManualAcceptanceWatch(
+            recordId = recordId,
+            platform = platform,
+            action = action,
+            offerWindowId = tappedOfferWindows.remove(recordId),
+            origin = ManualAcceptancePolicy.Origin.AFTER_IGNORED_TAP,
+        )
     }
 
     /** Fix 2: what the off-main reader saw (window id → normalized text). */
@@ -5952,9 +6182,20 @@ class ShyBlackAccessibilityService : AccessibilityService() {
                 platformWindowCount = windowCount,
             )
             val state = verdict.verdict.lifecycle
+            // 2026-12-19: Uber/Ola were seen ignoring accessibility input, so a
+            // confirmation inside the window may be the driver's own tap.
+            val actorAmbiguous = verdict.verdict ==
+                com.shyblack.shyblack_smart_ride_accepter.action.RideAcceptanceVerifier.Verdict.CONFIRMED &&
+                ManualAcceptancePolicy.actorAmbiguous(platform)
             timingLog("accept-verdict offerId=$recordId outcome=$outcome verdict=${verdict.verdict} " +
-                    "status=${verdict.verdict.status} evidence=${verdict.evidence} state=${state.wireName}",
+                    "status=${verdict.verdict.status} evidence=${verdict.evidence} state=${state.wireName} " +
+                    "actor=${if (actorAmbiguous) "ambiguous" else "shyblack"}",
             )
+            if (verdict.verdict ==
+                com.shyblack.shyblack_smart_ride_accepter.action.RideAcceptanceVerifier.Verdict.PLATFORM_IGNORED
+            ) {
+                handler.post { onTapIgnored(recordId, platform, action) }
+            }
             store.updatePendingAcceptanceState(
                 recordId,
                 state.wireName,
@@ -5965,7 +6206,8 @@ class ShyBlackAccessibilityService : AccessibilityService() {
                     verificationResult = outcome.name,
                     evidence = "attempt=$attempt executedToObservedMs=$executedToObservedMs " +
                         "windows=$windowCount verdict=${verdict.verdict.name} " +
-                        "verdictEvidence=${verdict.evidence}",
+                        "verdictEvidence=${verdict.evidence}" +
+                        if (actorAmbiguous) " actor=ambiguous_platform_ignores_a11y_input" else "",
                 ),
             )
             store.recordAcceptanceAttempt(
@@ -6211,6 +6453,9 @@ class ShyBlackAccessibilityService : AccessibilityService() {
     }
 
     companion object {
+        /** Accept-control word used when the offer's own label was not read. */
+        private const val DEFAULT_MANUAL_ACTION = "accept"
+
         @Volatile
         private var instance: ShyBlackAccessibilityService? = null
 
