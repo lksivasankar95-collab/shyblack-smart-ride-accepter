@@ -516,9 +516,11 @@ class DetectionStore private constructor(context: Context) {
                 .mapNotNull { RidePlatform.fromWireName(it) }
                 .toSet()
         } else {
-            // Default: the platforms ShyBlack can act on. A capture-only
-            // platform (Porter) is enabled by the driver for capture.
-            OfferAdapters.actionable
+            // Default: Rapido, Uber and Ola only (same as the Flutter default).
+            // Platforms researched without a live offer (Porter, Namma Yatri,
+            // inDrive, Jugnoo, RedTaxi, Bharat Taxi) stay off until the
+            // driver enables them (owner rule 2026-12-21).
+            DEFAULT_ENABLED_PLATFORMS
         }
 
         val protectedPackages = if (prefs.contains(KEY_PROTECTED_PACKAGES)) {
@@ -1933,6 +1935,8 @@ class DetectionStore private constructor(context: Context) {
     }
 
     companion object {
+        /** Platforms on by default; every other platform is opt-in. */
+        val DEFAULT_ENABLED_PLATFORMS: Set<RidePlatform> = setOf(RidePlatform.RAPIDO, RidePlatform.UBER, RidePlatform.OLA)
         @Volatile
         private var shared: DetectionStore? = null
 

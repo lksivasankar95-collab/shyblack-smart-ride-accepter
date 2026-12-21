@@ -96,8 +96,7 @@ void main() {
     });
 
     test('all supported platforms use the same configured distance', () {
-      // Porter is capture-only: no fare or pickup parser yet.
-      for (final platform in RidePlatform.values.where((p) => !p.captureOnly)) {
+      for (final platform in RidePlatform.values) {
         final within = engine.evaluateText(
           rawText: offerText(1.5),
           platform: platform,

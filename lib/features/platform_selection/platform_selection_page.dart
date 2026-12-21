@@ -110,14 +110,23 @@ class _PlatformCard extends StatelessWidget {
     RidePlatform.ola =>
       'Detects Ola ride requests and extracts the displayed fare.',
     RidePlatform.porter =>
-      'Capture only: records Porter screens so its offer layout can be '
-          'learned. No fare filter, no auto accept yet.',
+      'Prototype: detects Porter orders and applies your fare and pickup '
+          'rules. Button labels are assumed; not yet seen on a live offer.',
     RidePlatform.nammayatri =>
-      'Capture only: records Namma Yatri screens so its offer layout can be '
-          'learned. No fare filter, no auto accept yet.',
+      'Prototype: reads the Namma Yatri request card and taps Accept, never '
+          '+10. Built from the app itself; not yet seen on a live offer.',
     RidePlatform.indrive =>
-      'Capture only: records inDrive screens so its offer layout can be '
-          'learned. No fare filter, no auto accept, never a counter-bid.',
+      'Prototype: taps only "Accept for ₹…" (the passenger\'s price), never '
+          'Offer or a counter-bid. Not yet seen on a live offer.',
+    RidePlatform.jugnoo =>
+      'Prototype: reads Jugnoo requests and taps Accept, never Raise or a '
+          'counter-bid. Built from the app itself; not yet seen on a live offer.',
+    RidePlatform.redtaxi =>
+      'Prototype: reads RedTaxi requests (English and Tamil) and taps Accept. '
+          'Built from the app itself; not yet seen on a live offer.',
+    RidePlatform.bharattaxi =>
+      'Prototype: same request card as Namma Yatri; taps Accept, never +10. '
+          'Not yet seen on a live offer.',
   };
 
   @override

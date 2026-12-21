@@ -6,13 +6,12 @@ import com.shyblack.shyblack_smart_ride_accepter.accessibility.OfferAdapters
  * Honest per-platform support status for the eight requested platforms
  * (plus inDrive, which ShyBlack already captures).
  *
- * Only platforms whose driver app package was seen on the test phone are in
- * [RidePlatform] and can ever be matched. Jugnoo, RedTaxi and Bharat Taxi
- * were NOT installed on the phone (REAL DEVICE `pm list packages`,
- * 2026-12-19), so they have no package, no parser and no accept rule: their
- * entries are [SupportLevel.NOT_VERIFIED] and nothing ever runs for them.
- * Package IDs are never guessed (the reference APK's lists are guesses, and
- * its three Porter IDs did not match the real Porter package).
+ * Package IDs are never guessed (the reference APK's lists were guesses, and
+ * its three Porter IDs did not match the real Porter package). Porter, Namma
+ * Yatri and inDrive packages were seen on the earlier test phone; on
+ * 2026-12-21 Jugnoo, RedTaxi and Bharat Taxi were confirmed from their public
+ * APKs (aapt badging) and added. None of the six has been seen on a live offer;
+ * each note says what is researched and what is still assumed.
  */
 object PlatformSupportRegistry {
     enum class SupportLevel(val wireName: String) {
@@ -20,7 +19,7 @@ object PlatformSupportRegistry {
         DETECTION_AND_ACTION("DETECTION_AND_ACTION"),
         /** Package confirmed; only node-tree capture runs, no evaluation or taps. */
         CAPTURE_ONLY("CAPTURE_ONLY"),
-        /** Driver app not available for inspection; nothing runs. */
+        /** No package known; nothing runs (unused since 2026-12-21, kept for the wire format). */
         NOT_VERIFIED("NOT_VERIFIED"),
     }
 
@@ -63,12 +62,12 @@ object PlatformSupportRegistry {
         known(RidePlatform.RAPIDO, "detection_verified_real_device"),
         known(RidePlatform.UBER, "detection_verified_accessibility_taps_ignored_by_platform"),
         known(RidePlatform.OLA, "detection_verified_accessibility_taps_ignored_by_platform"),
-        known(RidePlatform.PORTER, "package_confirmed_capture_only"),
-        known(RidePlatform.NAMMAYATRI, "package_confirmed_capture_only"),
-        notVerified("jugnoo", "Jugnoo"),
-        notVerified("redtaxi", "RedTaxi"),
-        notVerified("bharattaxi", "Bharat Taxi"),
-        known(RidePlatform.INDRIVE, "package_confirmed_capture_only_bid_model"),
+        known(RidePlatform.PORTER, "prototype_assumed_labels_no_public_source"),
+        known(RidePlatform.NAMMAYATRI, "researched_public_apk_and_source_not_confirmed_live"),
+        known(RidePlatform.JUGNOO, "researched_public_apk_not_confirmed_live_bid_model"),
+        known(RidePlatform.REDTAXI, "researched_public_apk_strings_not_confirmed_live"),
+        known(RidePlatform.BHARATTAXI, "researched_public_apk_namma_yatri_card_not_confirmed_live"),
+        known(RidePlatform.INDRIVE, "researched_public_apk_not_confirmed_live_bid_model"),
     )
 
     fun entry(key: String): Entry? = entries.firstOrNull { it.key == key }

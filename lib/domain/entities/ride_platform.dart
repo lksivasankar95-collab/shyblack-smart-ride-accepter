@@ -1,8 +1,18 @@
-/// [porter] is CAPTURE ONLY (2026-12-16): ShyBlack records its screens so the
-/// real offer layout can be learned; it never filters or accepts Porter offers.
-/// [nammayatri] and [indrive] are CAPTURE ONLY too (2026-12-17). The enum
-/// names are the native wire names.
-enum RidePlatform { rapido, uber, ola, porter, nammayatri, indrive }
+/// The enum names are the native wire names. Porter, Namma Yatri, inDrive,
+/// Jugnoo, RedTaxi and Bharat Taxi run detection + accept written from public
+/// research (2026-12-21), not yet confirmed on a live offer ([isPrototype]);
+/// they are off by default.
+enum RidePlatform {
+  rapido,
+  uber,
+  ola,
+  porter,
+  nammayatri,
+  indrive,
+  jugnoo,
+  redtaxi,
+  bharattaxi,
+}
 
 extension RidePlatformX on RidePlatform {
   String get label => switch (this) {
@@ -12,6 +22,9 @@ extension RidePlatformX on RidePlatform {
     RidePlatform.porter => 'Porter',
     RidePlatform.nammayatri => 'Namma Yatri',
     RidePlatform.indrive => 'inDrive',
+    RidePlatform.jugnoo => 'Jugnoo',
+    RidePlatform.redtaxi => 'RedTaxi',
+    RidePlatform.bharattaxi => 'Bharat Taxi',
   };
 
   String get shortLabel => switch (this) {
@@ -21,6 +34,9 @@ extension RidePlatformX on RidePlatform {
     RidePlatform.porter => 'PTR',
     RidePlatform.nammayatri => 'NMY',
     RidePlatform.indrive => 'IND',
+    RidePlatform.jugnoo => 'JUG',
+    RidePlatform.redtaxi => 'RED',
+    RidePlatform.bharattaxi => 'BHT',
   };
 
   String get packageName => switch (this) {
@@ -30,6 +46,9 @@ extension RidePlatformX on RidePlatform {
     RidePlatform.porter => 'com.theporter.android.driverapp',
     RidePlatform.nammayatri => 'in.juspay.nammayatripartner',
     RidePlatform.indrive => 'sinet.startup.inDriver',
+    RidePlatform.jugnoo => 'product.clicklabs.jugnoo.driver',
+    RidePlatform.redtaxi => 'com.ind.redtaxi.driverapp',
+    RidePlatform.bharattaxi => 'in.mobility.bharattaxidriver',
   };
 
   List<String> get knownPackages => switch (this) {
@@ -45,13 +64,25 @@ extension RidePlatformX on RidePlatform {
     // inDrive 5.197.0). inDrive's package has capitals; matching ignores case.
     RidePlatform.nammayatri => const ['in.juspay.nammayatripartner'],
     RidePlatform.indrive => const ['sinet.startup.inDriver'],
+    // 2026-12-21: confirmed from the public APKs (aapt badging).
+    RidePlatform.jugnoo => const ['product.clicklabs.jugnoo.driver'],
+    RidePlatform.redtaxi => const ['com.ind.redtaxi.driverapp'],
+    RidePlatform.bharattaxi => const ['in.mobility.bharattaxidriver'],
   };
 
   /// True while ShyBlack only captures this platform's screens.
-  bool get captureOnly => switch (this) {
+  /// 2026-12-20: no platform is capture-only any more; Porter, Namma Yatri
+  /// and inDrive run prototype detection + accept (see [isPrototype]).
+  bool get captureOnly => false;
+
+  /// Detection and accept written without a live offer capture yet.
+  bool get isPrototype => switch (this) {
     RidePlatform.porter ||
     RidePlatform.nammayatri ||
-    RidePlatform.indrive => true,
+    RidePlatform.indrive ||
+    RidePlatform.jugnoo ||
+    RidePlatform.redtaxi ||
+    RidePlatform.bharattaxi => true,
     _ => false,
   };
 }

@@ -62,10 +62,11 @@ void main() {
     test('defaults to ₹50 with all ride platforms enabled', () async {
       final settings = await settingsRepository.load();
       expect(settings.minimumFare, 50);
-      // Porter is capture-only and stays off until the driver turns it on.
+      // Prototype platforms (Porter, Namma Yatri, inDrive) stay off until
+      // the driver turns them on.
       expect(
         settings.enabledPlatforms,
-        RidePlatform.values.where((p) => !p.captureOnly).toSet(),
+        RidePlatform.values.where((p) => !p.isPrototype).toSet(),
       );
       expect(settings.enabledPlatforms, isNot(contains(RidePlatform.porter)));
       expect(settings.notificationsEnabled, isTrue);

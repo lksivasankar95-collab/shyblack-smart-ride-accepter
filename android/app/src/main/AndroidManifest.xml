@@ -97,6 +97,10 @@
         <package android:name="com.theporter.android.driverapp" />
         <package android:name="in.juspay.nammayatripartner" />
         <package android:name="sinet.startup.inDriver" />
+        <!-- 2026-12-21: packages confirmed from the public APKs. -->
+        <package android:name="product.clicklabs.jugnoo.driver" />
+        <package android:name="com.ind.redtaxi.driverapp" />
+        <package android:name="in.mobility.bharattaxidriver" />
         <!-- Shizuku manager (2026-12-19): connection status and permission only.
              ShyBlack never injects input through it. -->
         <package android:name="moe.shizuku.privileged.api" />

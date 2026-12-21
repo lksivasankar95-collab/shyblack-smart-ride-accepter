@@ -176,18 +176,79 @@ private class CaptureOnlyAdapter(
     }
 }
 
+/**
+ * 2026-12-20 PROTOTYPE (owner request) for Porter, Namma Yatri and inDrive,
+ * written before any live offer of theirs was captured. It uses only the
+ * shared, fail-closed building blocks:
+ *  - offer: [FareExtractor.looksLikeOffer] with the platform keywords;
+ *  - fare: [FareExtractor.extract] (ambiguous / promotional amounts reject);
+ *  - pickup: LABELLED only ("Pickup 1.2 km", "1.2 km away"). Unlabelled pair
+ *    inference is off: a lone distance is never guessed to be the pickup;
+ *  - accept: the strict [ActionLabelPolicy] allowlist, plus inDrive's
+ *    "Accept for ₹N"; any counter-bid / "+₹" / "offer your fare" control is
+ *    never an accept target ([BidSafety]), on every one of these platforms
+ *    (Namma Yatri cards can show "+₹10" add-on buttons).
+ * The driver's minimum fare and maximum pickup apply exactly as elsewhere.
+ */
+internal class PrototypeAdapter(
+    override val platform: RidePlatform,
+    override val acceptModel: AcceptModel,
+) : OfferAdapter {
+    override val captureOnly = false
+
+    override fun detectOffer(text: String, nodes: List<NodeSnapshot>, hasActionNode: Boolean): Boolean =
+        FareExtractor.looksLikeOffer(text, platform)
+
+    override fun parseFare(text: String, ocrSource: Boolean): FareReading =
+        FareExtractor.extract(text, platform, allowMisreadRecovery = ocrSource)
+
+    override fun parsePickup(text: String, uberDetails: UberOrderDetails?): PickupDistanceResult =
+        PickupDistancePolicy.resolveResult(text, null, allowUnlabeledPairInference = false)
+
+    override fun acceptLabel(text: String?, description: String?, maxLength: Int): String? {
+        if (BidSafety.isCounterBidLabel(text, description)) return null
+        ActionLabelPolicy.labelForNode(text, description, maxLength)?.let { return it }
+        if (platform == RidePlatform.INDRIVE) {
+            val label = listOfNotNull(text, description).firstOrNull { it.isNotBlank() }?.trim() ?: return null
+            if (label.length <= maxLength + 8 && INDRIVE_ACCEPT_FOR.matches(label)) return "CONFIRM"
+        }
+        return null
+    }
+
+    override fun findAcceptNode(nodes: List<NodeSnapshot>, maxLength: Int): Int? {
+        val candidates = nodes.withIndex().mapNotNull { (index, node) ->
+            if (!node.visible || !node.enabled || !node.clickable) return@mapNotNull null
+            val label = acceptLabel(node.text, node.description, maxLength) ?: return@mapNotNull null
+            ActionTargetSelector.Candidate(label, node.boundsKey, index)
+        }
+        return (ActionTargetSelector.select(candidates) as? ActionTargetSelector.Result.Selected)
+            ?.candidate?.handle
+    }
+
+    override fun confirmAccepted(text: String): Boolean =
+        AcceptanceConfirmationPolicy.isConfirmedFor(platform, text)
+
+    companion object {
+        private val INDRIVE_ACCEPT_FOR = Regex("""^accept\s+for\s+(?:₹|rs\.?\s*)?\s*[0-9][0-9,]*(?:\.[0-9]{1,2})?$""", RegexOption.IGNORE_CASE)
+    }
+}
+
 object OfferAdapters {
     private val adapters: Map<RidePlatform, OfferAdapter> = RidePlatform.entries.associateWith { platform ->
         when (platform) {
             RidePlatform.RAPIDO, RidePlatform.UBER, RidePlatform.OLA -> ExistingPlatformAdapter(platform)
             // Package confirmed on the phone 2026-12-16 (Porter Partner 5.177.0).
             // Capture first; selectors come from real captures (step D).
-            RidePlatform.PORTER -> CaptureOnlyAdapter(platform, AcceptModel.FIXED_FARE)
+            // 2026-12-20: prototype detection + accept (owner request).
+            RidePlatform.PORTER -> PrototypeAdapter(platform, AcceptModel.FIXED_FARE)
             // Confirmed on the phone 2026-12-17 (Namma Yatri Partner 4.15.0).
             // Its offer model (fixed or with +₹ offers) is learned from captures.
-            RidePlatform.NAMMAYATRI -> CaptureOnlyAdapter(platform, AcceptModel.FIXED_FARE)
+            // 2026-12-21: rules from public sources (see ResearchedAdapters.kt).
+            RidePlatform.NAMMAYATRI, RidePlatform.BHARATTAXI -> ResearchedAdapter.nammaYatriFamily(platform)
             // Confirmed on the phone 2026-12-17 (inDrive 5.197.0): bid platform.
-            RidePlatform.INDRIVE -> CaptureOnlyAdapter(platform, AcceptModel.BID_ACCEPT_SHOWN_FARE_ONLY)
+            RidePlatform.INDRIVE -> ResearchedAdapter.inDrive()
+            RidePlatform.JUGNOO -> ResearchedAdapter.jugnoo()
+            RidePlatform.REDTAXI -> ResearchedAdapter.redTaxi()
         }
     }
 

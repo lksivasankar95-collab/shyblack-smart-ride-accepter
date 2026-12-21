@@ -68,15 +68,16 @@ void main() {
 
     test('adapters extract Tamil offer text', () {
       const text = 'புதிய சவாரி\nமொத்த கட்டணம் ரூ.58\nஏற்றுக்கொள்';
-      for (final platform in RidePlatform.values.where((p) => !p.captureOnly)) {
+      for (final platform in RidePlatform.values.where((p) => !p.isPrototype)) {
         final adapter = AdapterRegistry.forPlatform(platform);
         expect(adapter.looksLikeOffer(text), isTrue);
         expect(adapter.extract(text).fare, 58);
       }
     });
 
-    test('Porter is capture-only and never reads an offer', () {
-      expect(RidePlatform.porter.captureOnly, isTrue);
+    test('Porter prototype reads a labelled offer (2026-12-20)', () {
+      expect(RidePlatform.porter.captureOnly, isFalse);
+      expect(RidePlatform.porter.isPrototype, isTrue);
       expect(
         PlatformRegistry.fromPackageName('com.theporter.android.driverapp'),
         RidePlatform.porter,
@@ -84,8 +85,9 @@ void main() {
       final porter = AdapterRegistry.forPlatform(RidePlatform.porter);
       expect(
         porter.looksLikeOffer('New order ₹450 Pickup 1.2 km Accept'),
-        isFalse,
+        isTrue,
       );
+      expect(porter.extract('New order ₹450 Pickup 1.2 km Accept').fare, 450);
     });
 
     test('adapters reject non-offer screens', () {

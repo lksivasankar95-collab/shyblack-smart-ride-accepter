@@ -29,14 +29,14 @@ class OfferAdapterTest {
     ) = NodeSnapshot("android.widget.Button", null, text, desc, left, top, left + 100, top + 50, clickable, enabled, true, 3)
 
     @Test
-    fun onlyRideAppsAreActionableAndPorterIsCaptureOnly() {
-        assertEquals(setOf(RidePlatform.RAPIDO, RidePlatform.UBER, RidePlatform.OLA), OfferAdapters.actionable)
-        assertTrue(OfferAdapters.isCaptureOnly(RidePlatform.PORTER))
+    fun everyPlatformIsActionableNoneCaptureOnly() {
+        // 2026-12-20 owner request: Porter, Namma Yatri and inDrive run prototype detection + accept.
+        assertEquals(RidePlatform.entries.toSet(), OfferAdapters.actionable)
+        assertFalse(OfferAdapters.isCaptureOnly(RidePlatform.PORTER))
         assertEquals(RidePlatform.PORTER, RidePlatform.fromPackage("com.theporter.android.driverapp"))
         // A guessed package must not resolve to Porter.
         assertNull(RidePlatform.fromPackage("com.theporter.android.customerapp"))
     }
-
     @Test
     fun existingAdaptersReturnTheSameFareAndOfferDecisionAsBefore() {
         for ((platform, text) in listOf(RidePlatform.RAPIDO to rapido, RidePlatform.OLA to ola)) {
@@ -66,43 +66,41 @@ class OfferAdapterTest {
     }
 
     @Test
-    fun porterAdapterNeverGuesses() {
+    fun porterPrototypeReadsLabelledCardsAndFailsClosedOtherwise() {
         val porter = OfferAdapters.forPlatform(RidePlatform.PORTER)
         val text = "New order ₹450 Pickup 1.2 km Accept"
-        assertFalse(porter.detectOffer(text, listOf(node("Accept")), true))
-        val fare = porter.parseFare(text, false)
-        assertNull(fare.farePaise)
-        assertTrue(fare.ambiguous)
-        assertNull(porter.parsePickup(text, null).distanceKm)
-        assertNull(porter.acceptLabel("Accept", null, 24))
-        assertNull(porter.findAcceptNode(listOf(node("Accept"))))
-        assertFalse(porter.confirmAccepted("Trip started Navigate to pickup"))
-        // The evaluator fails closed on Porter text.
-        val evaluation = OfferEvaluator.evaluate(text, RidePlatform.PORTER, null, 5_000L, 5.0, false)
-        assertTrue(evaluation.eligibility != Eligibility.ELIGIBLE)
+        assertTrue(porter.detectOffer(text, listOf(node("Accept")), true))
+        assertEquals(45_000L, porter.parseFare(text, false).farePaise)
+        assertEquals(1.2, porter.parsePickup(text, null).distanceKm!!, 1e-9)
+        assertEquals("CONFIRM", porter.acceptLabel("Accept", null, 24))
+        assertEquals(0, porter.findAcceptNode(listOf(node("Accept"))))
+        // No pickup label: never guessed.
+        assertNull(porter.parsePickup("New order ₹450 1.2 km 6 km Accept", null).distanceKm)
+        assertEquals(Eligibility.ELIGIBLE, OfferEvaluator.evaluate(text, RidePlatform.PORTER, null, 5_000L, 5.0, false).eligibility)
     }
-
     @Test
-    fun porterIsNeverAutoEvenWithEverySwitchOn() {
-        val p = RidePlatform.PORTER
-        assertFalse(PlatformInteractionPolicy.autoSupported(p, complianceAuthorized = true))
-        assertEquals(PlatformInteractionPolicy.Mode.MANUAL, PlatformInteractionPolicy.mode(p, productionEnabled = true, testMode = false, complianceAuthorized = true))
-        val decision = AutoAcceptPolicy.evaluate(
-            eligibility = Eligibility.ELIGIBLE,
-            platform = p,
-            farePaise = 50_000L,
-            pickupDistanceKm = 1.0,
-            maxPickupDistanceKm = 5.0,
-            decisionEnabled = true,
-            duplicate = false,
-            offerExpired = false,
-            realPlatformActionsAllowed = true,
-            hasActionTarget = true,
-        )
-        assertFalse(decision.realPlatformActionPerformed)
-        assertFalse(decision.autoAcceptDecision)
+    fun prototypePlatformsAreAutoOnlyWithEverySwitchOn() {
+        for (p in listOf(RidePlatform.PORTER, RidePlatform.NAMMAYATRI, RidePlatform.INDRIVE)) {
+            assertTrue(PlatformInteractionPolicy.autoSupported(p, complianceAuthorized = true))
+            assertFalse(PlatformInteractionPolicy.autoSupported(p, complianceAuthorized = false))
+            assertEquals(PlatformInteractionPolicy.Mode.MANUAL, PlatformInteractionPolicy.mode(p, productionEnabled = false, testMode = false, complianceAuthorized = true))
+            assertEquals(PlatformInteractionPolicy.Mode.AUTO, PlatformInteractionPolicy.mode(p, productionEnabled = true, testMode = false, complianceAuthorized = true))
+            val decision = AutoAcceptPolicy.evaluate(
+                eligibility = Eligibility.ELIGIBLE,
+                platform = p,
+                farePaise = 50_000L,
+                pickupDistanceKm = null,
+                maxPickupDistanceKm = 5.0,
+                decisionEnabled = true,
+                duplicate = false,
+                offerExpired = false,
+                realPlatformActionsAllowed = true,
+                hasActionTarget = true,
+            )
+            // Missing pickup still never auto-accepts.
+            assertFalse(decision.autoAcceptDecision)
+        }
     }
-
     @Test
     fun counterBidControlsAreNeverAccept() {
         for (label in listOf("Offer your fare", "Counter offer", "Propose price", "+ ₹10", "Raise", "Your price", "Bid")) {
@@ -146,7 +144,7 @@ class OfferAdapterTest {
     }
 
     @Test
-    fun nammaYatriAndInDriveAreCaptureOnlyAndNeverAuto() {
+    fun nammaYatriAndInDrivePackagesAndBidModel() {
         assertEquals(RidePlatform.NAMMAYATRI, RidePlatform.fromPackage("in.juspay.nammayatripartner"))
         // inDrive's real package has capitals; matching ignores case, lookups keep it.
         assertEquals(RidePlatform.INDRIVE, RidePlatform.fromPackage("sinet.startup.inDriver"))
@@ -155,41 +153,22 @@ class OfferAdapterTest {
         assertNull(RidePlatform.fromPackage("in.juspay.nammayatri"))
         assertEquals(AcceptModel.BID_ACCEPT_SHOWN_FARE_ONLY, OfferAdapters.forPlatform(RidePlatform.INDRIVE).acceptModel)
         for (p in listOf(RidePlatform.NAMMAYATRI, RidePlatform.INDRIVE)) {
-            assertTrue(OfferAdapters.isCaptureOnly(p))
-            assertFalse(p in OfferAdapters.actionable)
-            assertFalse(PlatformInteractionPolicy.autoSupported(p, complianceAuthorized = true))
+            assertFalse(OfferAdapters.isCaptureOnly(p))
             val adapter = OfferAdapters.forPlatform(p)
             val text = "Ride request ₹180 Pickup 0.9 km Accept"
-            assertFalse(adapter.detectOffer(text, listOf(node("Accept")), true))
-            assertNull(adapter.parseFare(text, false).farePaise)
-            assertNull(adapter.findAcceptNode(listOf(node("Accept"))))
-            val evaluation = OfferEvaluator.evaluate(text, p, null, 5_000L, 5.0, false)
-            assertTrue(evaluation.eligibility != Eligibility.ELIGIBLE)
-            val decision = AutoAcceptPolicy.evaluate(
-                eligibility = Eligibility.ELIGIBLE,
-                platform = p,
-                farePaise = 50_000L,
-                pickupDistanceKm = 1.0,
-                maxPickupDistanceKm = 5.0,
-                decisionEnabled = true,
-                duplicate = false,
-                offerExpired = false,
-                realPlatformActionsAllowed = true,
-                hasActionTarget = true,
-            )
-            assertFalse(decision.autoAcceptDecision)
-            assertFalse(decision.realPlatformActionPerformed)
+            assertTrue(adapter.detectOffer(text, listOf(node("Accept")), true))
+            assertEquals(18_000L, adapter.parseFare(text, false).farePaise)
+            assertEquals(0, adapter.findAcceptNode(listOf(node("Accept"))))
+            assertNull(adapter.findAcceptNode(listOf(node("Offer your fare"))))
         }
     }
-
     @Test
-    fun captureOnlyAppInForegroundNeverBlocksARideAppAccept() {
+    fun anotherRideAppInForegroundStillConflicts() {
+        // 2026-12-20: Porter, Namma Yatri and inDrive are ride apps now, so like
+        // Uber they conflict with a Rapido accept when they hold the foreground.
         for (pkg in listOf("in.juspay.nammayatripartner", "sinet.startup.inDriver", "com.theporter.android.driverapp")) {
-            for (p in OfferAdapters.actionable) {
-                assertFalse("$pkg vs $p", DispatchAuthorizationPolicy.foregroundConflicts(pkg, p))
-            }
+            assertTrue(pkg, DispatchAuthorizationPolicy.foregroundConflicts(pkg, RidePlatform.RAPIDO))
         }
-        // Unchanged: another real ride app in the foreground still conflicts.
         assertTrue(DispatchAuthorizationPolicy.foregroundConflicts("com.ubercab.driver", RidePlatform.RAPIDO))
         assertFalse(DispatchAuthorizationPolicy.foregroundConflicts("com.rapido.rider", RidePlatform.RAPIDO))
         assertFalse(DispatchAuthorizationPolicy.foregroundConflicts("com.whatsapp", RidePlatform.RAPIDO))

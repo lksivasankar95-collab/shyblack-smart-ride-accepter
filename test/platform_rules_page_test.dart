@@ -145,10 +145,12 @@ void main() {
     expect(formatPickupKm(10.0), '10');
   });
 
-  test('Namma Yatri and inDrive are capture-only with exact packages', () {
-    expect(RidePlatform.nammayatri.captureOnly, isTrue);
-    expect(RidePlatform.indrive.captureOnly, isTrue);
-    expect(RidePlatform.rapido.captureOnly, isFalse);
+  test('Namma Yatri and inDrive are prototypes with exact packages', () {
+    expect(RidePlatform.nammayatri.captureOnly, isFalse);
+    expect(RidePlatform.indrive.captureOnly, isFalse);
+    expect(RidePlatform.nammayatri.isPrototype, isTrue);
+    expect(RidePlatform.indrive.isPrototype, isTrue);
+    expect(RidePlatform.rapido.isPrototype, isFalse);
     expect(
       PlatformRegistry.fromPackageName('in.juspay.nammayatripartner'),
       RidePlatform.nammayatri,

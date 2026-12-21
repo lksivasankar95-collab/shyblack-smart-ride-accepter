@@ -268,11 +268,16 @@ class ActionProviderTest {
             .forEach { assertTrue(it, it in keys) }
     }
 
-    @Test fun notVerifiedPlatformsHaveNoPackagesAndNeverMatch() {
-        listOf("jugnoo", "redtaxi", "bharattaxi").forEach { key ->
+    @Test fun researchedPlatformsHaveConfirmedPackagesAndGuessedIdsNeverMatch() {
+        // 2026-12-21: packages read from the public APKs (aapt badging).
+        mapOf(
+            "jugnoo" to "product.clicklabs.jugnoo.driver",
+            "redtaxi" to "com.ind.redtaxi.driverapp",
+            "bharattaxi" to "in.mobility.bharattaxidriver",
+        ).forEach { (key, pkg) ->
             val e = PlatformSupportRegistry.entry(key)!!
-            assertEquals(PlatformSupportRegistry.SupportLevel.NOT_VERIFIED, e.level)
-            assertTrue(e.packages.isEmpty())
+            assertEquals(setOf(pkg), e.packages)
+            assertTrue(e.note.contains("not_confirmed_live"))
         }
         // Guessed IDs from the reference APK must not be attributed to any platform.
         listOf(
@@ -281,9 +286,13 @@ class ActionProviderTest {
         ).forEach { assertNull(it, RidePlatform.fromPackage(it)) }
     }
 
-    @Test fun captureOnlyPlatformsAreReportedAsSuch() {
-        listOf("porter", "nammayatri", "indrive").forEach {
-            assertEquals(PlatformSupportRegistry.SupportLevel.CAPTURE_ONLY, PlatformSupportRegistry.entry(it)!!.level)
+    @Test fun prototypePlatformsAreReportedAsDetectionAndAction() {
+        // 2026-12-20: no longer capture-only. 2026-12-21: the note says what is
+        // researched or assumed; none is confirmed on a live offer.
+        listOf("porter", "nammayatri", "indrive", "jugnoo", "redtaxi", "bharattaxi").forEach {
+            assertEquals(PlatformSupportRegistry.SupportLevel.DETECTION_AND_ACTION, PlatformSupportRegistry.entry(it)!!.level)
+            val note = PlatformSupportRegistry.entry(it)!!.note
+            assertTrue(note, note.startsWith("researched_") || note.startsWith("prototype_assumed"))
         }
         assertEquals(
             PlatformSupportRegistry.SupportLevel.DETECTION_AND_ACTION,

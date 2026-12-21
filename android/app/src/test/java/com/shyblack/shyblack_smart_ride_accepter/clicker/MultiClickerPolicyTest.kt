@@ -278,15 +278,9 @@ class MultiClickerPolicyTest {
     }
 
     @Test
-    fun `porter is capture only and is never tapped`() {
-        assertFalse(RidePlatform.PORTER in MultiClickerPolicy.clickerPlatforms)
-        assertEquals(listOf(RidePlatform.RAPIDO, RidePlatform.UBER, RidePlatform.OLA), MultiClickerPolicy.clickerPlatforms)
-        // Even a legacy untagged point over Porter, with Porter "live" and enabled.
-        val legacy = ready(target = porter).copy(
-            enabledPlatforms = RidePlatform.entries.toSet(),
-            offerPlatforms = RidePlatform.entries.toSet(),
-        )
-        assertEquals(Reason.PLATFORM_NOT_SUPPORTED, MultiClickerPolicy.decide(legacy).reason)
+    fun `every platform can have a clicker now (2026-12-20 prototypes)`() {
+        assertTrue(RidePlatform.PORTER in MultiClickerPolicy.clickerPlatforms)
+        assertEquals(RidePlatform.entries.toList(), MultiClickerPolicy.clickerPlatforms)
     }
 
     @Test

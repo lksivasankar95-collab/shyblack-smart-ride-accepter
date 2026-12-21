@@ -21,9 +21,14 @@ class MinimumFareConsistencyTest {
         RidePlatform.RAPIDO -> "Auto Xtra duty\n$fare\n$pickupKm km\nArea One\n0.8 km\nArea Two\nAccept"
         RidePlatform.UBER -> "Uber\nSaver\n$fare\n4 min ($pickupKm km)\n18 min (8.1 km)\nMatch"
         RidePlatform.OLA -> "Ride request\n$fare\nPickup: $pickupKm km\nDrop 6 km\nAccept"
-        // Capture only: no parser until real Porter offers are captured.
-        RidePlatform.PORTER, RidePlatform.NAMMAYATRI, RidePlatform.INDRIVE ->
-            error("${platform.displayName} is capture-only")
+        // 2026-12-20 prototypes (SIMULATED cards): labelled pickup only.
+        RidePlatform.PORTER -> "New order request\n$fare\nPickup $pickupKm km\nDrop 6 km\nAccept"
+        RidePlatform.NAMMAYATRI -> "New ride request\n$fare\nPickup $pickupKm km away\nDrop 6 km\nAccept"
+        RidePlatform.INDRIVE -> "New order\n$fare\nPickup $pickupKm km\nDrop 6 km\nAccept"
+        // 2026-12-21 researched cards (SIMULATED from each app's own strings).
+        RidePlatform.JUGNOO -> "Ride Request\n$pickupKm Km away\nEstimated Fare: $fare\nEstimated Distance: 6 Km\nAccept Request"
+        RidePlatform.REDTAXI -> "Estimated Ride Fare\n$fare\n$pickupKm km away\n7.2 km\nAccept\nDecline"
+        RidePlatform.BHARATTAXI -> "New ride request\n$fare\nPickup $pickupKm km away\nDrop 6 km\nAccept"
     }
 
     private fun evaluate(platform: RidePlatform, fare: String, minimumPaise: Long, maxKm: Double = 3.0): OfferEvaluation {

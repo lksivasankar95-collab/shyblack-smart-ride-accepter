@@ -136,25 +136,37 @@ class OlaAdapter extends PlatformAdapter {
   List<String> get fareKeywords => FareParser.defaultFareKeywords;
 }
 
-/// Capture only: no keywords until real Porter offers are captured.
+/// 2026-12-20 prototype (Detection Lab only; production decisions are made
+/// in Kotlin): generic keywords for Porter, Namma Yatri and inDrive, not yet
+/// confirmed on a live offer.
 class PorterAdapter extends PlatformAdapter {
   PorterAdapter([this.platform = RidePlatform.porter]);
 
-  /// Also used for the other capture-only platforms (Namma Yatri, inDrive).
+  /// Also used for Namma Yatri and inDrive.
   @override
   final RidePlatform platform;
 
   @override
-  List<String> get offerKeywords => const [];
+  List<String> get offerKeywords => const [
+    'accept',
+    'decline',
+    'skip',
+    'pickup',
+    'drop',
+  ];
 
   @override
-  List<String> get strongOfferKeywords => const [];
+  List<String> get strongOfferKeywords => const [
+    'new order',
+    'order request',
+    'new ride request',
+    'ride request',
+    'new request',
+    'new booking',
+  ];
 
   @override
-  List<String> get fareKeywords => const [];
-
-  @override
-  bool looksLikeOffer(String rawText) => false;
+  List<String> get fareKeywords => FareParser.defaultFareKeywords;
 }
 
 class AdapterRegistry {
@@ -167,6 +179,9 @@ class AdapterRegistry {
     RidePlatform.porter: PorterAdapter(),
     RidePlatform.nammayatri: PorterAdapter(RidePlatform.nammayatri),
     RidePlatform.indrive: PorterAdapter(RidePlatform.indrive),
+    RidePlatform.jugnoo: PorterAdapter(RidePlatform.jugnoo),
+    RidePlatform.redtaxi: PorterAdapter(RidePlatform.redtaxi),
+    RidePlatform.bharattaxi: PorterAdapter(RidePlatform.bharattaxi),
   };
 
   static PlatformAdapter forPlatform(RidePlatform platform) =>
