@@ -27,6 +27,7 @@ object OcrAssistPolicy {
         pickupDistanceKm: Double?,
         offerExpired: Boolean,
         fareUnreadable: Boolean = false,
+        awaitsEnabledButton: Boolean = false,
     ): Boolean {
         if (!productionAutoAcceptEnabled || testMode || !ocrSupported) return false
         if (offerExpired) return false
@@ -37,6 +38,11 @@ object OcrAssistPolicy {
         val pickupKnown = pickupDistanceKm != null &&
             pickupDistanceKm.isFinite() &&
             pickupDistanceKm >= 0.0
+        // Speed 2026-12-20 (live Ola 22:36:54): Ola's accept button is in the
+        // tree but disabled while "ACCEPT IN n" counts down. OCR deliberately
+        // ignores countdown labels, so it cannot supply a target; three passes
+        // only delayed the record and the button wait by ~350 ms.
+        if (awaitsEnabledButton && pickupKnown && !hasActionTarget) return false
         return !hasActionTarget || !pickupKnown
     }
 }

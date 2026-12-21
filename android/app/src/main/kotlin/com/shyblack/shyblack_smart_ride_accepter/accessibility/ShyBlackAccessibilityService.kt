@@ -359,8 +359,21 @@ class ShyBlackAccessibilityService : AccessibilityService() {
         }
     }
 
+    /** Last time Rapido opened its in-ride screen (elapsedRealtime), see [AcceptedScreenEvidence]. */
+    @Volatile private var rapidoInOrderOpenedAt: Long? = null
+
     private fun handleAccessibilityEvent(event: AccessibilityEvent?) {
         val source = event ?: return
+        if (source.eventType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED &&
+            AcceptedScreenEvidence.isAcceptedRideScreen(
+                RidePlatform.RAPIDO,
+                source.packageName?.toString(),
+                source.className?.toString(),
+            )
+        ) {
+            rapidoInOrderOpenedAt = SystemClock.elapsedRealtime()
+            Log.i(DIAG_TAG, "rapido-in-order-screen-opened")
+        }
         // L1 (diagnostics only): Android stamps the moment a window is added.
         // Correlating windowId with rapido-target/accept-dispatch lines gives
         // the true card-appearance -> tap latency. Numbers only, no text.
@@ -869,6 +882,7 @@ class ShyBlackAccessibilityService : AccessibilityService() {
                         fareUnreadable = detectedPlatform != RidePlatform.UBER &&
                             quick.reading.farePaise == null &&
                             !quick.pickupExceeds,
+                        awaitsEnabledButton = detectedPlatform == RidePlatform.OLA,
                     )
                 ) {
                     rootSnapshot.actionNode?.recycle()
@@ -1953,6 +1967,12 @@ class ShyBlackAccessibilityService : AccessibilityService() {
             hasActionTarget = hasActionTarget,
             offerExpired = offerExpired,
         )
+        // Speed 2026-12-20: hide our panel as soon as a tap is approved, so the
+        // window is gone before the first click (live 22:36 the hide landed
+        // 18 ms after it). Only our own window; nothing else changes.
+        if (!testMode && autoAccept.autoAcceptDecision && TapOverlayPolicy.hidePanelBeforeTap(platform)) {
+            handler.post { FloatingControlPanel.hideActiveForTap(PANEL_HIDE_FOR_TAP_MS) }
+        }
         // Phase 2: report why the decision came out this way (reporting only;
         // reads the decision above, changes nothing).
         val decisionCode = DecisionReason.code(
@@ -2364,6 +2384,7 @@ class ShyBlackAccessibilityService : AccessibilityService() {
                     olaCountdownWatch.reset()
                     timingLog("ola-awaiting-target offerId=${record.id} waitMs=${OlaOfferFramePolicy.TARGET_WAIT_MS}")
                     probeOlaButton(record.id)
+                    startOlaEnableWatch(record.id)
                     scheduleOlaTargetFallback(record.id, outcome.state, outcome.reason)
                 } else if (persisted) {
                     store.updatePendingAcceptanceState(
@@ -2555,6 +2576,44 @@ class ShyBlackAccessibilityService : AccessibilityService() {
      * short button-like string (letters, spaces, up to 3 digits). Never
      * addresses, names or other screen text.
      */
+    /** Speed: the disabled Ola accept button found by [probeOlaButton], for [startOlaEnableWatch]. */
+    private val olaWatchedButton = java.util.concurrent.atomic.AtomicReference<Pair<String, AccessibilityNodeInfo>?>(null)
+
+    /** Main thread. See [OlaEnableWatchPolicy]. */
+    private fun startOlaEnableWatch(recordId: String) {
+        val startedAt = SystemClock.elapsedRealtime()
+        fun tick() {
+            if (destroyed) return
+            val watched = olaWatchedButton.get()?.takeIf { it.first == recordId }
+            val node = watched?.second
+            val live = try { node?.refresh() == true } catch (_: Exception) { false }
+            val elapsed = SystemClock.elapsedRealtime() - startedAt
+            when (OlaEnableWatchPolicy.next(elapsed, recordId in olaAwaitingTarget, live, live && node!!.isEnabled)) {
+                OlaEnableWatchPolicy.Step.CONTINUE -> handler.postDelayed({ tick() }, OlaEnableWatchPolicy.POLL_MS)
+                OlaEnableWatchPolicy.Step.FIRE -> {
+                    timingLog("ola-enabled-seen offerId=$recordId sinceWatchMs=$elapsed")
+                    clearOlaWatch(recordId)
+                    captureScreen(
+                        packageName = node?.packageName?.toString() ?: RidePlatform.OLA.packageNames.first(),
+                        eventAt = SystemClock.elapsedRealtime(),
+                        generation = eventGeneration,
+                        attempt = 0,
+                        trigger = "ola-enabled",
+                    )
+                }
+                OlaEnableWatchPolicy.Step.STOP -> clearOlaWatch(recordId)
+            }
+        }
+        handler.post { tick() }
+    }
+
+    private fun clearOlaWatch(recordId: String) {
+        val current = olaWatchedButton.get()
+        if (current?.first == recordId && olaWatchedButton.compareAndSet(current, null)) {
+            try { current.second.recycle() } catch (_: Exception) {}
+        }
+    }
+
     private fun probeOlaButton(recordId: String) {
         try {
             var scanned = 0
@@ -2582,6 +2641,12 @@ class ShyBlackAccessibilityService : AccessibilityService() {
                         }
                         val mentionsAccept = text.contains("accept", ignoreCase = true) ||
                             desc.contains("accept", ignoreCase = true)
+                        if (mentionsAccept && node.isClickable && !node.isEnabled &&
+                            ActionLabelPolicy.labelForNode(text, desc, MAX_ACTION_LABEL_LENGTH) != null
+                        ) {
+                            olaWatchedButton.getAndSet(recordId to AccessibilityNodeInfo.obtain(node))
+                                ?.second?.recycle()
+                        }
                         if (mentionsAccept && found.size < 6) {
                             val r = Rect().also { node.getBoundsInScreen(it) }
                             found += "{cls=${node.className?.toString()?.substringAfterLast('.')} " +
@@ -2664,7 +2729,10 @@ class ShyBlackAccessibilityService : AccessibilityService() {
         // foreground platform, secure app, call block, authorization).
         timelineStart(recordId, platform, timing)
         val acceptWaitMs = AcceptDelayPolicy.waitMs(store.acceptDelayMs(), acceptDelayDone)
-        if (acceptWaitMs > 0L) {
+        if (AcceptDelayPolicy.waitInline(acceptWaitMs)) {
+            timingLog("accept-delay wait offerId=$recordId platform=${platform.wireName} ms=$acceptWaitMs inline=true")
+            try { Thread.sleep(acceptWaitMs) } catch (_: InterruptedException) { Thread.currentThread().interrupt() }
+        } else if (acceptWaitMs > 0L) {
             timingLog(
                 "accept-delay wait offerId=$recordId platform=${platform.wireName} ms=$acceptWaitMs",
             )
@@ -3230,8 +3298,8 @@ class ShyBlackAccessibilityService : AccessibilityService() {
         reference: IntArray?,
         premeasured: Pair<MatchButtonBounds.Box, String>? = null,
     ) {
-        if (platform == RidePlatform.UBER) {
-            // U8: no untrusted ShyBlack overlay over Uber's card while tapping.
+        if (TapOverlayPolicy.hidePanelBeforeTap(platform)) {
+            // U8: no untrusted ShyBlack overlay over the card while tapping.
             FloatingControlPanel.hideActiveForTap(PANEL_HIDE_FOR_TAP_MS)
         }
         val label = target.labelBox
@@ -4815,6 +4883,16 @@ class ShyBlackAccessibilityService : AccessibilityService() {
             node.recycle()
             return
         }
+        if (TapOverlayPolicy.hidePanelBeforeTap(RidePlatform.OLA)) {
+            // 2026-12-20: our panel window sat over Ola's card for the whole
+            // chain; Ola may drop partially-obscured touches. Main thread only.
+            val offerWindowId = node.windowId
+            handler.post {
+                FloatingControlPanel.hideActiveForTap(PANEL_HIDE_FOR_TAP_MS)
+                timingLog("panel-hidden-for-tap offerId=$recordId platform=ola ms=$PANEL_HIDE_FOR_TAP_MS")
+                logCoveringWindows(recordId, offerWindowId)
+            }
+        }
         dispatchHandler.post {
             val chain = try {
                 val swipe = OlaAcceptStrategy.isSwipeLabel(label, node.text, node.contentDescription)
@@ -4867,6 +4945,24 @@ class ShyBlackAccessibilityService : AccessibilityService() {
             worker.execute(block)
         } catch (_: java.util.concurrent.RejectedExecutionException) {
             timingLog("ola-accept-dropped offerId=$recordId reason=service_stopping")
+        }
+    }
+
+    /** Diagnostic: which windows sit above the offer card at tap time (main thread). */
+    private fun logCoveringWindows(recordId: String, offerWindowId: Int) {
+        try {
+            val boxes = getWindows().orEmpty().map { w ->
+                val r = Rect().also { w.getBoundsInScreen(it) }
+                val pkg = try { w.root?.packageName?.toString() } catch (_: Exception) { null }
+                TapOverlayPolicy.WindowBox(w.id, w.layer, r.left, r.top, r.right, r.bottom, pkg)
+            }
+            val offer = boxes.firstOrNull { it.id == offerWindowId } ?: return
+            val covering = TapOverlayPolicy.coveringWindows(offer, boxes)
+            timingLog("tap-covering-windows offerId=$recordId count=${covering.size} windows=" +
+                covering.joinToString(",") { "${it.id}:${it.pkg ?: "?"}@${it.left},${it.top},${it.right},${it.bottom}" },
+            )
+        } catch (error: Exception) {
+            Log.w(TIMING_TAG, "tap-covering-windows-failed offerId=$recordId", error)
         }
     }
 
@@ -6073,6 +6169,19 @@ class ShyBlackAccessibilityService : AccessibilityService() {
     ) {
         if (destroyed) return
         if (endIfSuperseded(action, recordId, platform, executedAt, attempt)) return
+        val outcome = if (
+            platform == RidePlatform.RAPIDO &&
+            outcome != AcceptanceConfirmationPolicy.Outcome.CONFIRMED &&
+            outcome != AcceptanceConfirmationPolicy.Outcome.FAILED &&
+            AcceptedScreenEvidence.confirmsTap(rapidoInOrderOpenedAt, executedAt)
+        ) {
+            timingLog("accept-verify-screen-evidence offerId=$recordId evidence=${AcceptedScreenEvidence.EVIDENCE} " +
+                "openedAfterTapMs=${rapidoInOrderOpenedAt?.let { it - executedAt }}",
+            )
+            AcceptanceConfirmationPolicy.Outcome.CONFIRMED
+        } else {
+            outcome
+        }
         // The screen is usually mid-transition right after the tap, so both
         // STILL_OFFERING and UNVERIFIED are re-polled; CONFIRMED and FAILED are
         // final immediately. Cadence: VerificationRetryPolicy (300 ms fast, 2 s late).
