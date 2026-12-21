@@ -35,7 +35,8 @@ class DashboardPage extends ConsumerWidget {
     // Read the native gate only while the switch is ON (it polls).
     final autoAccept = autoAcceptState(
       platformAuthorized: kPlatformAcceptanceAuthorized,
-      entitled: settings?.automaticAcceptanceEnabled == true &&
+      entitled:
+          settings?.automaticAcceptanceEnabled == true &&
           ref.watch(nativeEntitlementProvider).value?.valid == true,
     );
     // SB1: fail closed — ON only after native confirms it this session.
@@ -46,7 +47,8 @@ class DashboardPage extends ConsumerWidget {
     );
     // Without platform authorization native is always OFF; the stored choice
     // still gets the existing "execution BLOCKED" banner (never claims ON).
-    final showAutoAcceptBanner = settings?.automaticAcceptanceEnabled == true &&
+    final showAutoAcceptBanner =
+        settings?.automaticAcceptanceEnabled == true &&
         (!kPlatformAcceptanceAuthorized || display != AutoAcceptDisplay.off);
     final platforms = settings?.enabledPlatforms ?? {};
 
@@ -100,13 +102,15 @@ class DashboardPage extends ConsumerWidget {
                 const SizedBox(height: 12),
                 InfoBanner(
                   icon: Icons.bolt_rounded,
-                  color: autoAccept == AutoAcceptState.active &&
+                  color:
+                      autoAccept == AutoAcceptState.active &&
                           display == AutoAcceptDisplay.on
                       ? AppColors.danger
                       : AppColors.warning,
                   // Never claim acceptance while execution is blocked
                   // (platform authorization or no verified subscription).
-                  message: kPlatformAcceptanceAuthorized &&
+                  message:
+                      kPlatformAcceptanceAuthorized &&
                           display == AutoAcceptDisplay.checking
                       ? autoAcceptCheckingMessage
                       : autoAcceptBannerMessage(autoAccept),
@@ -415,8 +419,16 @@ class _StatsGrid extends StatelessWidget {
           value: '${stats.detected}',
           icon: Icons.radar_rounded,
           accent: AppColors.info,
+          caption: '${stats.eligible} met your rules',
+        ),
+        StatCard(
+          label: 'Rejected',
+          value: '${stats.declined}',
+          icon: Icons.block_rounded,
+          accent: AppColors.textSecondary,
           caption:
-              '${stats.ignored} below minimum • ${stats.rejected} rejected',
+              '${stats.ignored} below minimum • '
+              '${stats.rejected} too far or unclear',
         ),
         StatCard(
           label: 'Eligible',
@@ -447,6 +459,13 @@ class _StatsGrid extends StatelessWidget {
           // L7: no platform-branded verification claim; only the ride
           // app's own screen, read by native verification, counts here.
           caption: 'Confirmed by the ride app',
+        ),
+        StatCard(
+          label: 'Result unknown',
+          value: '${stats.resultUnknown}',
+          icon: Icons.help_outline_rounded,
+          accent: AppColors.textSecondary,
+          caption: 'Tapped, but the ride app did not confirm',
         ),
       ],
     );

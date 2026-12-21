@@ -40,6 +40,14 @@ class DashboardStats {
 
   int count(OfferOutcome outcome) => byOutcome[outcome] ?? 0;
 
+  /// Every offer ShyBlack did not take because it failed the driver's rules
+  /// or could not be read safely: below the minimum fare ([ignored]) plus
+  /// rejected (pickup too far, fare unclear, expired). Shown as "Rejected".
+  int get declined => ignored + rejected;
+
+  /// Taps sent whose result the ride app never showed.
+  int get resultUnknown => count(OfferOutcome.verificationUnknown);
+
   factory DashboardStats.fromOffers(
     Iterable<RideOffer> offers, {
     DateTime? day,
