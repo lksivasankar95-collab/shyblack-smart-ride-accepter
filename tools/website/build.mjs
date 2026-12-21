@@ -15,7 +15,9 @@ const OUT = join(HERE, "..", "..", "website");
 export const SITE = "https://shyblack-trading-intelli-3ce5b.web.app";
 const EMAIL = "shyblacktrader@gmail.com";
 const TELEGRAM = "https://t.me/+4P_CvYDkLJAwNDg9";
-const UPDATED = "18 December 2026";
+const UPDATED = "19 December 2026";
+/** Refund policy text unchanged since the first release. */
+const REFUND_UPDATED = "18 December 2026";
 const RELEASE = existsSync(join(HERE, "release.json"))
   ? JSON.parse(readFileSync(join(HERE, "release.json"), "utf8"))
   : null;
@@ -111,6 +113,11 @@ const releaseRows = (r) => `
   <tr><th scope="row">Signing certificate (SHA-256)</th><td class="mono">${esc(r.signerSha256)}</td></tr>
   <tr><th scope="row">Requires</th><td>Android 9 or newer</td></tr>
 </table>`;
+
+/** "What's new" from release.json `notes` (plain strings; escaped). */
+const releaseNotes = (r) => Array.isArray(r.notes) && r.notes.length > 0 ? `
+  <h3 id="notes-h">What's new in ${esc(r.versionName)}</h3>
+  <ul class="notes">${r.notes.map((n) => `<li>${esc(n)}</li>`).join("")}</ul>` : "";
 
 const downloadButton = (label = "Download APK") => RELEASE
   ? `<a class="btn btn-primary" href="/download/latest.apk" download>${label} · v${esc(RELEASE.versionName)}</a>`
@@ -307,7 +314,7 @@ ${shotsSection()}
 </div></section>
 ${RELEASE ? `<section aria-labelledby="rel-h"><div class="wrap">
   <h2 id="rel-h">Release details</h2>
-  ${releaseRows(RELEASE)}
+  ${releaseRows(RELEASE)}${releaseNotes(RELEASE)}
   <p class="small">Stable link to the newest version: <a href="/download/latest.apk">${SITE}/download/latest.apk</a> · Machine-readable details: <a href="/release.json">release.json</a></p>
 </div></section>` : ""}
 <section aria-labelledby="inst-h"><div class="wrap">
@@ -376,9 +383,11 @@ ${RELEASE ? `<section aria-labelledby="rel-h"><div class="wrap">
   <ul>
     <li>Detected ride offers: platform, fare, pickup and trip distance, pickup and drop text shown on the offer card, time, and the filter decision (offer history).</li>
     <li>Your settings: enabled platforms, minimum fares, pickup limits and other preferences.</li>
+    <li>Action history: each attempt to tap an accept button, its result, and whether the ride app confirmed the acceptance.</li>
     <li>Technical diagnostics used to troubleshoot detection.</li>
   </ul>
-  <p>This information stays on the device. It is removed when you clear the app's data or uninstall the app. A diagnostics report leaves the phone only if you share it yourself.</p>
+  <p>All ride-related information stays on the device, in a local database. None of it is sent to our backend, to analytics, or to any other server. A diagnostics report leaves the phone only if you copy and share it yourself.</p>
+  <p>Ride history and action history are deleted automatically after 30 days; pickup and drop text is removed after 7 days. This data is excluded from Android cloud backup and device-to-device transfer, so clearing the app's data, uninstalling, or moving to a new phone deletes it permanently. We cannot restore it, because we never receive it.</p>
 
   <h2>Information sent to our backend</h2>
   <p>ShyBlack uses Google Firebase (servers in the Mumbai region, asia-south1) for:</p>
@@ -406,7 +415,7 @@ ${RELEASE ? `<section aria-labelledby="rel-h"><div class="wrap">
   <p>We do not sell personal information. Information is shared only with the service providers named above (Google Firebase, Razorpay) to run the service, or when required by law.</p>
 
   <h2>Retention and deletion</h2>
-  <p>On-device data is deleted when you clear app data or uninstall. Account, session and payment records on the backend are kept while needed to provide the service and to meet accounting and legal obligations. To request deletion of your account data, email <a href="mailto:${EMAIL}">${EMAIL}</a> from the email address you signed in with.</p>
+  <p>On-device data is deleted automatically after 30 days (pickup and drop text after 7 days), when you clear history in the app, when you clear app data, or when you uninstall; it is not backed up and cannot be recovered. Account, session and payment records on the backend are kept while needed to provide the service and to meet accounting and legal obligations. To request deletion of your account data, email <a href="mailto:${EMAIL}">${EMAIL}</a> from the email address you signed in with.</p>
 
   <h2>Children</h2>
   <p>ShyBlack is intended for adult drivers and is not directed at children.</p>
@@ -437,7 +446,12 @@ ${RELEASE ? `<section aria-labelledby="rel-h"><div class="wrap">
     <li>Do not misuse the app, interfere with third-party services, or attempt unauthorised access to ShyBlack systems.</li>
     <li>The app is provided "as is", to the extent permitted by law.</li>
   </ul>
-  <p>${DISCLAIMER}</p>
+  <h2 id="third-party-disclaimer">Third-Party Ride Platform Disclaimer</h2>
+  <p>ShyBlack is an independent ride-offer assistance application and is not affiliated with, endorsed by, or officially connected to Uber, Ola, Rapido, or any other third-party ride platform.</p>
+  <p>The application may use Android Accessibility Services and other authorized Android capabilities to identify and display ride-offer information, subject to applicable permissions and platform restrictions.</p>
+  <p>ShyBlack does not guarantee ride acceptance, booking confirmation, or ride allocation. Only the respective third-party platform can confirm whether a ride has been successfully accepted.</p>
+  <p>Users are responsible for reviewing and complying with the terms, policies, and requirements of each third-party platform.</p>
+  <p>ShyBlack does not bypass platform security mechanisms or claim authorization from third-party platforms.</p>
   <p>Questions: <a href="mailto:${EMAIL}">${EMAIL}</a>.</p>
 </div></section>`,
   },
@@ -450,7 +464,7 @@ ${RELEASE ? `<section aria-labelledby="rel-h"><div class="wrap">
 <section class="page-hero"><div class="wrap">
   <p class="eyebrow">Refunds</p>
   <h1>Refund &amp; <span class="accent">Cancellation</span></h1>
-  <p class="muted">Last updated: ${UPDATED}</p>
+  <p class="muted">Last updated: ${REFUND_UPDATED}</p>
 </div></section>
 <section><div class="wrap prose">
   <h2>What you buy</h2>
