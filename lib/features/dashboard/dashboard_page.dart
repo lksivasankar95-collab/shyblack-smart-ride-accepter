@@ -19,6 +19,7 @@ import '../platform_selection/platform_selection_page.dart';
 import '../settings/settings_page.dart';
 import '../subscription/auto_accept_state.dart';
 import '../upi_safety/upi_safety_page.dart';
+import '../user_guide/user_guide_page.dart';
 import '../../core/compliance.dart';
 
 class DashboardPage extends ConsumerWidget {
@@ -200,6 +201,14 @@ class DashboardPage extends ConsumerWidget {
                           ? AppColors.neon
                           : AppColors.textMuted,
                       onTap: () => _open(context, const MonitoringPage()),
+                    ),
+                    const _TileDivider(),
+                    _ActionTile(
+                      key: const Key('dashboard-user-guide'),
+                      icon: Icons.menu_book_rounded,
+                      title: 'User guide',
+                      subtitle: 'How every option works, step by step',
+                      onTap: () => _open(context, const UserGuidePage()),
                     ),
                     const _TileDivider(),
                     _ActionTile(
@@ -474,6 +483,7 @@ class _StatsGrid extends StatelessWidget {
 
 class _ActionTile extends StatelessWidget {
   const _ActionTile({
+    super.key,
     required this.icon,
     required this.title,
     required this.subtitle,
