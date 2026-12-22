@@ -2853,7 +2853,7 @@ class ShyBlackAccessibilityService : AccessibilityService() {
                 "farePaise=$expectedFarePaise actionEventId=${claim.actionEventId}",
         )
         heldActionClaims[recordId] = actionKey to claim.actionEventId
-        if (phoneCallBlocks()) {
+        if (autoAcceptCallBlocks(recordId)) {
             actionNode?.recycle()
             recordDispatchBlocked(recordId, CallSafetyPolicy.BLOCK_REASON)
             return
@@ -4185,6 +4185,20 @@ class ShyBlackAccessibilityService : AccessibilityService() {
 
     private fun phoneCallBlocks(): Boolean = CallSafetyPolicy.blocksDispatch(audioModeOrNull())
 
+    /**
+     * Automatic acceptance during a call (owner decision 2026-12-22): allowed;
+     * every other dispatch check still runs. Logged so a tap sent during a
+     * call is visible in diagnostics.
+     */
+    private fun autoAcceptCallBlocks(recordId: String): Boolean {
+        val mode = audioModeOrNull()
+        if (CallSafetyPolicy.blocksAutoAccept(mode)) return true
+        if (CallSafetyPolicy.callActive(mode)) {
+            Log.i(DIAG_TAG, "accept-during-call-allowed offerId=$recordId audioMode=${mode ?: -99}")
+        }
+        return false
+    }
+
     private fun timelineStart(recordId: String, platform: RidePlatform, timing: AcceptTiming) {
         val now = SystemClock.elapsedRealtime()
         if (stageTimelines.size > 32) {
@@ -4703,7 +4717,7 @@ class ShyBlackAccessibilityService : AccessibilityService() {
                     actionNode.recycle()
                     return@post
                 }
-                if (phoneCallBlocks()) {
+                if (autoAcceptCallBlocks(recordId)) {
                     recordDispatchBlocked(recordId, CallSafetyPolicy.BLOCK_REASON)
                     actionNode.recycle()
                     return@post
@@ -4757,7 +4771,7 @@ class ShyBlackAccessibilityService : AccessibilityService() {
                     return@post
                 }
                 val action = normalizeActionLabel(actionLabel ?: refreshedLabel)
-                if (phoneCallBlocks()) {
+                if (autoAcceptCallBlocks(recordId)) {
                     recordDispatchBlocked(recordId, CallSafetyPolicy.BLOCK_REASON)
                     actionNode.recycle()
                     return@post
@@ -5016,7 +5030,7 @@ class ShyBlackAccessibilityService : AccessibilityService() {
         val platform = RidePlatform.OLA
         if (!ComplianceGate.PLATFORM_ACCEPTANCE_AUTHORIZED) return ComplianceGate.BLOCKED_REASON
         if (!isDispatchAuthorized(store.loadSettings(), platform)) return "failed_dispatch_not_authorized"
-        if (phoneCallBlocks()) return CallSafetyPolicy.BLOCK_REASON
+        if (autoAcceptCallBlocks(chain.recordId)) return CallSafetyPolicy.BLOCK_REASON
         val activePackage = activeWindowPackage()
         if (DispatchAuthorizationPolicy.foregroundConflicts(activePackage, platform)) {
             return "failed_foreground_platform_conflict:$activePackage"
@@ -5565,7 +5579,7 @@ class ShyBlackAccessibilityService : AccessibilityService() {
             .addStroke(GestureDescription.StrokeDescription(path, 0L, tapDurationMs))
             .build()
         // Fix 1 + fix 2: last gates, immediately before dispatch.
-        if (phoneCallBlocks()) {
+        if (autoAcceptCallBlocks(recordId)) {
             recordDispatchBlocked(recordId, CallSafetyPolicy.BLOCK_REASON)
             return
         }

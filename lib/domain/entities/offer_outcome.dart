@@ -187,7 +187,10 @@ abstract final class OutcomeReasonText {
 
   static const Map<String, String> _action = {
     'failed_dispatch_not_authorized': 'Safety check: dispatch not authorised',
-    'failed_phone_call_active': 'Blocked: phone call or audio active',
+    // Since 1.0.48 (owner decision 2026-12-22) a call no longer blocks auto
+    // accept; older rows keep this reason.
+    'failed_phone_call_active':
+        'Blocked: phone call active (older version — calls no longer block auto accept)',
     'failed_stale_action_node': 'Blocked: the button went stale',
     'failed_node_not_actionable': 'Blocked: the button was not tappable',
     'failed_action_label_stale': 'Blocked: button label changed',

@@ -1,17 +1,16 @@
 {
-  "versionName": "1.0.47",
-  "versionCode": 49,
-  "fileName": "shyblack-smart-ride-accepter-1.0.47.apk",
-  "url": "/downloads/shyblack-smart-ride-accepter-1.0.47.apk",
+  "versionName": "1.0.48",
+  "versionCode": 50,
+  "fileName": "shyblack-smart-ride-accepter-1.0.48.apk",
+  "url": "/downloads/shyblack-smart-ride-accepter-1.0.48.apk",
   "sizeBytes": 92787252,
-  "sha256": "229d7fba6948de88d1de03849db0a6d55887ec6562757af2aa76912ebdc71e9a",
+  "sha256": "dcdbda60eb14d6565d9da60227f956d8eaa7d79c5cbcd23711418631ecaf73ef",
   "signerSha256": "9a964a130b9956544510ef6004a94e20c47dbd512fe0ac4dbbbfe29fbf515239",
   "notes": [
-    "New in-app User guide: every option explained, with setup steps, statuses and troubleshooting (Settings or Dashboard → User guide)",
-    "Faster accept: shorter waits before the Accept tap, and Ola's button is watched until it becomes tappable",
-    "Prototype support (off by default) for Namma Yatri, Bharat Taxi, inDrive, Jugnoo, RedTaxi and Porter",
+    "Automatic acceptance now keeps working during a phone call (also WhatsApp calls). Auto reject and the Multi-clicker still pause during calls",
+    "The other safety checks stay: the offer must still be on screen, the right driver app in front, no payment app open",
     "After updating, turn Automatic acceptance on again in Settings"
   ],
   "minAndroid": "9 (API 28)",
-  "releaseDate": "2026-12-21"
+  "releaseDate": "2026-12-22"
 }

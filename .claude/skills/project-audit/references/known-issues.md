@@ -100,6 +100,7 @@ B3 update 2026-12-11: first REAL DEVICE genuine-offer detection on a release bui
 - **N15: no phone-call gate (RESOLVED 1.0.10, live verification pending).**
   - 09:36:00 REAL DEVICE: a tap was dispatched during a call; it reached no app window.
   - `CallSafetyPolicy`: `AudioManager.mode` must be NORMAL; checked at dispatch start and immediately before the click or gesture.
+    Since 1.0.48 (owner decision 2026-12-22) this applies to Multi-clicker and auto reject only; automatic acceptance continues during a call (`blocksAutoAccept` = false, logged as `accept-during-call-allowed`).
 - **N16: dispatch-time freshness (RESOLVED 1.0.10, gesture path; live verification pending).**
   - The settle frame was about 290 ms old at dispatch.
   - `DispatchFreshnessPolicy`: a raw re-capture of the label pixels must match and be ≤100 ms old at `dispatchGesture`.

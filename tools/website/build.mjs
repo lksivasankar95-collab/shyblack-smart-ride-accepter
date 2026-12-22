@@ -256,7 +256,7 @@ ${shotsSection()}
   <h2 id="f6">Optional automation (paid, off by default)</h2>
   <p>The app also includes optional automation for Rapido, Uber and Ola. Each feature is <strong>off by default</strong>, must be switched on by you in Settings, and needs an active ₹69 pass for 24 hours, bought in the app through Razorpay:</p>
   <ul>
-    <li><strong>Automatic acceptance</strong>: taps the driver app's Accept button for offers that meet your fare and distance limits, after a confirmation dialog when you switch it on, and only after safety checks (the offer must still be on screen, no call in progress, no payment app open).</li>
+    <li><strong>Automatic acceptance</strong>: taps the driver app's Accept button for offers that meet your fare and distance limits, after a confirmation dialog when you switch it on, and only after safety checks (the offer must still be on screen, the right driver app in front, no payment app open); it keeps working during a phone call.</li>
     <li><strong>Auto reject</strong>: taps the driver app's own Reject or Skip button on offers that clearly fail your filters.</li>
     <li><strong>Multi-clicker</strong>: taps points you place yourself, only while that driver app's offer card is on screen.</li>
   </ul>
@@ -374,7 +374,7 @@ ${RELEASE ? `<section aria-labelledby="rel-h"><div class="wrap">
     <li>may take a screenshot of the current screen when the offer text cannot be read directly, to recognise the text on the phone;</li>
     <li>taps buttons in a driver app <strong>only</strong> if you have switched on one of the optional automation features (automatic acceptance, auto reject or the multi-clicker).</li>
   </ul>
-  <p>ShyBlack does not analyse its own screens or protected payment and UPI apps, and it never taps during a phone call.</p>
+  <p>ShyBlack does not analyse its own screens or protected payment and UPI apps, Auto reject and the multi-clicker never tap during a phone call; automatic acceptance, if you switch it on, keeps working during a call.</p>
 
   <h2>On-device text recognition (OCR)</h2>
   <p>Screenshots are processed on your phone with Google ML Kit text recognition. Screenshots are not uploaded to ShyBlack and are not kept after the text is read.</p>
