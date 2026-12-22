@@ -9,6 +9,7 @@ import '../../core/widgets/shy_widgets.dart';
 import '../auth/account_card.dart';
 import 'policy_page.dart';
 import 'subscription_controller.dart';
+import 'subscription_countdown.dart';
 import 'subscription_models.dart';
 
 final _when = DateFormat('d MMM, h:mm a');
@@ -243,7 +244,19 @@ class _AccessCard extends StatelessWidget {
           ),
           const SizedBox(height: 10),
           if (s.entitled && s.expiresAt != null) ...[
-            _Countdown(status: s),
+            SubscriptionCountdown(
+              key: const Key('subscription_countdown'),
+              status: s,
+              style: const TextStyle(
+                fontSize: 26,
+                fontWeight: FontWeight.w800,
+                color: AppColors.textPrimary,
+              ),
+              onElapsed: () => ProviderScope.containerOf(
+                context,
+                listen: false,
+              ).read(subscriptionStatusProvider.notifier).refresh(),
+            ),
             const SizedBox(height: 4),
             Text(
               'Access ends ${_when.format(s.expiresAt!)}',
@@ -283,52 +296,6 @@ String _paymentText(String status) => switch (status) {
   'disputed' => 'disputed',
   _ => status,
 };
-
-/// Time left on the server clock. The clock offset is the one measured when
-/// the status was fetched, so reopening the screen later stays correct.
-class _Countdown extends StatefulWidget {
-  const _Countdown({required this.status});
-  final SubscriptionStatus status;
-
-  @override
-  State<_Countdown> createState() => _CountdownState();
-}
-
-class _CountdownState extends State<_Countdown> {
-  Timer? _timer;
-
-  @override
-  void initState() {
-    super.initState();
-    _timer = Timer.periodic(const Duration(seconds: 1), (_) {
-      if (mounted) setState(() {});
-    });
-  }
-
-  @override
-  void dispose() {
-    _timer?.cancel();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final left = widget.status.timeLeft(DateTime.now());
-    String two(int n) => n.toString().padLeft(2, '0');
-    final text =
-        '${two(left.inHours)}:${two(left.inMinutes % 60)}:${two(left.inSeconds % 60)}';
-    return Text(
-      '$text left',
-      key: const Key('subscription_countdown'),
-      style: const TextStyle(
-        fontSize: 26,
-        fontWeight: FontWeight.w800,
-        color: AppColors.textPrimary,
-        fontFeatures: [FontFeature.tabularFigures()],
-      ),
-    );
-  }
-}
 
 class _FlowBanner extends ConsumerWidget {
   const _FlowBanner({required this.flow});

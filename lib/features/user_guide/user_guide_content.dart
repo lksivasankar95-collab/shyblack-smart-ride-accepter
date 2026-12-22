@@ -665,6 +665,16 @@ const userGuide = <GuideSection>[
         where: 'Settings → Subscription → ShyBlack subscription.',
       ),
       GuideEntry(
+        title: 'Subscription time left',
+        what:
+            'The Dashboard card shows "Subscription active" with the time '
+            'left (hours:minutes:seconds), counting down. When it reaches '
+            'zero the card changes to "Subscription ended", and automatic '
+            'acceptance stops until you renew. "No active subscription" '
+            'means you have not bought a pass yet. Tap the card to renew.',
+        where: 'Dashboard, below the status card; also ShyBlack subscription.',
+      ),
+      GuideEntry(
         title: 'Account',
         what:
             'Your signed-in Google account. One account works on one phone at '

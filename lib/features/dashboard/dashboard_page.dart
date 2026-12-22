@@ -18,6 +18,7 @@ import '../permissions/permissions_page.dart';
 import '../platform_selection/platform_selection_page.dart';
 import '../settings/settings_page.dart';
 import '../subscription/auto_accept_state.dart';
+import '../subscription/subscription_countdown.dart';
 import '../upi_safety/upi_safety_page.dart';
 import '../user_guide/user_guide_page.dart';
 import '../../core/compliance.dart';
@@ -88,6 +89,9 @@ class DashboardPage extends ConsumerWidget {
                 capability: monitoring.capability,
                 message: monitoring.message,
               ),
+              // Owner request 2026-12-22: subscription time left, always visible.
+              const SizedBox(height: 12),
+              const SubscriptionDashboardCard(),
               if (monitoring.upiProtectionActive) ...[
                 const SizedBox(height: 12),
                 InfoBanner(
