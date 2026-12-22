@@ -1,6 +1,3 @@
-import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shyblack_smart_ride_accepter/core/database/app_database.dart';
 import 'package:shyblack_smart_ride_accepter/data/repositories/sqlite_ride_offer_repository.dart';
@@ -11,13 +8,11 @@ import 'package:shyblack_smart_ride_accepter/domain/entities/outcome_evidence.da
 import 'package:shyblack_smart_ride_accepter/domain/entities/ride_offer.dart';
 import 'package:shyblack_smart_ride_accepter/domain/entities/ride_platform.dart';
 import 'package:shyblack_smart_ride_accepter/domain/repositories/ride_offer_repository.dart';
-import 'package:shyblack_smart_ride_accepter/features/action_capabilities/action_capabilities.dart';
-import 'package:shyblack_smart_ride_accepter/features/action_capabilities/action_capabilities_page.dart';
 import 'package:shyblack_smart_ride_accepter/features/ride_history/history_action.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
 /// 2026-12-19 (UNIT): driver-accept confirmation (Uber/Ola manual
-/// acceptance), actor attribution, and the Shizuku status view.
+/// acceptance), actor attribution.
 void main() {
   setUpAll(sqfliteFfiInit);
 
@@ -199,82 +194,5 @@ void main() {
       final row = (await db.query('offers', where: 'id = ?', whereArgs: ['c'])).single;
       expect(row['acceptance_state'], 'acceptedConfirmed');
     });
-  });
-
-  group('Shizuku status view', () {
-    test('parses native map and never trusts inputSupported', () {
-      final v = ShizukuStatusView.fromMap(const {
-        'state': 'CONNECTED',
-        'compatibility': 'NOT_VERIFIED',
-        'managerInstalled': true,
-        'binderAlive': true,
-        'permissionGranted': true,
-        'canRequestPermission': false,
-        'inputSupported': true,
-        'inputReason': 'input_requires_hidden_api_or_shell_injection_prohibited',
-        'serverVersion': 13,
-        'serverMode': 'adb',
-      });
-      expect(v.connected, isTrue);
-      expect(v.inputSupported, isFalse);
-      expect(v.serverVersion, 13);
-      expect(v.headline, 'Connected to Shizuku');
-    });
-
-    test('bridge degrades to unavailable, never throws', () async {
-      TestWidgetsFlutterBinding.ensureInitialized();
-      const channel = MethodChannel('com.shyblack.ride/control');
-      final messenger =
-          TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
-      messenger.setMockMethodCallHandler(channel, (call) async {
-        throw PlatformException(code: 'boom');
-      });
-      addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
-      final v = await const ShizukuBridge().load();
-      expect(v.state, 'UNAVAILABLE');
-      expect(v.canRequestPermission, isFalse);
-    });
-  });
-
-  testWidgets('Shizuku card shows the request button only when Shizuku asks', (
-    tester,
-  ) async {
-    const channel = MethodChannel('com.shyblack.ride/control');
-    final calls = <String>[];
-    var state = 'PERMISSION_REQUIRED';
-    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(channel, (
-      call,
-    ) async {
-      calls.add(call.method);
-      if (call.method == 'requestShizukuPermission') state = 'CONNECTED';
-      return {
-        'state': state,
-        'compatibility': 'NOT_VERIFIED',
-        'binderAlive': true,
-        'managerInstalled': true,
-        'permissionGranted': state == 'CONNECTED',
-        'canRequestPermission': state == 'PERMISSION_REQUIRED',
-      };
-    });
-    addTearDown(
-      () => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
-        channel,
-        null,
-      ),
-    );
-    await tester.pumpWidget(
-      const ProviderScope(
-        child: MaterialApp(home: Scaffold(body: ShizukuCard())),
-      ),
-    );
-    await tester.pumpAndSettle();
-    expect(find.byKey(const ValueKey('shizuku-request')), findsOneWidget);
-    expect(find.textContaining('Not verified on this Android version'), findsOneWidget);
-    expect(find.textContaining('Tapping ride apps: Not supported'), findsOneWidget);
-    await tester.tap(find.byKey(const ValueKey('shizuku-request')));
-    await tester.pumpAndSettle();
-    expect(calls, contains('requestShizukuPermission'));
-    expect(find.text('Connected to Shizuku'), findsOneWidget);
-    expect(find.byKey(const ValueKey('shizuku-request')), findsNothing);
   });
 }

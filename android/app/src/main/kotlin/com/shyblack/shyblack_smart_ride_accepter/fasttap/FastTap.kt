@@ -1,0 +1,212 @@
+package com.shyblack.shyblack_smart_ride_accepter.fasttap
+
+import android.content.Context
+import android.os.SystemClock
+import android.util.Log
+import com.shyblack.shyblack_smart_ride_accepter.action.ActionProvider
+import com.shyblack.shyblack_smart_ride_accepter.entitlement.EntitlementGate
+import java.security.SecureRandom
+import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.Executors
+import java.util.concurrent.ScheduledFuture
+import java.util.concurrent.TimeUnit
+
+/**
+ * Owns the two optional tap methods (Settings, Fast tap; Premium only):
+ *  - BUILT_IN_HELPER: [TapHelperServer], started once over Wireless debugging;
+ *  - WIRELESS_ADB: one `input` command per tap over a live ADB connection.
+ *
+ * Each has its own switch and both may be on. An offer gets one tap by one
+ * method: the first connected one in [ORDER], or accessibility when none is
+ * (owner request 2026-12-23). Every safety gate stays in the accessibility
+ * service; this only delivers the touch it asks for.
+ */
+object FastTap {
+    private const val TAG = "ShyBlackFastTap"
+    private const val PREFS = "shyblack_fast_tap"
+    private const val KEY_ENABLED = "enabled_"
+    private const val KEY_PORT = "helper_port"
+    private const val KEY_TOKEN = "helper_token"
+    private const val CHECK_S = 15L
+    private const val RETRY_MS = 60_000L
+
+    enum class Status(val wire: String) {
+        OFF("off"),
+        CONNECTING("connecting"),
+        READY("ready"),
+        NOT_CONNECTED("not_connected"),
+        PAIRING_FAILED("pairing_failed"),
+    }
+
+    /** Fastest first. */
+    val ORDER = listOf(ActionProvider.BUILT_IN_HELPER, ActionProvider.WIRELESS_ADB)
+
+    private val statuses = ConcurrentHashMap<ActionProvider, Status>()
+    @Volatile private var helper: TapHelperClient? = null
+    @Volatile private var adb: LocalAdb? = null
+    private var checks: ScheduledFuture<*>? = null
+    private var lastAttemptAt = 0L
+
+    /** Pairing and connecting can take seconds, so they never share a thread with a tap. */
+    private val linkThread = Executors.newSingleThreadScheduledExecutor { Thread(it, "FastTapLink").apply { isDaemon = true } }
+    private val tapThread = Executors.newSingleThreadExecutor { Thread(it, "FastTap").apply { isDaemon = true } }
+
+    private fun prefs(context: Context) =
+        context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+
+    fun isEnabled(context: Context, method: ActionProvider): Boolean =
+        method in ORDER && prefs(context).getBoolean(KEY_ENABLED + method.wireName, false)
+
+    fun status(method: ActionProvider): Status = statuses[method] ?: Status.OFF
+
+    fun isReady(method: ActionProvider): Boolean = status(method) == Status.READY
+
+    /** Connected methods, best first. Local state only: safe on the dispatch path. */
+    fun readyMethods(): List<ActionProvider> = ORDER.filter(::isReady)
+
+    fun setEnabled(context: Context, method: ActionProvider, enabled: Boolean) {
+        require(method in ORDER)
+        prefs(context).edit().putBoolean(KEY_ENABLED + method.wireName, enabled).apply()
+        // Off takes effect at once, before the connection is closed.
+        if (!enabled) statuses[method] = Status.OFF
+        sync(context, retryNow = enabled)
+    }
+
+    /** Follows the saved switches. Call after a change and when the service starts. */
+    fun sync(context: Context, retryNow: Boolean = false) {
+        val app = context.applicationContext
+        linkThread.execute {
+            if (retryNow) lastAttemptAt = 0L
+            check(app)
+            val wanted = ORDER.any { isEnabled(app, it) }
+            if (wanted && checks == null) {
+                checks = linkThread.scheduleWithFixedDelay({ runCatching { check(app) } }, CHECK_S, CHECK_S, TimeUnit.SECONDS)
+            } else if (!wanted) {
+                checks?.cancel(false)
+                checks = null
+            }
+        }
+    }
+
+    /** [onDone] runs on the link thread. */
+    fun pair(context: Context, code: String, onDone: (Boolean) -> Unit) {
+        val app = context.applicationContext
+        linkThread.execute {
+            val paired = attempt("pair") { open(app).pairWithCode(app, code) }
+            if (paired) {
+                lastAttemptAt = 0L
+                check(app)
+            } else {
+                ORDER.filter { isEnabled(app, it) && !isReady(it) }.forEach { statuses[it] = Status.PAIRING_FAILED }
+            }
+            onDone(paired)
+        }
+    }
+
+    /**
+     * Sends one touch by [method] only. A failed touch is never repeated by
+     * another method, because part of it may have reached the ride app.
+     * Blocks for the length of the press: never call on the main thread.
+     */
+    fun touch(method: ActionProvider, touch: FastTapProtocol.Touch): Boolean {
+        if (!isReady(method) || !FastTapProtocol.valid(touch)) return false
+        return try {
+            when (method) {
+                ActionProvider.BUILT_IN_HELPER -> helper?.send(FastTapProtocol.encode(touch)) ?: false
+                ActionProvider.WIRELESS_ADB -> adb?.touch(touch) ?: false
+                else -> false
+            }
+        } catch (error: Exception) {
+            Log.w(TAG, "touch-failed method=${method.wireName} error=${error.javaClass.simpleName}")
+            // The next offer uses the next connected method.
+            statuses.replace(method, Status.READY, Status.NOT_CONNECTED)
+            false
+        }
+    }
+
+    /** Queues one touch. False when it could not be queued; then [onResult] is never called. */
+    fun touchAsync(method: ActionProvider, touch: FastTapProtocol.Touch, onResult: (Boolean) -> Unit): Boolean {
+        if (!isReady(method) || !FastTapProtocol.valid(touch)) return false
+        tapThread.execute { onResult(touch(method, touch)) }
+        return true
+    }
+
+    /** Link thread only. */
+    private fun check(app: Context) {
+        val wantHelper = isEnabled(app, ActionProvider.BUILT_IN_HELPER)
+        val wantAdb = isEnabled(app, ActionProvider.WIRELESS_ADB)
+        if (!wantHelper) stopHelper(app)
+        if (!wantAdb) statuses[ActionProvider.WIRELESS_ADB] = Status.OFF
+        val helperUp = wantHelper && helperAlive(app)
+        val adbUp = wantAdb && adb?.isConnected == true
+        val down = buildList {
+            if (wantHelper) if (helperUp) set(app, ActionProvider.BUILT_IN_HELPER, Status.READY) else add(ActionProvider.BUILT_IN_HELPER)
+            if (wantAdb) if (adbUp) set(app, ActionProvider.WIRELESS_ADB, Status.READY) else add(ActionProvider.WIRELESS_ADB)
+        }
+        if (down.isNotEmpty()) connect(app, down)
+        // The helper does not need the ADB session once it runs.
+        if (!wantAdb && adb?.isConnected == true) attempt("disconnect") { adb?.disconnect(); true }
+    }
+
+    private fun connect(app: Context, down: List<ActionProvider>) {
+        down.forEach { if (isReady(it)) statuses[it] = Status.NOT_CONNECTED }
+        // Premium only: no new connection once the subscription is not valid.
+        if (!EntitlementGate.isValid(app)) return
+        val now = SystemClock.elapsedRealtime()
+        if (lastAttemptAt != 0L && now - lastAttemptAt < RETRY_MS) return
+        lastAttemptAt = now
+        down.forEach { set(app, it, Status.CONNECTING) }
+        val linked = attempt("connect") { open(app).connectLocal(app) }
+        for (method in down) {
+            val up = linked && (method == ActionProvider.WIRELESS_ADB || attempt("helper-start") { startHelper(app) })
+            set(app, method, if (up) Status.READY else Status.NOT_CONNECTED)
+            Log.i(TAG, "link method=${method.wireName} status=${status(method).wire}")
+        }
+    }
+
+    /** A switch turned off while a connection was being made stays off. */
+    private fun set(app: Context, method: ActionProvider, value: Status) {
+        statuses[method] = if (isEnabled(app, method)) value else Status.OFF
+    }
+
+    private fun helperAlive(app: Context): Boolean {
+        val open = helper
+        if (open != null) {
+            if (attempt("ping") { open.send(FastTapProtocol.PING) }) return true
+            open.close()
+            helper = null
+        }
+        // The app may have been restarted while the helper kept running.
+        val token = prefs(app).getString(KEY_TOKEN, null) ?: return false
+        helper = TapHelperClient.connect(prefs(app).getInt(KEY_PORT, 0), token)
+        return helper != null
+    }
+
+    private fun startHelper(app: Context): Boolean {
+        val link = adb ?: return false
+        val token = ByteArray(32).also { SecureRandom().nextBytes(it) }.joinToString("") { "%02x".format(it) }
+        val port = link.startHelper(app.applicationInfo.sourceDir, token) ?: return false
+        prefs(app).edit().putInt(KEY_PORT, port).putString(KEY_TOKEN, token).apply()
+        helper = TapHelperClient.connect(port, token)
+        return helper != null
+    }
+
+    private fun stopHelper(app: Context) {
+        statuses[ActionProvider.BUILT_IN_HELPER] = Status.OFF
+        if (prefs(app).getString(KEY_TOKEN, null) == null) return
+        attempt("quit") { helperAlive(app) && helper?.send(FastTapProtocol.QUIT) == true }
+        helper?.close()
+        helper = null
+        prefs(app).edit().remove(KEY_PORT).remove(KEY_TOKEN).apply()
+    }
+
+    private fun open(app: Context): LocalAdb = adb ?: LocalAdb.open(app).also { adb = it }
+
+    private fun attempt(step: String, block: () -> Boolean): Boolean = try {
+        block()
+    } catch (error: Throwable) {
+        // Class name only: no address, code or key in the log.
+        Log.w(TAG, "$step-failed error=${error.javaClass.simpleName}")
+        false
+    }
+}

@@ -44,6 +44,11 @@ android {
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
+    packaging {
+        // Same file in every BouncyCastle jar.
+        resources.excludes += "META-INF/versions/9/OSGI-INF/MANIFEST.MF"
+    }
+
     buildFeatures {
         buildConfig = true
     }
@@ -95,10 +100,12 @@ dependencies {
     // the entitlement refresher needs the signed-in user's ID token.
     implementation(platform("com.google.firebase:firebase-bom:35.2.0"))
     implementation("com.google.firebase:firebase-auth")
-    // 2026-12-19: official Shizuku client API, connection/authorization only
-    // (ShizukuConnectionManager). No input, no remote process (ShizukuSafetyTest).
-    implementation("dev.rikka.shizuku:api:13.1.5")
-    implementation("dev.rikka.shizuku:provider:13.1.5")
+    // Fast tap (2026-12-23): this phone's own Wireless debugging. LibADB Android
+    // is used under Apache-2.0; Conscrypt gives it TLS 1.3 keying material and
+    // bcpkix creates the self-signed certificate.
+    implementation("com.github.MuntashirAkon:libadb-android:3.1.1")
+    implementation("org.conscrypt:conscrypt-android:2.5.3")
+    implementation("org.bouncycastle:bcpkix-jdk15to18:1.87")
 }
 
 flutter {

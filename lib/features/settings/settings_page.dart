@@ -10,6 +10,7 @@ import '../auth/account_card.dart';
 import '../action_capabilities/action_capabilities_page.dart';
 import '../background_reliability/background_reliability_page.dart';
 import '../auto_reject/auto_reject_page.dart';
+import '../fast_tap/fast_tap_page.dart';
 import '../multi_clicker/multi_clicker_page.dart';
 import '../diagnostics/diagnostics_page.dart';
 import '../fare_settings/fare_settings_page.dart';
@@ -237,7 +238,7 @@ class SettingsPage extends ConsumerWidget {
                       icon: Icons.verified_user_outlined,
                       title: 'Action providers',
                       subtitle:
-                          'Accessibility, Shizuku and privileged input capability; manual-only mode',
+                          'How ShyBlack taps on this phone; manual-only mode',
                       onTap: () => Navigator.of(context).push(
                         MaterialPageRoute<void>(
                           builder: (_) => const ActionCapabilitiesPage(),
@@ -259,6 +260,22 @@ class SettingsPage extends ConsumerWidget {
                           builder: (_) => const MultiClickerPage(),
                         ),
                       ),
+                    ),
+                    _NavTile(
+                      icon: Icons.bolt_outlined,
+                      title: 'Fast tap (Premium)',
+                      subtitle:
+                          'Fast tap helper and Wireless ADB, each with its own switch',
+                      onTap: () => Navigator.of(context).push(
+                        MaterialPageRoute<void>(
+                          builder: (_) => const FastTapPage(),
+                        ),
+                      ),
+                    ),
+                    const Divider(
+                      height: 1,
+                      indent: 62,
+                      color: AppColors.border,
                     ),
                     _NavTile(
                       icon: Icons.block_outlined,

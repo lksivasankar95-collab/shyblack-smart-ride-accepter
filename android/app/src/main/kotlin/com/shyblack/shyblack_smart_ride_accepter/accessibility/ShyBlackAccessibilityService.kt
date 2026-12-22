@@ -43,6 +43,9 @@ import com.shyblack.shyblack_smart_ride_accepter.entitlement.EntitlementRefreshe
 import com.shyblack.shyblack_smart_ride_accepter.ocr.TextNormalizer
 import com.shyblack.shyblack_smart_ride_accepter.floating.FloatingControlPanel
 import com.shyblack.shyblack_smart_ride_accepter.platform.ComplianceGate
+import com.shyblack.shyblack_smart_ride_accepter.action.ActionProvider
+import com.shyblack.shyblack_smart_ride_accepter.fasttap.FastTap
+import com.shyblack.shyblack_smart_ride_accepter.fasttap.FastTapProtocol
 import com.shyblack.shyblack_smart_ride_accepter.platform.Eligibility
 import com.shyblack.shyblack_smart_ride_accepter.platform.FareExtractor
 import com.shyblack.shyblack_smart_ride_accepter.platform.RidePlatform
@@ -323,6 +326,8 @@ class ShyBlackAccessibilityService : AccessibilityService() {
         startScreenTracking()
         ensureMonitoringService()
         multiClicker.start()
+        // Restores the fast tap connection if the driver turned one on.
+        FastTap.sync(this)
         handler.removeCallbacks(periodicInspection)
         handler.postDelayed(periodicInspection, PERIODIC_INSPECTION_MS)
         handler.postDelayed({ reconcileSecureState() }, SERVICE_RECONCILE_DELAY_MS)
@@ -1970,7 +1975,10 @@ class ShyBlackAccessibilityService : AccessibilityService() {
         // Speed 2026-12-20: hide our panel as soon as a tap is approved, so the
         // window is gone before the first click (live 22:36 the hide landed
         // 18 ms after it). Only our own window; nothing else changes.
-        if (!testMode && autoAccept.autoAcceptDecision && TapOverlayPolicy.hidePanelBeforeTap(platform)) {
+        // A fast tap lands on the topmost window, so our panel must be out of the way on every platform.
+        if (!testMode && autoAccept.autoAcceptDecision &&
+            (TapOverlayPolicy.hidePanelBeforeTap(platform) || fastTapMethod(platform) != null)
+        ) {
             handler.post { FloatingControlPanel.hideActiveForTap(PANEL_HIDE_FOR_TAP_MS) }
         }
         // Phase 2: report why the decision came out this way (reporting only;
@@ -2769,7 +2777,7 @@ class ShyBlackAccessibilityService : AccessibilityService() {
             Log.w(
                 TIMING_TAG,
                 "accept-platform-rejected offerId=$recordId platform=${platform.wireName} " +
-                    "streak=${store.uberCapabilityState().rejectedStreak} " +
+                    "streak=${store.uberCapabilityState(tapMethodName(platform)).rejectedStreak} " +
                     "reason=${UberInteractionCapabilityPolicy.BLOCK_REASON}",
             )
             recordDispatchBlocked(recordId, UberInteractionCapabilityPolicy.BLOCK_REASON)
@@ -4145,36 +4153,49 @@ class ShyBlackAccessibilityService : AccessibilityService() {
     /**
      * Multi-platform engine (2026-12-19): the driver's action-provider choice.
      * This can only BLOCK a dispatch, never authorize one. AUTOMATIC (default)
-     * and ACCESSIBILITY select this service's gesture path, so behaviour is
-     * unchanged; MANUAL_ONLY, Shizuku and privileged input block (the latter
-     * two are never SUPPORTED, and there is no silent fallback).
+     * and ACCESSIBILITY pass; MANUAL_ONLY and privileged input block. Which
+     * method sends the tap is [fastTapMethod].
      */
     private fun actionProviderAllows(platform: RidePlatform): Boolean {
         val preference = store.actionProviderPreference()
-        val capabilities = when (preference) {
-            com.shyblack.shyblack_smart_ride_accepter.action.ActionProviderPreference.AUTOMATIC,
-            com.shyblack.shyblack_smart_ride_accepter.action.ActionProviderPreference.ACCESSIBILITY,
-            com.shyblack.shyblack_smart_ride_accepter.action.ActionProviderPreference.MANUAL_ONLY ->
-                com.shyblack.shyblack_smart_ride_accepter.action.AccessibilityGestureExecutor(
-                    serviceConnected = { true },
-                    gesturesDeclared = true,
-                    sdkInt = Build.VERSION.SDK_INT,
-                ).capability().let { mapOf(it.provider to it) }
-            else -> com.shyblack.shyblack_smart_ride_accepter.action.ActionCapabilityProbe
-                .capabilities(this, { true }, liveShizuku = false)
-        }
+        val capabilities = com.shyblack.shyblack_smart_ride_accepter.action.ActionCapabilityProbe
+            .capabilities(this, { true })
         val selection = com.shyblack.shyblack_smart_ride_accepter.action.ActionProviderSelector.select(
             preference = preference,
             capabilities = capabilities,
             platformAutomationAllowed = PlatformInteractionPolicy.autoSupported(platform),
         )
         store.recordActionProviderSelection(selection.provider?.wireName, selection.reason, System.currentTimeMillis())
-        if (selection.provider != com.shyblack.shyblack_smart_ride_accepter.action.ActionProvider.ACCESSIBILITY) {
+        if (!selection.usable) {
             Log.i(TAG_PROVIDER, "provider-block platform=${platform.wireName} reason=${selection.reason}")
             return false
         }
         return true
     }
+
+    /**
+     * The fast tap method for the next tap; null = accessibility. Uber skips a
+     * method whose last taps it ignored (UC1, counted per method).
+     */
+    private fun fastTapMethod(platform: RidePlatform): ActionProvider? {
+        val ready = FastTap.readyMethods()
+        if (ready.isEmpty() || store.actionProviderPreference() !=
+            com.shyblack.shyblack_smart_ride_accepter.action.ActionProviderPreference.AUTOMATIC
+        ) {
+            return null
+        }
+        if (platform != RidePlatform.UBER) return ready.first()
+        val version = uberVersionCode()
+        return ready.firstOrNull {
+            UberInteractionCapabilityPolicy.mayDispatch(store.uberCapabilityState(it.wireName), platform, version)
+        }
+    }
+
+    private fun tapMethodName(platform: RidePlatform): String =
+        (fastTapMethod(platform) ?: ActionProvider.ACCESSIBILITY).wireName
+
+    /** Which method tapped each Uber offer, so its result is counted for that method. */
+    private val uberTapMethods = java.util.concurrent.ConcurrentHashMap<String, String>()
 
     /** Fix 1: AudioManager mode needs no permission; null (unreadable) blocks. */
     private fun audioModeOrNull(): Int? = try {
@@ -4255,7 +4276,9 @@ class ShyBlackAccessibilityService : AccessibilityService() {
 
     private fun uberTapsAllowed(platform: RidePlatform): Boolean =
         platform != RidePlatform.UBER ||
-            UberInteractionCapabilityPolicy.mayDispatch(store.uberCapabilityState(), platform, uberVersionCode())
+            UberInteractionCapabilityPolicy.mayDispatch(
+                store.uberCapabilityState(tapMethodName(platform)), platform, uberVersionCode(),
+            )
 
     private fun releaseActionClaim(recordId: String, why: String) {
         val (key, eventId) = heldActionClaims.remove(recordId) ?: return
@@ -4763,15 +4786,41 @@ class ShyBlackAccessibilityService : AccessibilityService() {
                     return@post
                 }
                 val offerWindowId = actionNode.windowId
+                val fastTap = fastTapMethod(platform)
+                if (platform == RidePlatform.UBER) {
+                    uberTapMethods[recordId] = (fastTap ?: ActionProvider.ACCESSIBILITY).wireName
+                }
+                val bounds = Rect().also { actionNode.getBoundsInScreen(it) }
+                // A touch lands on whatever is on top, so the button must be the topmost window there.
+                if (fastTap != null && (bounds.isEmpty() || !DispatchAuthorizationPolicy.gestureWindowStillPresent(
+                        windows = currentDispatchWindows(),
+                        platform = platform,
+                        targetWindowId = offerWindowId,
+                        x = bounds.centerX(),
+                        y = bounds.centerY(),
+                    ))
+                ) {
+                    recordDispatchBlocked(recordId, "failed_stale_offer_window")
+                    actionNode.recycle()
+                    return@post
+                }
                 val checksMs = lap()
-                val clicked = actionNode.performAction(
-                    AccessibilityNodeInfo.ACTION_CLICK,
-                )
+                val clicked = if (fastTap != null) {
+                    FastTap.touch(
+                        fastTap,
+                        FastTapProtocol.Touch(
+                            bounds.centerX(), bounds.centerY(), bounds.centerX(), bounds.centerY(),
+                            GESTURE_TAP_DURATION_MS,
+                        ),
+                    )
+                } else {
+                    actionNode.performAction(AccessibilityNodeInfo.ACTION_CLICK)
+                }
                 val clickMs = lap()
                 val executedAt = SystemClock.elapsedRealtime()
                 timelineAttempt(recordId)
                 val timingLine = timing.describe(dispatchStartAt, executedAt)
-                timingLog("accept-dispatch offerId=$recordId action=$action path=node " +
+                timingLog("accept-dispatch offerId=$recordId action=$action path=${fastTap?.wireName ?: "node"} " +
                         "pkg=$nodePackage active=$activePackage clicked=$clicked $timingLine " +
                         "authMs=$authMs activeMs=$activeMs refreshMs=$refreshMs checksMs=$checksMs clickMs=$clickMs",
                 )
@@ -4782,7 +4831,7 @@ class ShyBlackAccessibilityService : AccessibilityService() {
                     store.recordAcceptanceAttempt(
                         attemptedAt = System.currentTimeMillis(),
                         verification = if (clicked) {
-                            "click_executed:$action"
+                            if (fastTap != null) "fast_tap_sent:$action" else "click_executed:$action"
                         } else {
                             "failed_click_returned_false"
                         },
@@ -4905,7 +4954,7 @@ class ShyBlackAccessibilityService : AccessibilityService() {
                     action = olaActionLabel(shownLabel),
                     recordId = recordId,
                     timing = timing,
-                    plan = OlaAcceptStrategy.plan(swipe),
+                    plan = OlaAcceptStrategy.plan(swipe, touchOnly = fastTapMethod(RidePlatform.OLA) != null),
                     startedAt = SystemClock.elapsedRealtime(),
                     offerWindowId = node.windowId,
                 ).also {
@@ -5118,7 +5167,7 @@ class ShyBlackAccessibilityService : AccessibilityService() {
             OlaAcceptStrategy.OlaAcceptStep.SWIPE -> olaGesture(chain, step, node)
             OlaAcceptStrategy.OlaAcceptStep.RETRY_TAP_AND_CLICK -> {
                 val tapped = olaGesture(chain, step, node)
-                val clicked = node.performAction(AccessibilityNodeInfo.ACTION_CLICK)
+                val clicked = fastTapMethod(RidePlatform.OLA) == null && node.performAction(AccessibilityNodeInfo.ACTION_CLICK)
                 timingLog("ola-accept-step-detail offerId=${chain.recordId} step=${step.wireName} " +
                     "tap=$tapped click=$clicked",
                 )
@@ -5184,6 +5233,18 @@ class ShyBlackAccessibilityService : AccessibilityService() {
         val bounds = Rect().also { node.getBoundsInScreen(it) }
         val points = OlaAcceptStrategy.gesturePoints(step, bounds.left, bounds.top, bounds.right, bounds.bottom)
         if (points.isEmpty()) return false
+        val fastTap = fastTapMethod(RidePlatform.OLA)
+        if (fastTap != null) {
+            return FastTap.touchAsync(
+                fastTap,
+                FastTapProtocol.Touch(
+                    points.first().x, points.first().y, points.last().x, points.last().y,
+                    OlaAcceptStrategy.gestureDurationMs(step),
+                ),
+            ) { sent ->
+                timingLog("ola-accept-fasttap offerId=${chain.recordId} step=${step.wireName} sent=$sent")
+            }
+        }
         val path = Path().apply {
             moveTo(points.first().x.toFloat(), points.first().y.toFloat())
             points.drop(1).forEach { lineTo(it.x.toFloat(), it.y.toFloat()) }
@@ -5585,62 +5646,75 @@ class ShyBlackAccessibilityService : AccessibilityService() {
             )
             return
         }
-        val dispatched = try {
-            dispatchGesture(
-                gesture,
-                object : GestureResultCallback() {
-                    override fun onCompleted(gestureDescription: GestureDescription?) {
-                        val completedAt = SystemClock.elapsedRealtime()
-                        timingLog("accept-gesture-completed offerId=$recordId " +
-                                "dispatchToCompletedMs=${completedAt - dispatchStartAt}",
-                        )
-                        worker.execute {
-                            store.recordAcceptanceAttempt(
-                                attemptedAt = System.currentTimeMillis(),
-                                verification = "gesture_completed:$action",
-                            )
-                            store.updatePendingAcceptanceState(
-                                recordId,
-                                AcceptanceLifecycle.ACTION_EXECUTED.wireName,
-                                StateEventDetail.dispatch(ActionMethod.GESTURE, "gesture_completed"),
-                            )
-                        }
-                        handler.postDelayed(
-                            {
-                                verifyAcceptAction(
-                                    action, recordId, platform, completedAt, ocrVerify = true,
-                                    offerWindowId = target.windowId,
-                                )
-                            },
-                            ACCEPTANCE_VERIFY_DELAY_MS,
-                        )
-                    }
-
-                    override fun onCancelled(gestureDescription: GestureDescription?) {
-                        Log.w(TIMING_TAG, "accept-gesture-cancelled offerId=$recordId")
-                        worker.execute {
-                            markActionClaim(recordId, false)
-                            store.recordAcceptanceAttempt(
-                                attemptedAt = System.currentTimeMillis(),
-                                verification = "gesture_cancelled:$action",
-                            )
-                            store.updatePendingAcceptanceState(
-                                recordId,
-                                "acceptanceFailed",
-                                StateEventDetail.dispatch(ActionMethod.GESTURE, "gesture_cancelled"),
-                            )
-                        }
-                    }
-                },
-                handler,
+        val fastTap = fastTapMethod(platform)
+        if (platform == RidePlatform.UBER) {
+            if (uberTapMethods.size > MAX_TRACKED_DISPATCHES) uberTapMethods.clear()
+            uberTapMethods[recordId] = (fastTap ?: ActionProvider.ACCESSIBILITY).wireName
+        }
+        fun onTouchCompleted() {
+            val completedAt = SystemClock.elapsedRealtime()
+            timingLog("accept-gesture-completed offerId=$recordId " +
+                    "dispatchToCompletedMs=${completedAt - dispatchStartAt}",
             )
+            worker.execute {
+                store.recordAcceptanceAttempt(
+                    attemptedAt = System.currentTimeMillis(),
+                    verification = "gesture_completed:$action",
+                )
+                store.updatePendingAcceptanceState(
+                    recordId,
+                    AcceptanceLifecycle.ACTION_EXECUTED.wireName,
+                    StateEventDetail.dispatch(ActionMethod.GESTURE, "gesture_completed"),
+                )
+            }
+            handler.postDelayed(
+                {
+                    verifyAcceptAction(
+                        action, recordId, platform, completedAt, ocrVerify = true,
+                        offerWindowId = target.windowId,
+                    )
+                },
+                ACCEPTANCE_VERIFY_DELAY_MS,
+            )
+        }
+        fun onTouchCancelled() {
+            Log.w(TIMING_TAG, "accept-gesture-cancelled offerId=$recordId")
+            worker.execute {
+                markActionClaim(recordId, false)
+                store.recordAcceptanceAttempt(
+                    attemptedAt = System.currentTimeMillis(),
+                    verification = "gesture_cancelled:$action",
+                )
+                store.updatePendingAcceptanceState(
+                    recordId,
+                    "acceptanceFailed",
+                    StateEventDetail.dispatch(ActionMethod.GESTURE, "gesture_cancelled"),
+                )
+            }
+        }
+        val dispatched = try {
+            if (fastTap != null) {
+                FastTap.touchAsync(fastTap, FastTapProtocol.Touch(x, y, x, y, tapDurationMs)) { sent ->
+                    handler.post { if (sent) onTouchCompleted() else onTouchCancelled() }
+                }
+            } else {
+                dispatchGesture(
+                    gesture,
+                    object : GestureResultCallback() {
+                        override fun onCompleted(gestureDescription: GestureDescription?) = onTouchCompleted()
+
+                        override fun onCancelled(gestureDescription: GestureDescription?) = onTouchCancelled()
+                    },
+                    handler,
+                )
+            }
         } catch (error: Exception) {
             Log.w(TIMING_TAG, "accept-gesture-exception offerId=$recordId", error)
             false
         }
         val executedAt = SystemClock.elapsedRealtime()
         timelineAttempt(recordId)
-        timingLog("accept-dispatch offerId=$recordId action=$action path=gesture x=$x y=$y " +
+        timingLog("accept-dispatch offerId=$recordId action=$action path=${fastTap?.wireName ?: "gesture"} x=$x y=$y " +
                 "dispatched=$dispatched confirmationAgeMs=$confirmationAgeMs pressMs=$tapDurationMs " +
                 timing.describe(dispatchStartAt, executedAt),
         )
@@ -6273,11 +6347,12 @@ class ShyBlackAccessibilityService : AccessibilityService() {
             if (learnUber && platform == RidePlatform.UBER) {
                 // UC1: learn whether Uber honours the taps it receives.
                 val version = uberVersionCode()
+                val method = uberTapMethods.remove(recordId) ?: ActionProvider.ACCESSIBILITY.wireName
                 val next = UberInteractionCapabilityPolicy.afterVerification(
-                    store.uberCapabilityState(), platform, version, outcome,
+                    store.uberCapabilityState(method), platform, version, outcome,
                 )
-                store.saveUberCapabilityState(next)
-                timingLog("uber-capability offerId=$recordId outcome=$outcome streak=${next.rejectedStreak} " +
+                store.saveUberCapabilityState(next, method)
+                timingLog("uber-capability offerId=$recordId method=$method outcome=$outcome streak=${next.rejectedStreak} " +
                         "versionCode=$version capability=" +
                         UberInteractionCapabilityPolicy.capability(next, platform, version),
                 )

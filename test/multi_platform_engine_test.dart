@@ -345,10 +345,6 @@ void main() {
     expect(find.text('NOT_INSTALLED'), findsOneWidget);
     expect(find.text('NOT_AUTHORIZED'), findsOneWidget);
 
-    final shizuku = tester.widget<RadioListTile<ActionProviderPreference>>(
-      find.byKey(const ValueKey('pref-shizuku')),
-    );
-    expect(shizuku.enabled, isFalse);
     final privileged = tester.widget<RadioListTile<ActionProviderPreference>>(
       find.byKey(const ValueKey('pref-privilegedInput')),
     );
@@ -379,9 +375,9 @@ const Map<Object?, Object?> _nativeMap = {
       'reason': 'accessibility_gesture_available',
     },
     {
-      'provider': 'shizuku',
+      'provider': 'builtInHelper',
       'status': 'NOT_INSTALLED',
-      'reason': 'shizuku_manager_not_installed',
+      'reason': 'fast_tap_not_connected',
     },
     {
       'provider': 'privilegedInput',

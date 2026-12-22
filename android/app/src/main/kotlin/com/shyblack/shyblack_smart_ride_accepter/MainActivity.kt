@@ -40,6 +40,8 @@ import com.shyblack.shyblack_smart_ride_accepter.service.NotificationHelper
 import com.shyblack.shyblack_smart_ride_accepter.reliability.BackgroundReliabilityReporter
 import com.shyblack.shyblack_smart_ride_accepter.clicker.MultiClickerChannel
 import com.shyblack.shyblack_smart_ride_accepter.reject.AutoRejectChannel
+import com.shyblack.shyblack_smart_ride_accepter.fasttap.FastTap
+import com.shyblack.shyblack_smart_ride_accepter.fasttap.FastTapChannel
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodCall
@@ -58,8 +60,7 @@ class MainActivity : FlutterActivity() {
         super.onCreate(savedInstanceState)
         store = DetectionStore.get(this)
         NotificationHelper.ensureChannels(this)
-        // Listeners only (no IPC); Shizuku status is read when the driver opens Action providers.
-        com.shyblack.shyblack_smart_ride_accepter.shizuku.ShizukuConnectionManager.start(this)
+        FastTap.sync(this)
         captureOpenTab(intent)
         applyControlIntent(intent)
     }
@@ -112,6 +113,16 @@ class MainActivity : FlutterActivity() {
                     multiClicker.handle(call, result)
                 } catch (error: Throwable) {
                     result.error("multiclicker_error", error.message, null)
+                }
+            }
+        // Fast tap (Premium only), on its own channel.
+        val fastTap = FastTapChannel(applicationContext)
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, FastTapChannel.CHANNEL_NAME)
+            .setMethodCallHandler { call, result ->
+                try {
+                    fastTap.handle(call, result)
+                } catch (error: Throwable) {
+                    result.error("fasttap_error", error.message, null)
                 }
             }
         // Auto reject (Premium only), on its own channel.
@@ -333,23 +344,6 @@ class MainActivity : FlutterActivity() {
                             .entries.map { it.toWire() },
                     ),
                 )
-            }
-
-            // 2026-12-19: Shizuku connection/authorization (official API). No input.
-            "getShizukuStatus" -> {
-                val status = com.shyblack.shyblack_smart_ride_accepter.shizuku.ShizukuConnectionManager.status(this)
-                result.success(
-                    status.toWire() + mapOf(
-                        "events" to com.shyblack.shyblack_smart_ride_accepter.shizuku.ShizukuConnectionManager
-                            .recentEvents(),
-                    ),
-                )
-            }
-
-            "requestShizukuPermission" -> {
-                val status = com.shyblack.shyblack_smart_ride_accepter.shizuku.ShizukuConnectionManager
-                    .requestPermission(this)
-                result.success(status.toWire())
             }
 
             "setActionProviderPreference" -> {

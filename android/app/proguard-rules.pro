@@ -3,6 +3,12 @@
 -keep class com.shyblack.shyblack_smart_ride_accepter.accessibility.ShyBlackAccessibilityService { *; }
 -keep class com.shyblack.shyblack_smart_ride_accepter.service.MonitoringForegroundService { *; }
 -keep class com.shyblack.shyblack_smart_ride_accepter.service.MonitoringRestartReceiver { *; }
+# Started by name in its own process (FastTapProtocol.HELPER_CLASS).
+-keep class com.shyblack.shyblack_smart_ride_accepter.fasttap.TapHelperServer { public static void main(java.lang.String[]); }
+# LibADB finds Conscrypt by name.
+-keep class org.conscrypt.** { *; }
+-dontwarn org.conscrypt.**
+-dontwarn org.bouncycastle.**
 
 # Google ML Kit text recognition ships optional script recognizers that the
 # Flutter plugin references but this app does not bundle. They are only used

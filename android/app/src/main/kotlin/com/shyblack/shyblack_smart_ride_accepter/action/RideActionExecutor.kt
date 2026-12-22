@@ -3,28 +3,21 @@ package com.shyblack.shyblack_smart_ride_accepter.action
 /**
  * Modular action execution (multi-platform engine, 2026-12-19).
  *
- * Three providers sit behind one [RideActionExecutor] interface. Only a
+ * The providers sit behind one [RideActionExecutor] interface. Only a
  * provider whose capability is [CapabilityStatus.SUPPORTED] may ever be
  * selected, and [ActionProviderSelector] never switches silently to another
  * provider: when the driver's chosen provider is unavailable, the result is
  * "no provider" (manual), not a fallback.
  *
- * Why Shizuku and privileged input are never SUPPORTED:
- * the reference APK studied for this work ("auto ride acceter v7.1",
- * package com.devtools.screenguard, see reports/MULTI_PLATFORM_ENGINE)
- * gets its "Shizuku" and "privileged" taps by reflecting the hidden
- * `android.hardware.input.IInputManager$Stub.injectInputEvent` through a
- * Shizuku binder, by shell `input tap`, and by an `app_process` daemon
- * running as the shell uid on TCP port 55778. Those are hidden-API / shell
- * input injection paths whose effect is to make a tap look like a real
- * finger to apps (Uber, Ola) that ignore accessibility input. ShyBlack does
- * not use them (CLAUDE.md safety invariants; owner removed Shizuku
- * 2026-12-16). The probes below report what is installed and why the method
- * is unavailable; they never inject anything.
+ * Fast tap (owner decision 2026-12-23, Premium): the built-in helper and
+ * Wireless ADB are SUPPORTED only while the driver has turned them on in
+ * Settings and they are connected. AUTOMATIC then prefers them; with none
+ * connected it uses accessibility. Privileged input stays unavailable.
  */
 enum class ActionProvider(val wireName: String) {
     ACCESSIBILITY("accessibility"),
-    SHIZUKU("shizuku"),
+    BUILT_IN_HELPER("builtInHelper"),
+    WIRELESS_ADB("wirelessAdb"),
     PRIVILEGED_INPUT("privilegedInput"),
     ;
 
@@ -37,7 +30,6 @@ enum class ActionProvider(val wireName: String) {
 enum class ActionProviderPreference(val wireName: String) {
     AUTOMATIC("automatic"),
     ACCESSIBILITY("accessibility"),
-    SHIZUKU("shizuku"),
     PRIVILEGED_INPUT("privilegedInput"),
     MANUAL_ONLY("manualOnly"),
     ;
@@ -178,57 +170,37 @@ class AccessibilityGestureExecutor(
 }
 
 /**
- * Method 2. Connection, authorization and lifecycle are real (official
- * Shizuku API, ShizukuConnectionManager, 2026-12-19), and reported in
- * [details]. Input execution is always UNSUPPORTED: the only Shizuku tap
- * routes are hidden-API `IInputManager.injectInputEvent` or shell-uid
- * `input tap`, both prohibited. A connected Shizuku therefore never makes
- * this provider usable, and the selector never falls back to it.
+ * Method 2. A touch delivered by the fasttap package. The service re-runs every
+ * dispatch gate first. DISPATCHED only means the touch was sent, never that
+ * the ride was accepted.
  */
-class ShizukuInputExecutor(
-    private val connection: com.shyblack.shyblack_smart_ride_accepter.shizuku.ShizukuStatusPolicy.Status?,
+class FastTouchExecutor(
+    override val provider: ActionProvider,
+    private val connected: Boolean,
+    private val dispatcher: ((ActionRequest) -> Boolean)? = null,
 ) : RideActionExecutor {
-    /** Probe-only constructor kept for callers that know only installation. */
-    constructor(shizukuInstalled: Boolean) : this(
-        com.shyblack.shyblack_smart_ride_accepter.shizuku.ShizukuStatusPolicy.evaluate(
-            com.shyblack.shyblack_smart_ride_accepter.shizuku.ShizukuStatusPolicy.Facts(
-                sdkInt = 0,
-                managerInstalled = shizukuInstalled,
-                binderAlive = false,
-            ),
-        ).let { if (shizukuInstalled) it else null },
-    )
-
-    override val provider = ActionProvider.SHIZUKU
-
-    override fun capability(): ProviderCapability {
-        val status = connection
-            ?: return ProviderCapability(provider, CapabilityStatus.NOT_INSTALLED, "shizuku_manager_not_installed")
-        if (status.state == com.shyblack.shyblack_smart_ride_accepter.shizuku.ShizukuStatusPolicy.State.NOT_INSTALLED) {
-            return ProviderCapability(provider, CapabilityStatus.NOT_INSTALLED, "shizuku_manager_not_installed")
-        }
-        return ProviderCapability(
-            provider,
-            CapabilityStatus.UNSUPPORTED,
-            REASON_PROHIBITED,
-            mapOf(
-                "installed" to status.facts.managerInstalled.toString(),
-                "connection" to status.state.wire,
-                "compatibility" to status.compatibility.wire,
-                "serverVersion" to (status.facts.serverVersion?.toString() ?: "-"),
-                "serverMode" to com.shyblack.shyblack_smart_ride_accepter.shizuku.ShizukuStatusPolicy
-                    .serverMode(status.facts.serverUid),
-                "permissionGranted" to status.facts.permissionGranted.toString(),
-            ),
-        )
+    override fun capability(): ProviderCapability = if (connected) {
+        ProviderCapability(provider, CapabilityStatus.SUPPORTED, "fast_tap_ready")
+    } else {
+        ProviderCapability(provider, CapabilityStatus.NOT_AUTHORIZED, REASON_NOT_CONNECTED)
     }
 
-    override fun execute(request: ActionRequest, nowElapsedMs: Long): ExecutionResult =
-        ExecutionResult(provider, ExecutionStatus.UNSUPPORTED, capability().reason)
+    override fun execute(request: ActionRequest, nowElapsedMs: Long): ExecutionResult {
+        if (!connected) return ExecutionResult(provider, ExecutionStatus.NOT_AUTHORIZED, REASON_NOT_CONNECTED)
+        ActionRequestValidator.precondition(request, nowElapsedMs)?.let {
+            return ExecutionResult(provider, ExecutionStatus.PRECONDITION_FAILED, it)
+        }
+        val dispatch = dispatcher
+            ?: return ExecutionResult(provider, ExecutionStatus.UNSUPPORTED, "no_dispatcher_bound")
+        return if (dispatch(request)) {
+            ExecutionResult(provider, ExecutionStatus.DISPATCHED, "fast_tap_sent", nowElapsedMs)
+        } else {
+            ExecutionResult(provider, ExecutionStatus.FAILED, "fast_tap_failed")
+        }
+    }
 
     companion object {
-        const val PACKAGE = "moe.shizuku.privileged.api"
-        const val REASON_PROHIBITED = "input_requires_hidden_api_or_shell_injection_prohibited"
+        const val REASON_NOT_CONNECTED = "fast_tap_not_connected"
     }
 }
 
@@ -283,14 +255,17 @@ class PrivilegedInputExecutor(
  *  3. AUTOMATIC takes the first SUPPORTED provider in [AUTOMATIC_ORDER].
  */
 object ActionProviderSelector {
-    /** Only providers that may ever be auto-selected, safest first. */
-    val AUTOMATIC_ORDER = listOf(ActionProvider.ACCESSIBILITY)
+    /**
+     * Owner request 2026-12-23: a fast tap method the driver turned on is used
+     * while connected; otherwise accessibility. With both switches off this is
+     * accessibility only, as before.
+     */
+    val AUTOMATIC_ORDER = listOf(ActionProvider.BUILT_IN_HELPER, ActionProvider.WIRELESS_ADB, ActionProvider.ACCESSIBILITY)
 
     /**
-     * Decision-time gate: may an offer be decided AUTO at all? Only AUTOMATIC
-     * and ACCESSIBILITY can ever yield a provider; MANUAL_ONLY, SHIZUKU and
-     * PRIVILEGED_INPUT never do, so those offers are decided MANUAL up front
-     * (ELIGIBLE_MANUAL + driver highlight) instead of failing at dispatch.
+     * Decision-time gate: may an offer be decided AUTO at all? MANUAL_ONLY and
+     * PRIVILEGED_INPUT never yield a provider, so those offers are decided
+     * MANUAL up front.
      */
     fun permitsAutomaticDecision(preference: ActionProviderPreference): Boolean =
         preference == ActionProviderPreference.AUTOMATIC ||
@@ -309,7 +284,6 @@ object ActionProviderSelector {
         if (!platformAutomationAllowed) return Selection(null, "platform_manual")
         val explicit = when (preference) {
             ActionProviderPreference.ACCESSIBILITY -> ActionProvider.ACCESSIBILITY
-            ActionProviderPreference.SHIZUKU -> ActionProvider.SHIZUKU
             ActionProviderPreference.PRIVILEGED_INPUT -> ActionProvider.PRIVILEGED_INPUT
             else -> null
         }

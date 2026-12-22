@@ -730,6 +730,12 @@ class DetectionStore private constructor(context: Context) {
             // UC1: re-confirming auto accept gives Uber a fresh trial.
             .remove(KEY_UBER_REJECTED_STREAK)
             .remove(KEY_UBER_STREAK_VERSION)
+            .apply {
+                for (method in com.shyblack.shyblack_smart_ride_accepter.fasttap.FastTap.ORDER) {
+                    remove(uberKey(KEY_UBER_REJECTED_STREAK, method.wireName))
+                    remove(uberKey(KEY_UBER_STREAK_VERSION, method.wireName))
+                }
+            }
             .commit()
     }
 
@@ -1547,23 +1553,30 @@ class DetectionStore private constructor(context: Context) {
         editor.apply()
     }
 
-    /** UC1: Uber tap-rejection streak (see UberInteractionCapabilityPolicy). */
+    /**
+     * UC1: Uber tap-rejection streak (see UberInteractionCapabilityPolicy), kept
+     * per tap method; accessibility keeps the original keys.
+     */
     @Synchronized
-    fun uberCapabilityState(): com.shyblack.shyblack_smart_ride_accepter.accessibility.UberInteractionCapabilityPolicy.State =
+    fun uberCapabilityState(method: String = "accessibility"): com.shyblack.shyblack_smart_ride_accepter.accessibility.UberInteractionCapabilityPolicy.State =
         com.shyblack.shyblack_smart_ride_accepter.accessibility.UberInteractionCapabilityPolicy.State(
-            rejectedStreak = prefs.getInt(KEY_UBER_REJECTED_STREAK, 0),
-            appVersionCode = prefs.getLong(KEY_UBER_STREAK_VERSION, -1L),
+            rejectedStreak = prefs.getInt(uberKey(KEY_UBER_REJECTED_STREAK, method), 0),
+            appVersionCode = prefs.getLong(uberKey(KEY_UBER_STREAK_VERSION, method), -1L),
         )
 
     @Synchronized
     fun saveUberCapabilityState(
         state: com.shyblack.shyblack_smart_ride_accepter.accessibility.UberInteractionCapabilityPolicy.State,
+        method: String = "accessibility",
     ) {
         prefs.edit()
-            .putInt(KEY_UBER_REJECTED_STREAK, state.rejectedStreak)
-            .putLong(KEY_UBER_STREAK_VERSION, state.appVersionCode)
+            .putInt(uberKey(KEY_UBER_REJECTED_STREAK, method), state.rejectedStreak)
+            .putLong(uberKey(KEY_UBER_STREAK_VERSION, method), state.appVersionCode)
             .commit()
     }
+
+    private fun uberKey(base: String, method: String): String =
+        if (method == "accessibility") base else "${base}_$method"
 
     @Synchronized
     fun recordDuplicatePrevented() {

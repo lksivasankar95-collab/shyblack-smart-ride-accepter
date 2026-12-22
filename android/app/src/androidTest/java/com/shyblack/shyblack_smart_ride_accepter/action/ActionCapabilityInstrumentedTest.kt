@@ -36,13 +36,10 @@ class ActionCapabilityInstrumentedTest {
         assertEquals(CapabilityStatus.NOT_AUTHORIZED, caps(true).getValue(ActionProvider.PRIVILEGED_INPUT).status)
     }
 
-    @Test fun shizukuIsNeverSupported() {
-        val status = caps(true).getValue(ActionProvider.SHIZUKU).status
-        assertNotEquals(CapabilityStatus.SUPPORTED, status)
-        val installed = runCatching {
-            context.packageManager.getPackageInfo(ShizukuInputExecutor.PACKAGE, 0)
-        }.isSuccess
-        assertEquals(if (installed) CapabilityStatus.UNSUPPORTED else CapabilityStatus.NOT_INSTALLED, status)
+    @Test fun fastTapIsNotSupportedWithoutAConnection() {
+        for (provider in listOf(ActionProvider.BUILT_IN_HELPER, ActionProvider.WIRELESS_ADB)) {
+            assertNotEquals(CapabilityStatus.SUPPORTED, caps(true).getValue(provider).status)
+        }
     }
 
     @Test fun accessibilityFollowsServiceStateOnThisApiLevel() {
@@ -54,7 +51,6 @@ class ActionCapabilityInstrumentedTest {
     @Test fun automaticSelectionOnRealCapabilitiesIsAccessibilityOnly() {
         val selection = ActionProviderSelector.select(ActionProviderPreference.AUTOMATIC, caps(true), true)
         assertEquals(ActionProvider.ACCESSIBILITY, selection.provider)
-        assertEquals(null, ActionProviderSelector.select(ActionProviderPreference.SHIZUKU, caps(true), true).provider)
         assertEquals(
             null,
             ActionProviderSelector.select(ActionProviderPreference.PRIVILEGED_INPUT, caps(true), true).provider,

@@ -3,25 +3,19 @@ package com.shyblack.shyblack_smart_ride_accepter.action
 import android.content.Context
 import android.content.pm.PackageManager
 import android.os.Build
+import com.shyblack.shyblack_smart_ride_accepter.fasttap.FastTap
 
 /**
- * Reads the device facts the three providers need. It checks package
- * presence, permission grants and signatures, and reads the Shizuku
- * connection state through the official API (ShizukuConnectionManager:
- * ping / version / uid / permission check only). It never requests a
- * permission, runs a process or injects anything.
+ * Reads the device facts the providers need: service state, the fast tap
+ * connection state, permission grants and signatures. It never requests a
+ * permission or sends a touch.
  */
 object ActionCapabilityProbe {
     private const val INJECT_EVENTS = "android.permission.INJECT_EVENTS"
 
-    /**
-     * [liveShizuku] = false (dispatch path): use the cached Shizuku status, no
-     * binder IPC. Shizuku can never be selected, so nothing is lost.
-     */
     fun executors(
         context: Context,
         accessibilityConnected: () -> Boolean,
-        liveShizuku: Boolean = true,
     ): List<RideActionExecutor> = listOf(
         AccessibilityGestureExecutor(
             serviceConnected = accessibilityConnected,
@@ -29,17 +23,8 @@ object ActionCapabilityProbe {
             gesturesDeclared = true,
             sdkInt = Build.VERSION.SDK_INT,
         ),
-        ShizukuInputExecutor(
-            connection = runCatching {
-                if (liveShizuku) {
-                    com.shyblack.shyblack_smart_ride_accepter.shizuku.ShizukuConnectionManager.status(context)
-                } else {
-                    com.shyblack.shyblack_smart_ride_accepter.shizuku.ShizukuConnectionManager.lastStatus
-                }
-            }.getOrNull()?.takeIf {
-                it.state != com.shyblack.shyblack_smart_ride_accepter.shizuku.ShizukuStatusPolicy.State.NOT_INSTALLED
-            },
-        ),
+        FastTouchExecutor(ActionProvider.BUILT_IN_HELPER, FastTap.isReady(ActionProvider.BUILT_IN_HELPER)),
+        FastTouchExecutor(ActionProvider.WIRELESS_ADB, FastTap.isReady(ActionProvider.WIRELESS_ADB)),
         PrivilegedInputExecutor(
             injectEventsGranted = context.checkSelfPermission(INJECT_EVENTS) == PackageManager.PERMISSION_GRANTED,
             platformSigned = isPlatformSigned(context),
@@ -49,9 +34,8 @@ object ActionCapabilityProbe {
     fun capabilities(
         context: Context,
         accessibilityConnected: () -> Boolean,
-        liveShizuku: Boolean = true,
     ): Map<ActionProvider, ProviderCapability> =
-        executors(context, accessibilityConnected, liveShizuku).associate { it.provider to it.capability() }
+        executors(context, accessibilityConnected).associate { it.provider to it.capability() }
 
     /** Signatures do not change while the process runs: computed once. */
     @Volatile private var platformSignedCache: Boolean? = null

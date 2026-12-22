@@ -69,19 +69,40 @@ class ActionProviderTest {
         assertEquals(1234L, r.dispatchedAtElapsedMs)
     }
 
-    // ---- Method 2: Shizuku (probe only) ----
+    // ---- Method 2: fast tap ----
 
-    @Test fun shizukuNotInstalled() {
-        val ex = ShizukuInputExecutor(shizukuInstalled = false)
-        assertEquals(CapabilityStatus.NOT_INSTALLED, ex.capability().status)
-        assertEquals(ExecutionStatus.UNSUPPORTED, ex.execute(request, 0L).status)
+    private fun fast(
+        connected: Boolean = true,
+        provider: ActionProvider = ActionProvider.BUILT_IN_HELPER,
+        dispatch: ((ActionRequest) -> Boolean)? = { true },
+    ) = FastTouchExecutor(provider, connected, dispatch)
+
+    @Test fun fastTapIsUnavailableUntilConnected() {
+        assertEquals(CapabilityStatus.NOT_AUTHORIZED, fast(connected = false).capability().status)
+        assertEquals(ExecutionStatus.NOT_AUTHORIZED, fast(connected = false).execute(request, 0L).status)
     }
 
-    @Test fun shizukuInstalledIsStillNeverSupported() {
-        val ex = ShizukuInputExecutor(shizukuInstalled = true)
-        assertEquals(CapabilityStatus.UNSUPPORTED, ex.capability().status)
-        assertEquals(ShizukuInputExecutor.REASON_PROHIBITED, ex.capability().reason)
-        assertFalse(ex.execute(request, 0L).dispatched)
+    @Test fun fastTapDispatchesOnlyFreshOnScreenRequests() {
+        assertTrue(fast().execute(request, 0L).dispatched)
+        assertEquals("offer_expired", fast().execute(request, 10_000L).reason)
+        assertEquals("target_off_screen", fast().execute(request.copy(x = 1080), 0L).reason)
+        assertEquals(ExecutionStatus.FAILED, fast(dispatch = { false }).execute(request, 0L).status)
+    }
+
+    /** Owner request 2026-12-23: all three work together, one method per offer. */
+    @Test fun automaticUsesTheFirstConnectedMethodAndFallsBackToAccessibility() {
+        fun pick(helper: Boolean, adb: Boolean, preference: ActionProviderPreference = ActionProviderPreference.AUTOMATIC) =
+            ActionProviderSelector.select(
+                preference,
+                caps(a11y(), fast(helper), fast(adb, ActionProvider.WIRELESS_ADB)),
+                true,
+            ).provider
+        assertEquals(ActionProvider.ACCESSIBILITY, pick(helper = false, adb = false))
+        assertEquals(ActionProvider.BUILT_IN_HELPER, pick(helper = true, adb = false))
+        assertEquals(ActionProvider.WIRELESS_ADB, pick(helper = false, adb = true))
+        assertEquals(ActionProvider.BUILT_IN_HELPER, pick(helper = true, adb = true))
+        assertEquals(ActionProvider.ACCESSIBILITY, pick(true, true, ActionProviderPreference.ACCESSIBILITY))
+        assertNull(pick(true, true, ActionProviderPreference.MANUAL_ONLY))
     }
 
     // ---- Method 3: privileged input (probe only) ----
@@ -100,7 +121,7 @@ class ActionProviderTest {
 
     // ---- Selection ----
 
-    private val all = caps(a11y(), ShizukuInputExecutor(true), PrivilegedInputExecutor(false))
+    private val all = caps(a11y(), fast(connected = false), PrivilegedInputExecutor(false))
 
     @Test fun automaticSelectsAccessibility() {
         val s = ActionProviderSelector.select(ActionProviderPreference.AUTOMATIC, all, true)
@@ -115,26 +136,21 @@ class ActionProviderTest {
         assertNull(ActionProviderSelector.select(ActionProviderPreference.AUTOMATIC, all, false).provider)
     }
 
-    @Test fun explicitShizukuNeverSilentlyFallsBackToAccessibility() {
-        val s = ActionProviderSelector.select(ActionProviderPreference.SHIZUKU, all, true)
-        assertNull(s.provider)
-        assertEquals("explicit_shizuku_unsupported", s.reason)
-    }
-
     @Test fun explicitPrivilegedNeverFallsBack() {
         val s = ActionProviderSelector.select(ActionProviderPreference.PRIVILEGED_INPUT, all, true)
         assertNull(s.provider)
     }
 
     @Test fun automaticWithAccessibilityOffSelectsNothing() {
-        val c = caps(a11y(connected = false), ShizukuInputExecutor(true), PrivilegedInputExecutor(true))
+        val c = caps(a11y(connected = false), fast(connected = false), PrivilegedInputExecutor(true))
         val s = ActionProviderSelector.select(ActionProviderPreference.AUTOMATIC, c, true)
         assertNull(s.provider)
         assertEquals("no_supported_provider", s.reason)
     }
 
-    @Test fun automaticOrderNeverContainsInjectionProviders() {
-        assertEquals(listOf(ActionProvider.ACCESSIBILITY), ActionProviderSelector.AUTOMATIC_ORDER)
+    @Test fun automaticOrderEndsWithAccessibilityAndNeverHasPrivilegedInput() {
+        assertEquals(ActionProvider.ACCESSIBILITY, ActionProviderSelector.AUTOMATIC_ORDER.last())
+        assertFalse(ActionProvider.PRIVILEGED_INPUT in ActionProviderSelector.AUTOMATIC_ORDER)
     }
 
     @Test fun unknownPreferenceWireDefaultsToAutomatic() {
@@ -191,11 +207,10 @@ class ActionProviderTest {
         }
     }
 
-    @Test fun onlyAutomaticOrAccessibilityPermitAutoDecision() {
+    @Test fun manualAndPrivilegedNeverPermitAutoDecision() {
         assertTrue(ActionProviderSelector.permitsAutomaticDecision(ActionProviderPreference.AUTOMATIC))
         assertTrue(ActionProviderSelector.permitsAutomaticDecision(ActionProviderPreference.ACCESSIBILITY))
         assertFalse(ActionProviderSelector.permitsAutomaticDecision(ActionProviderPreference.MANUAL_ONLY))
-        assertFalse(ActionProviderSelector.permitsAutomaticDecision(ActionProviderPreference.SHIZUKU))
         assertFalse(ActionProviderSelector.permitsAutomaticDecision(ActionProviderPreference.PRIVILEGED_INPUT))
     }
 

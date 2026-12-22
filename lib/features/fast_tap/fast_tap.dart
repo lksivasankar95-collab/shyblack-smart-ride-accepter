@@ -1,0 +1,154 @@
+import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+/// The two optional Premium tap methods. Wire names match `ActionProvider` in
+/// Kotlin. Accessibility is always the default and the fallback.
+enum FastTapMethod {
+  helper(
+    'builtInHelper',
+    'Fast tap helper',
+    'Works like Shizuku, built into ShyBlack. Fastest. No other app needed.',
+  ),
+  wirelessAdb(
+    'wirelessAdb',
+    'Wireless ADB tap',
+    'Sends each tap over Wireless debugging. Slower, and Wi-Fi must stay on.',
+  );
+
+  const FastTapMethod(this.wire, this.title, this.subtitle);
+  final String wire;
+  final String title;
+  final String subtitle;
+}
+
+class FastTapState {
+  const FastTapState({
+    this.enabled = const {},
+    this.statuses = const {},
+    this.active,
+    this.automatic = true,
+    this.developerOptions,
+    this.wirelessDebugging,
+    this.premium = false,
+    this.supported = false,
+    this.complianceAuthorized = false,
+    this.available = true,
+  });
+
+  static const unavailable = FastTapState(available: false);
+
+  factory FastTapState.fromMap(Map<dynamic, dynamic> map) {
+    final methods = map['methods'] is Map ? map['methods'] as Map : const {};
+    Map<dynamic, dynamic> of(FastTapMethod m) =>
+        methods[m.wire] is Map ? methods[m.wire] as Map : const {};
+    return FastTapState(
+      enabled: {
+        for (final m in FastTapMethod.values)
+          if (of(m)['enabled'] == true) m,
+      },
+      statuses: {
+        for (final m in FastTapMethod.values) m: '${of(m)['status'] ?? 'off'}',
+      },
+      active: FastTapMethod.values
+          .where((m) => m.wire == map['active'])
+          .firstOrNull,
+      automatic: map['automatic'] != false,
+      developerOptions: map['developerOptions'] as bool?,
+      wirelessDebugging: map['wirelessDebugging'] as bool?,
+      premium: map['premium'] == true,
+      supported: map['supported'] == true,
+      complianceAuthorized: map['complianceAuthorized'] == true,
+    );
+  }
+
+  /// Switches that are on. Both may be on; none means accessibility only.
+  final Set<FastTapMethod> enabled;
+  final Map<FastTapMethod, String> statuses;
+
+  /// The connected method the next tap would use; null means accessibility.
+  final FastTapMethod? active;
+
+  /// False when Action providers is set to manual only or accessibility only.
+  final bool automatic;
+
+  /// Null when the phone does not tell.
+  final bool? developerOptions;
+  final bool? wirelessDebugging;
+  final bool premium;
+  final bool supported;
+  final bool complianceAuthorized;
+  final bool available;
+
+  bool get canTurnOn => premium && supported && complianceAuthorized;
+
+  bool get allReady => enabled.every((m) => statuses[m] == 'ready');
+
+  String statusOf(FastTapMethod method) => !enabled.contains(method)
+      ? 'Off'
+      : switch (statuses[method]) {
+          'ready' => 'Connected',
+          'connecting' => 'Connecting…',
+          'pairing_failed' => 'Pairing failed',
+          _ => 'Not connected',
+        };
+
+  String get activeText => automatic
+      ? 'Taps now use: ${active?.title ?? 'Accessibility'}'
+      : 'Fast tap is not used: change Settings → Action providers to Automatic.';
+}
+
+class FastTapResult {
+  const FastTapResult([this.error]);
+  final String? error;
+}
+
+class FastTapBridge {
+  const FastTapBridge([
+    this._channel = const MethodChannel('com.shyblack.ride/fasttap'),
+  ]);
+  final MethodChannel _channel;
+
+  Future<FastTapState> getState() async {
+    try {
+      final map = await _channel.invokeMapMethod<dynamic, dynamic>('getState');
+      return map == null
+          ? FastTapState.unavailable
+          : FastTapState.fromMap(map);
+    } on MissingPluginException {
+      return FastTapState.unavailable;
+    } on PlatformException {
+      return FastTapState.unavailable;
+    }
+  }
+
+  Future<FastTapResult> setEnabled(FastTapMethod method, bool enabled) =>
+      _call('setEnabled', {'method': method.wire, 'enabled': enabled});
+
+  Future<FastTapResult> startPairing() => _call('startPairing');
+
+  Future<FastTapResult> openAboutPhone() => _call('openAboutPhone');
+
+  Future<FastTapResult> openWirelessDebugging() =>
+      _call('openWirelessDebugging');
+
+  Future<FastTapResult> reconnect() => _call('reconnect');
+
+  Future<FastTapResult> _call(String method, [Object? arguments]) async {
+    try {
+      await _channel.invokeMethod<Object?>(method, arguments);
+      return const FastTapResult();
+    } on MissingPluginException {
+      return const FastTapResult('Not available on this device');
+    } on PlatformException catch (error) {
+      return FastTapResult(error.message ?? error.code);
+    }
+  }
+}
+
+final fastTapBridgeProvider = Provider<FastTapBridge>(
+  (ref) => const FastTapBridge(),
+);
+
+final fastTapStateProvider = FutureProvider.autoDispose<FastTapState>(
+  (ref) => ref.watch(fastTapBridgeProvider).getState(),
+);

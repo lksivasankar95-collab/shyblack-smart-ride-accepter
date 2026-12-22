@@ -5,7 +5,7 @@ import 'package:sqflite/sqflite.dart';
 
 import '../../core/dependencies.dart';
 
-/// Capability diagnostics for the three action providers (multi-platform
+/// Capability diagnostics for the action providers (multi-platform
 /// engine, 2026-12-19). Mirrors `getActionCapabilities` in MainActivity.kt.
 /// Read-only except for the provider preference.
 enum CapabilityStatus {
@@ -24,9 +24,8 @@ enum CapabilityStatus {
 }
 
 enum ActionProviderPreference {
-  automatic('automatic', 'Automatic (capability-based)'),
+  automatic('automatic', 'Automatic (fast tap if on, else accessibility)'),
   accessibility('accessibility', 'Accessibility gesture'),
-  shizuku('shizuku', 'Shizuku'),
   privilegedInput('privilegedInput', 'Privileged input'),
   manualOnly('manualOnly', 'Manual only');
 
@@ -50,7 +49,8 @@ class ProviderCapabilityView {
 
   String get label => switch (provider) {
     'accessibility' => 'Accessibility gesture',
-    'shizuku' => 'Shizuku',
+    'builtInHelper' => 'Fast tap helper',
+    'wirelessAdb' => 'Wireless ADB tap',
     'privilegedInput' => 'Privileged input',
     _ => provider,
   };
@@ -200,116 +200,3 @@ final actionCapabilitiesProvider =
       }
       return caps;
     });
-
-/// Shizuku connection state (official API, 2026-12-19). Mirrors
-/// `getShizukuStatus` / `ShizukuStatusPolicy.Status.toWire` in Kotlin.
-/// Connection and authorization only: [inputSupported] is always false.
-@immutable
-class ShizukuStatusView {
-  const ShizukuStatusView({
-    required this.state,
-    required this.compatibility,
-    required this.managerInstalled,
-    required this.binderAlive,
-    required this.permissionGranted,
-    required this.canRequestPermission,
-    required this.inputSupported,
-    required this.inputReason,
-    this.serverVersion,
-    this.serverMode = 'unknown',
-    this.error,
-    this.events = const [],
-  });
-
-  const ShizukuStatusView.unavailable(String this.error)
-    : state = 'UNAVAILABLE',
-      compatibility = 'NOT_VERIFIED',
-      managerInstalled = false,
-      binderAlive = false,
-      permissionGranted = false,
-      canRequestPermission = false,
-      inputSupported = false,
-      inputReason = '',
-      serverVersion = null,
-      serverMode = 'unknown',
-      events = const [];
-
-  final String state;
-  final String compatibility;
-  final bool managerInstalled;
-  final bool binderAlive;
-  final bool permissionGranted;
-  final bool canRequestPermission;
-  final bool inputSupported;
-  final String inputReason;
-  final int? serverVersion;
-  final String serverMode;
-  final String? error;
-  final List<String> events;
-
-  bool get connected => state == 'CONNECTED';
-
-  String get headline => switch (state) {
-    'NOT_INSTALLED' => 'Shizuku is not installed',
-    'NOT_RUNNING' => 'Shizuku is installed but not running',
-    'UNSUPPORTED_PRE_V11' => 'Shizuku server is too old (before v11)',
-    'PERMISSION_REQUIRED' => 'Shizuku is running — permission not granted yet',
-    'PERMISSION_DENIED' => 'Shizuku permission was denied',
-    'CONNECTED' => 'Connected to Shizuku',
-    'ERROR' => 'Shizuku answered with an error',
-    _ => 'Shizuku status unavailable',
-  };
-
-  factory ShizukuStatusView.fromMap(Map<Object?, Object?> map) =>
-      ShizukuStatusView(
-        state: '${map['state'] ?? 'ERROR'}',
-        compatibility: '${map['compatibility'] ?? 'NOT_VERIFIED'}',
-        managerInstalled: map['managerInstalled'] == true,
-        binderAlive: map['binderAlive'] == true,
-        permissionGranted: map['permissionGranted'] == true,
-        canRequestPermission: map['canRequestPermission'] == true,
-        // Never trust a "true" here: ShyBlack has no Shizuku input route.
-        inputSupported: false,
-        inputReason: '${map['inputReason'] ?? ''}',
-        serverVersion: (map['serverVersion'] as num?)?.toInt(),
-        serverMode: '${map['serverMode'] ?? 'unknown'}',
-        error: map['error'] as String?,
-        events: [for (final e in (map['events'] as List?) ?? const []) '$e'],
-      );
-}
-
-class ShizukuBridge {
-  const ShizukuBridge([
-    this._channel = const MethodChannel('com.shyblack.ride/control'),
-  ]);
-  final MethodChannel _channel;
-
-  Future<ShizukuStatusView> _call(String method) async {
-    try {
-      final map = await _channel.invokeMapMethod<Object?, Object?>(method);
-      if (map == null) return const ShizukuStatusView.unavailable('empty');
-      return ShizukuStatusView.fromMap(map);
-    } on PlatformException catch (e) {
-      return ShizukuStatusView.unavailable(e.message ?? e.code);
-    } on MissingPluginException {
-      return const ShizukuStatusView.unavailable('not_android');
-    } catch (e) {
-      // A status card must never break the providers screen.
-      return ShizukuStatusView.unavailable(e.runtimeType.toString());
-    }
-  }
-
-  Future<ShizukuStatusView> load() => _call('getShizukuStatus');
-
-  /// Driver-initiated: shows Shizuku's own permission dialog.
-  Future<ShizukuStatusView> requestPermission() =>
-      _call('requestShizukuPermission');
-}
-
-final shizukuBridgeProvider = Provider<ShizukuBridge>(
-  (ref) => const ShizukuBridge(),
-);
-
-final shizukuStatusProvider = FutureProvider.autoDispose<ShizukuStatusView>(
-  (ref) => ref.read(shizukuBridgeProvider).load(),
-);

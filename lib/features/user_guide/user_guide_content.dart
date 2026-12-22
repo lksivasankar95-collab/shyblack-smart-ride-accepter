@@ -268,6 +268,21 @@ const userGuide = <GuideSection>[
             'inside payment or banking apps.',
       ),
       GuideEntry(
+        title: 'Fast tap (Premium)',
+        what:
+            'Two more ways to send the accept tap, each with its own switch: '
+            'the built-in fast tap helper, and Wireless ADB tap. No other app '
+            'is needed. You can turn on both. Each offer gets one tap: by the '
+            'helper if it is connected, else Wireless ADB, else accessibility.',
+        when:
+            'If accessibility taps do not work in your ride app. It needs '
+            'Developer options and Wireless debugging; the page has buttons '
+            'that open the right screens. Some banking apps may not open '
+            'meanwhile, and ride apps may restrict or block your account for '
+            'automation.',
+        where: 'Settings → Fast tap (Premium).',
+      ),
+      GuideEntry(
         title: 'Auto reject (Premium)',
         what:
             'Presses the ride app\'s Reject/Decline button on offers that '
@@ -294,10 +309,9 @@ const userGuide = <GuideSection>[
       GuideEntry(
         title: 'Action providers',
         what:
-            'Shows how ShyBlack taps (through Android accessibility) and what '
-            'this phone supports. Shizuku can be connected for status only; '
-            'ShyBlack never taps ride apps through it.',
-        when: 'Read-only information, useful for support.',
+            'Shows how ShyBlack taps on this phone. Automatic uses Android '
+            'accessibility; manual only never taps.',
+        when: 'Useful for support, or to stop all automatic taps.',
         where: 'Settings → Action providers.',
       ),
     ],

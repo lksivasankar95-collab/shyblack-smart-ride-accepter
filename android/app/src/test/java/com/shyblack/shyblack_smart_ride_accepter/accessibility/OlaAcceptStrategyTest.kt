@@ -257,4 +257,14 @@ class OlaAcceptStrategyTest {
         assertFalse(OlaAcceptStrategy.usableBounds(50, 10, 10, 50))
         assertTrue(OlaAcceptStrategy.usableBounds(10, 10, 11, 11))
     }
+
+    @Test fun touchOnlyPlanHasNoNodeClicks() {
+        for (swipe in listOf(false, true)) {
+            val plan = OlaAcceptStrategy.plan(swipe, touchOnly = true)
+            org.junit.Assert.assertTrue(plan.isNotEmpty() && plan.all { it.isGesture })
+        }
+        org.junit.Assert.assertEquals(
+            OlaAcceptStrategy.OlaAcceptStep.CENTER_TAP, OlaAcceptStrategy.plan(false, touchOnly = true).first(),
+        )
+    }
 }

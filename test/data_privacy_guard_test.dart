@@ -26,6 +26,14 @@ void main() {
     'android/app/src/main/kotlin/com/shyblack/shyblack_smart_ride_accepter/entitlement/EntitlementRefresher.kt',
   };
 
+  /// Fast tap helper (2026-12-23): talks to this phone itself on 127.0.0.1.
+  /// Not a network permission: the test below checks these files can reach no
+  /// other address and hold no ride data.
+  const loopbackOnly = {
+    'fasttap/TapHelperServer.kt',
+    'fasttap/TapHelperClient.kt',
+  };
+
   final networkApi = RegExp(
     r'package:cloud_functions|package:cloud_firestore|package:http/|package:dio|'
     r'package:firebase_analytics|package:firebase_crashlytics|package:firebase_database|'
@@ -40,10 +48,37 @@ void main() {
         ...sources('android/app/src/main/kotlin', '.kt'),
       ])
         if (networkApi.hasMatch(f.readAsStringSync()) &&
-            !networkAllowList.any((a) => rel(f).endsWith(a)))
+            !networkAllowList.any((a) => rel(f).endsWith(a)) &&
+            !loopbackOnly.any((a) => rel(f).endsWith(a)))
           rel(f),
     ];
     expect(offenders, isEmpty, reason: 'ride data must stay on the device');
+  });
+
+  test('fast tap files stay on 127.0.0.1 and hold no ride data', () {
+    final files = sources('android/app/src/main/kotlin', '.kt')
+        .where((f) => rel(f).contains('/fasttap/'))
+        .toList();
+    expect(files.length, greaterThanOrEqualTo(6));
+    final ride = RegExp(
+      r'ride_offer|RideOffer|acceptance_events|action_attempts|\bfare\b|pickup|OcrService',
+      caseSensitive: false,
+    );
+    for (final file in files) {
+      final text = file.readAsStringSync();
+      expect(ride.hasMatch(text), isFalse, reason: rel(file));
+      expect(RegExp(r'https?://').hasMatch(text), isFalse, reason: rel(file));
+      final hosts = RegExp(r'\b\d{1,3}(?:\.\d{1,3}){3}\b')
+          .allMatches(text)
+          .map((m) => m.group(0));
+      expect(hosts.every((h) => h == '127.0.0.1'), isTrue, reason: rel(file));
+    }
+    for (final name in loopbackOnly) {
+      final text = files
+          .firstWhere((f) => rel(f).endsWith(name))
+          .readAsStringSync();
+      expect(text.contains('"127.0.0.1"'), isTrue, reason: name);
+    }
   });
 
   test('network files never touch ride storage', () {

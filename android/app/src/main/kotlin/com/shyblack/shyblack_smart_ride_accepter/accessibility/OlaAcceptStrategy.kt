@@ -88,7 +88,9 @@ object OlaAcceptStrategy {
         OlaAcceptStep.RETRY_TAP_AND_CLICK,
     )
 
-    fun plan(swipeButton: Boolean): List<OlaAcceptStep> = if (swipeButton) SWIPE_PLAN else NORMAL_PLAN
+    /** [touchOnly]: a fast tap method is on, so accessibility node clicks are left out. */
+    fun plan(swipeButton: Boolean, touchOnly: Boolean = false): List<OlaAcceptStep> =
+        (if (swipeButton) SWIPE_PLAN else NORMAL_PLAN).filter { !touchOnly || it.isGesture }
 
     /** True when any of [labels] reads like a swipe/slide-to-accept control. */
     fun isSwipeLabel(vararg labels: CharSequence?): Boolean = labels.any { label ->

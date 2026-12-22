@@ -14,8 +14,9 @@ import com.shyblack.shyblack_smart_ride_accepter.platform.RidePlatform
  *   on screen after every verify pass), 4 UNVERIFIED. Earlier: 17/17 ignored.
  * - The driver's own finger tap worked on the same cards.
  *
- * This is not something ShyBlack may work around (no input injection, no
- * Shizuku/ADB, no evasion). After [REJECTION_THRESHOLD] consecutive taps that
+ * Owner decision 2026-12-23: the driver may also turn on fast tap methods
+ * (Settings, Fast tap). The streak is kept per method, so this same limit
+ * applies to each of them. After [REJECTION_THRESHOLD] consecutive taps that
  * Uber left on screen, Uber taps stop and the driver is told to accept by hand.
  * Fresh trial when the Uber app version changes or the driver re-confirms auto
  * accept in Settings. Rapido and Ola are never affected.
