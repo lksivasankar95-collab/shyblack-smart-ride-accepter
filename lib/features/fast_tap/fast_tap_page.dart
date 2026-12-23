@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -11,6 +13,10 @@ import 'fast_tap.dart';
 class FastTapPage extends ConsumerStatefulWidget {
   const FastTapPage({super.key});
 
+  /// Pairing and connecting finish in the background a few seconds after the
+  /// driver comes back, so the status is read again while the page is open.
+  static const refreshEvery = Duration(seconds: 2);
+
   @override
   ConsumerState<FastTapPage> createState() => _FastTapPageState();
 }
@@ -19,16 +25,27 @@ class _FastTapPageState extends ConsumerState<FastTapPage>
     with WidgetsBindingObserver {
   bool _busy = false;
 
+  Timer? _refresh;
+
   FastTapBridge get _bridge => ref.read(fastTapBridgeProvider);
 
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    _startRefresh();
+  }
+
+  void _startRefresh() {
+    _refresh?.cancel();
+    _refresh = Timer.periodic(FastTapPage.refreshEvery, (_) {
+      if (mounted && !_busy) ref.invalidate(fastTapStateProvider);
+    });
   }
 
   @override
   void dispose() {
+    _refresh?.cancel();
     WidgetsBinding.instance.removeObserver(this);
     super.dispose();
   }
@@ -38,6 +55,9 @@ class _FastTapPageState extends ConsumerState<FastTapPage>
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed) {
       ref.invalidate(fastTapStateProvider);
+      _startRefresh();
+    } else if (state == AppLifecycleState.paused) {
+      _refresh?.cancel();
     }
   }
 
@@ -220,10 +240,10 @@ class _FastTapPageState extends ConsumerState<FastTapPage>
           child: const Text('Open Wireless debugging'),
         ),
         const SizedBox(height: 16),
-        const _Step(
+        _Step(
           number: 3,
-          title: 'Pair this phone (first time only)',
-          done: false,
+          title: state.paired ? 'Paired' : 'Pair this phone (first time only)',
+          done: state.paired,
           text:
               'Press Pair. In Wireless debugging choose "Pair device with '
               'pairing code". Keep the code on screen, pull down the '

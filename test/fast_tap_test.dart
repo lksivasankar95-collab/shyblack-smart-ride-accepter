@@ -15,11 +15,15 @@ void main() {
   late List<MethodCall> calls;
   late Set<String> on;
   late bool premium;
+  late Map<String, String> linkStatus;
+  late bool paired;
 
   setUp(() {
     calls = [];
     on = {};
     premium = true;
+    linkStatus = {};
+    paired = false;
     messenger.setMockMethodCallHandler(channel, (call) async {
       calls.add(call);
       if (call.method == 'setEnabled') {
@@ -32,10 +36,16 @@ void main() {
           for (final m in FastTapMethod.values)
             m.wire: {
               'enabled': on.contains(m.wire),
-              'status': on.contains(m.wire) ? 'not_connected' : 'off',
+              'status': on.contains(m.wire)
+                  ? (linkStatus[m.wire] ?? 'not_connected')
+                  : 'off',
             },
         },
-        'active': null,
+        'active': [
+          for (final m in FastTapMethod.values)
+            if (on.contains(m.wire) && linkStatus[m.wire] == 'ready') m.wire,
+        ].firstOrNull,
+        'paired': paired,
         'automatic': true,
         'developerOptions': false,
         'wirelessDebugging': null,
@@ -68,26 +78,69 @@ void main() {
     expect(state.activeText, contains('Accessibility'));
   });
 
-  testWidgets('both switches start off, need a confirmation, and work together', (
+  testWidgets(
+    'both switches start off, need a confirmation, and work together',
+    (tester) async {
+      await pumpPage(tester);
+      expect(find.byKey(const Key('fasttap-pair')), findsNothing);
+      expect(find.text('Taps now use: Accessibility'), findsOneWidget);
+      for (final m in FastTapMethod.values) {
+        expect(tile(tester, m).value, isFalse);
+        await tester.tap(find.byKey(Key('fasttap-${m.wire}')));
+        await tester.pumpAndSettle();
+        expect(on, isNot(contains(m.wire)));
+        await tester.tap(find.byKey(const Key('fasttap-confirm')));
+        await tester.pumpAndSettle();
+        expect(on, contains(m.wire));
+      }
+      for (final m in FastTapMethod.values) {
+        expect(tile(tester, m).value, isTrue);
+      }
+      // Not connected yet: accessibility still taps.
+      expect(find.text('Taps now use: Accessibility'), findsOneWidget);
+    },
+  );
+
+  test('paired but not connected says so; unknown paired reads as false', () {
+    final paired = FastTapState.fromMap(const {
+      'methods': {
+        'wirelessAdb': {'enabled': true, 'status': 'not_connected'},
+      },
+      'paired': true,
+    });
+    expect(
+      paired.statusOf(FastTapMethod.wirelessAdb),
+      startsWith('Paired, not connected'),
+    );
+    expect(FastTapState.fromMap(const {'paired': 'yes'}).paired, isFalse);
+  });
+
+  testWidgets('status shows Connected by itself once the link comes up', (
     tester,
   ) async {
+    on = {'wirelessAdb'};
     await pumpPage(tester);
+    expect(find.textContaining('Not connected'), findsOneWidget);
+    expect(find.text('3. Pair this phone (first time only)'), findsOneWidget);
+
+    // Pairing finished in the background (notification), no tap on the page.
+    paired = true;
+    linkStatus = {'wirelessAdb': 'ready'};
+    await tester.pump(FastTapPage.refreshEvery);
+    await tester.pumpAndSettle();
+
+    expect(find.textContaining('Connected'), findsOneWidget);
+    expect(find.text('Taps now use: Wireless ADB tap'), findsOneWidget);
+    // All on and connected: the setup card goes away.
     expect(find.byKey(const Key('fasttap-pair')), findsNothing);
-    expect(find.text('Taps now use: Accessibility'), findsOneWidget);
-    for (final m in FastTapMethod.values) {
-      expect(tile(tester, m).value, isFalse);
-      await tester.tap(find.byKey(Key('fasttap-${m.wire}')));
-      await tester.pumpAndSettle();
-      expect(on, isNot(contains(m.wire)));
-      await tester.tap(find.byKey(const Key('fasttap-confirm')));
-      await tester.pumpAndSettle();
-      expect(on, contains(m.wire));
-    }
-    for (final m in FastTapMethod.values) {
-      expect(tile(tester, m).value, isTrue);
-    }
-    // Not connected yet: accessibility still taps.
-    expect(find.text('Taps now use: Accessibility'), findsOneWidget);
+  });
+
+  testWidgets('paired step shows done while not connected', (tester) async {
+    on = {'builtInHelper'};
+    paired = true;
+    await pumpPage(tester);
+    expect(find.text('3. Paired'), findsOneWidget);
+    expect(find.textContaining('Paired, not connected'), findsOneWidget);
   });
 
   testWidgets('setup buttons open the right phone screens', (tester) async {

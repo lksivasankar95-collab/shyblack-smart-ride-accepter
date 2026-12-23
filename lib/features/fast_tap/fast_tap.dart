@@ -26,6 +26,7 @@ class FastTapState {
     this.enabled = const {},
     this.statuses = const {},
     this.active,
+    this.paired = false,
     this.automatic = true,
     this.developerOptions,
     this.wirelessDebugging,
@@ -52,6 +53,7 @@ class FastTapState {
       active: FastTapMethod.values
           .where((m) => m.wire == map['active'])
           .firstOrNull,
+      paired: map['paired'] == true,
       automatic: map['automatic'] != false,
       developerOptions: map['developerOptions'] as bool?,
       wirelessDebugging: map['wirelessDebugging'] as bool?,
@@ -67,6 +69,9 @@ class FastTapState {
 
   /// The connected method the next tap would use; null means accessibility.
   final FastTapMethod? active;
+
+  /// True once Wireless debugging has accepted ShyBlack on this phone.
+  final bool paired;
 
   /// False when Action providers is set to manual only or accessibility only.
   final bool automatic;
@@ -89,6 +94,8 @@ class FastTapState {
           'ready' => 'Connected',
           'connecting' => 'Connecting…',
           'pairing_failed' => 'Pairing failed',
+          _ when paired =>
+            'Paired, not connected: turn on Wireless debugging, then press Connect',
           _ => 'Not connected',
         };
 
@@ -111,9 +118,7 @@ class FastTapBridge {
   Future<FastTapState> getState() async {
     try {
       final map = await _channel.invokeMapMethod<dynamic, dynamic>('getState');
-      return map == null
-          ? FastTapState.unavailable
-          : FastTapState.fromMap(map);
+      return map == null ? FastTapState.unavailable : FastTapState.fromMap(map);
     } on MissingPluginException {
       return FastTapState.unavailable;
     } on PlatformException {

@@ -114,6 +114,7 @@ class FastTapChannel(private val context: Context) {
             it.wireName to mapOf("enabled" to FastTap.isEnabled(context, it), "status" to FastTap.status(it).wire)
         },
         "active" to FastTap.readyMethods().firstOrNull()?.wireName,
+        "paired" to FastTap.isPaired(context),
         "automatic" to (store.actionProviderPreference() == ActionProviderPreference.AUTOMATIC),
         "developerOptions" to developerOptionsOn(),
         "wirelessDebugging" to wirelessDebuggingOn(),

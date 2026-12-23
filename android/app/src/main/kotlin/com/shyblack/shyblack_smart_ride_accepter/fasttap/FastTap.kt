@@ -27,6 +27,7 @@ object FastTap {
     private const val KEY_ENABLED = "enabled_"
     private const val KEY_PORT = "helper_port"
     private const val KEY_TOKEN = "helper_token"
+    private const val KEY_PAIRED = "paired"
     private const val CHECK_S = 15L
     private const val RETRY_MS = 60_000L
 
@@ -58,6 +59,13 @@ object FastTap {
         method in ORDER && prefs(context).getBoolean(KEY_ENABLED + method.wireName, false)
 
     fun status(method: ActionProvider): Status = statuses[method] ?: Status.OFF
+
+    /** True once this phone's Wireless debugging accepted ShyBlack (pairing or a connection worked). */
+    fun isPaired(context: Context): Boolean = prefs(context).getBoolean(KEY_PAIRED, false)
+
+    private fun markPaired(app: Context) {
+        if (!isPaired(app)) prefs(app).edit().putBoolean(KEY_PAIRED, true).apply()
+    }
 
     fun isReady(method: ActionProvider): Boolean = status(method) == Status.READY
 
@@ -94,6 +102,7 @@ object FastTap {
         linkThread.execute {
             val paired = attempt("pair") { open(app).pairWithCode(app, code) }
             if (paired) {
+                markPaired(app)
                 lastAttemptAt = 0L
                 check(app)
             } else {
@@ -157,6 +166,7 @@ object FastTap {
         lastAttemptAt = now
         down.forEach { set(app, it, Status.CONNECTING) }
         val linked = attempt("connect") { open(app).connectLocal(app) }
+        if (linked) markPaired(app)
         for (method in down) {
             val up = linked && (method == ActionProvider.WIRELESS_ADB || attempt("helper-start") { startHelper(app) })
             set(app, method, if (up) Status.READY else Status.NOT_CONNECTED)
