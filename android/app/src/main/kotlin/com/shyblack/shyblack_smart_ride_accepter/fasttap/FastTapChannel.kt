@@ -33,7 +33,7 @@ class FastTapChannel(private val context: Context) {
                         !ComplianceGate.PLATFORM_ACCEPTANCE_AUTHORIZED -> "Real taps are disabled in this build"
                         !EntitlementGate.isValid(context) -> "Fast tap is for Premium members only"
                         store.actionProviderPreference() == ActionProviderPreference.MANUAL_ONLY ->
-                            "Manual only is on. Change it in Settings, Action providers first"
+                            "Manual only is on. Choose Automatic under How ShyBlack taps first"
                         else -> null
                     }
                     if (problem != null) {

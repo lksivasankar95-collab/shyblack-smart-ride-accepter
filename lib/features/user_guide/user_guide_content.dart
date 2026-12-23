@@ -190,8 +190,8 @@ const userGuide = <GuideSection>[
       GuideEntry(
         title: 'Minimum fare',
         what:
-            'Offers below this amount are ignored. Default ₹50. Any rupee '
-            'amount works, decimals too (for example 149.50).',
+            'Offers below this amount are ignored. Default ₹50. Enter ₹30 to '
+            '₹5,000, decimals too (for example 149.50).',
         when:
             'Set it to the lowest fare you are happy to take. Example: '
             'minimum ₹150 → a ₹140 offer is ignored, a ₹150 or ₹600 offer passes.',
@@ -201,7 +201,9 @@ const userGuide = <GuideSection>[
         title: 'Pickup distance',
         what:
             'The farthest you are willing to drive to the customer. Offers '
-            'with a longer pickup are rejected. Default 2 km, up to 50 km.',
+            'with a longer pickup are rejected. Default 2 km; enter 0 to 10 km '
+            '(decimals too, for example 0.5). 0 km accepts only offers whose '
+            'pickup is 0 km away.',
         when:
             'Example: 2 km → an offer 1.5 km away passes, 2.6 km away is '
             'rejected. If the pickup distance cannot be read, the offer is '
@@ -213,7 +215,7 @@ const userGuide = <GuideSection>[
         what:
             'Give one app its own minimum fare and pickup limit (for example '
             'a higher minimum on Uber). Leave a box empty to use your main '
-            'setting. Pickup can be 0.1 to 50 km.',
+            'setting. Fare ₹30 to ₹5,000, pickup 0 to 10 km.',
         where: 'Settings → Rules per platform.',
       ),
       GuideEntry(
@@ -253,7 +255,8 @@ const userGuide = <GuideSection>[
         title: 'Accept delay',
         what:
             'A wait, 0 to 1000 milliseconds, before the Accept tap. 0 means '
-            'tap immediately (fastest).',
+            'tap immediately (fastest). It is at most 1 second, so it cannot '
+            'make an offer expire.',
         when:
             'Keep 0 for speed. Raise it only if a ride app refuses taps that '
             'come too fast. Shown only while automatic acceptance is on.',
@@ -269,19 +272,27 @@ const userGuide = <GuideSection>[
             'Multi-clicker pause.',
       ),
       GuideEntry(
-        title: 'Fast tap (Premium)',
+        title: 'Tap method & Fast tap (Premium)',
         what:
-            'Two more ways to send the accept tap, each with its own switch: '
-            'the built-in fast tap helper, and Wireless ADB tap. No other app '
-            'is needed. You can turn on both. Each offer gets one tap: by the '
-            'helper if it is connected, else Wireless ADB, else accessibility.',
+            'One screen for how ShyBlack sends the accept tap. Fast tap adds '
+            'two ways besides accessibility: the built-in fast tap helper and '
+            'Wireless ADB tap. No other app is needed. The switch in Settings '
+            'turns both on or off; the page has one switch for each. Each '
+            'offer gets one tap: by the helper if it is connected, else '
+            'Wireless ADB, else accessibility. The page shows "Connected" or '
+            '"Paired" by itself once pairing is done. Below it, "How ShyBlack '
+            'taps" chooses Automatic, Accessibility only or Manual only; Fast '
+            'tap is used only with Automatic.',
         when:
             'If accessibility taps do not work in your ride app. It needs '
-            'Developer options and Wireless debugging; the page has buttons '
-            'that open the right screens. Some banking apps may not open '
-            'meanwhile, and ride apps may restrict or block your account for '
-            'automation.',
-        where: 'Settings → Fast tap (Premium).',
+            'Developer options and Wireless debugging, and Wireless debugging '
+            'works only on Wi-Fi: on mobile data it turns off and taps go '
+            'back to accessibility. The page has buttons that open the right '
+            'screens. Some banking apps may not open meanwhile, and ride apps '
+            'may restrict or block your account for automation.',
+        where:
+            'Settings → Detection & safety → Tap method & Fast tap (switch, '
+            'or tap the text for the page).',
       ),
       GuideEntry(
         title: 'Auto reject (Premium)',
@@ -292,7 +303,9 @@ const userGuide = <GuideSection>[
         when:
             'Use only if you want bad offers cleared quickly. Rejecting many '
             'offers can affect your standing on some platforms.',
-        where: 'Settings → Auto reject (Premium).',
+        where:
+            'Settings → Detection & safety → Auto reject (switch, or tap the '
+            'text for the page).',
       ),
       GuideEntry(
         title: 'Multi-clicker',
@@ -308,12 +321,13 @@ const userGuide = <GuideSection>[
         where: 'Settings → Multi-clicker.',
       ),
       GuideEntry(
-        title: 'Action providers',
+        title: 'How ShyBlack taps (Action providers)',
         what:
-            'Shows how ShyBlack taps on this phone. Automatic uses Android '
-            'accessibility; manual only never taps.',
+            'Shows how ShyBlack taps on this phone. Automatic uses a connected '
+            'Fast tap method, else Android accessibility; manual only never '
+            'taps.',
         when: 'Useful for support, or to stop all automatic taps.',
-        where: 'Settings → Action providers.',
+        where: 'Settings → Tap method & Fast tap → How ShyBlack taps.',
       ),
     ],
   ),
@@ -589,8 +603,11 @@ const userGuide = <GuideSection>[
         title: 'Tapped but no ride (Uber / Ola)',
         what:
             'Uber and Ola sometimes ignore automatic taps or give the ride to '
-            'another driver. History will show "Result unknown". Accept those '
-            'offers yourself when you see the alert.',
+            'another driver. History will show "Result unknown". After 3 Uber '
+            'taps that Uber leaves on screen, ShyBlack stops tapping Uber by '
+            'that method. Fast tap may help, but only while Wireless debugging '
+            'is connected (Wi-Fi). Accept those offers yourself when you see '
+            'the alert.',
       ),
       GuideEntry(
         title: 'ShyBlack stops after a while',

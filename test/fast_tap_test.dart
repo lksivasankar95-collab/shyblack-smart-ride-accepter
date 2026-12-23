@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shyblack_smart_ride_accepter/features/action_capabilities/action_capabilities.dart';
 import 'package:shyblack_smart_ride_accepter/features/fast_tap/fast_tap.dart';
 import 'package:shyblack_smart_ride_accepter/features/fast_tap/fast_tap_page.dart';
 
@@ -9,6 +10,9 @@ import 'package:shyblack_smart_ride_accepter/features/fast_tap/fast_tap_page.dar
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   const channel = MethodChannel('com.shyblack.ride/fasttap');
+  // Since 1.0.51 the same screen shows "How ShyBlack taps" (action providers).
+  const control = MethodChannel('com.shyblack.ride/control');
+  late List<MethodCall> controlCalls;
   final messenger =
       TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
 
@@ -17,6 +21,7 @@ void main() {
   late bool premium;
   late Map<String, String> linkStatus;
   late bool paired;
+  late bool? wirelessDebugging;
 
   setUp(() {
     calls = [];
@@ -24,6 +29,30 @@ void main() {
     premium = true;
     linkStatus = {};
     paired = false;
+    wirelessDebugging = null;
+    controlCalls = [];
+    messenger.setMockMethodCallHandler(control, (call) async {
+      controlCalls.add(call);
+      if (call.method == 'getActionCapabilities') {
+        return {
+          'androidRelease': '15',
+          'sdkInt': 35,
+          'preference': 'automatic',
+          'activeProvider': 'accessibility',
+          'activeReason': 'automatic_accessibility',
+          'providers': [
+            {
+              'provider': 'accessibility',
+              'status': 'SUPPORTED',
+              'reason': 'accessibility_gesture_available',
+            },
+          ],
+          'lastSelection': {'provider': null, 'reason': null, 'at': null},
+          'platforms': <Object?>[],
+        };
+      }
+      return (call.arguments as Map?)?['preference'];
+    });
     messenger.setMockMethodCallHandler(channel, (call) async {
       calls.add(call);
       if (call.method == 'setEnabled') {
@@ -48,7 +77,7 @@ void main() {
         'paired': paired,
         'automatic': true,
         'developerOptions': false,
-        'wirelessDebugging': null,
+        'wirelessDebugging': wirelessDebugging,
         'premium': premium,
         'supported': true,
         'complianceAuthorized': true,
@@ -56,14 +85,22 @@ void main() {
     });
   });
 
-  tearDown(() => messenger.setMockMethodCallHandler(channel, null));
+  tearDown(() {
+    messenger.setMockMethodCallHandler(channel, null);
+    messenger.setMockMethodCallHandler(control, null);
+  });
 
   Future<void> pumpPage(WidgetTester tester) async {
     tester.view.physicalSize = const Size(1080, 6000);
     tester.view.devicePixelRatio = 2;
     addTearDown(tester.view.reset);
     await tester.pumpWidget(
-      const ProviderScope(child: MaterialApp(home: FastTapPage())),
+      ProviderScope(
+        overrides: [
+          actionDiagnosticsSinkProvider.overrideWithValue((_) async {}),
+        ],
+        child: const MaterialApp(home: FastTapPage()),
+      ),
     );
     await tester.pumpAndSettle();
   }
@@ -141,6 +178,87 @@ void main() {
     await pumpPage(tester);
     expect(find.text('3. Paired'), findsOneWidget);
     expect(find.textContaining('Paired, not connected'), findsOneWidget);
+  });
+
+  testWidgets('one screen: Fast tap and How ShyBlack taps together', (
+    tester,
+  ) async {
+    await pumpPage(tester);
+    expect(find.text('Tap method & Fast tap'), findsWidgets);
+    expect(find.text('How ShyBlack taps'), findsOneWidget);
+    await tester.ensureVisible(find.byKey(const ValueKey('pref-manualOnly')));
+    await tester.tap(find.byKey(const ValueKey('pref-manualOnly')));
+    await tester.pumpAndSettle();
+    expect(
+      controlCalls
+          .where((c) => c.method == 'setActionProviderPreference')
+          .single
+          .arguments,
+      {'preference': 'manualOnly'},
+    );
+  });
+
+  testWidgets('Wireless debugging off (no Wi-Fi) is said plainly', (
+    tester,
+  ) async {
+    on = {'wirelessAdb'};
+    wirelessDebugging = false;
+    await pumpPage(tester);
+    expect(find.textContaining('Wireless debugging is off'), findsOneWidget);
+  });
+
+  test('summary for the Settings switch', () {
+    FastTapState state(Map<String, Object?> extra) => FastTapState.fromMap({
+      'premium': true,
+      'supported': true,
+      'complianceAuthorized': true,
+      ...extra,
+    });
+    expect(state({}).summary, 'Faster accept taps over Wireless debugging');
+    expect(FastTapState.fromMap(const {}).summary, 'Premium members only');
+    final adbOn = {
+      'methods': {
+        'wirelessAdb': {'enabled': true, 'status': 'ready'},
+      },
+    };
+    expect(
+      state({...adbOn, 'active': 'wirelessAdb'}).summary,
+      'On · connected: Wireless ADB tap',
+    );
+    expect(
+      state({...adbOn, 'wirelessDebugging': false}).summary,
+      startsWith('On · Wireless debugging is off'),
+    );
+    expect(
+      state({...adbOn, 'automatic': false}).summary,
+      'On · not used: choose Automatic in Tap method',
+    );
+    expect(FastTapState.unavailable.summary, 'Not available on this device');
+  });
+
+  testWidgets('Settings switch turns both methods on (confirmed) and off', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          actionDiagnosticsSinkProvider.overrideWithValue((_) async {}),
+        ],
+        child: const MaterialApp(home: Scaffold(body: FastTapSwitchRow())),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Tap method & Fast tap (Premium)'), findsOneWidget);
+    await tester.tap(find.byKey(const Key('settings-fasttap-switch')));
+    await tester.pumpAndSettle();
+    expect(on, isEmpty);
+    await tester.tap(find.byKey(const Key('fasttap-confirm')));
+    await tester.pumpAndSettle();
+    expect(on, {'builtInHelper', 'wirelessAdb'});
+    expect(find.textContaining('On · not connected'), findsOneWidget);
+    await tester.tap(find.byKey(const Key('settings-fasttap-switch')));
+    await tester.pumpAndSettle();
+    expect(on, isEmpty);
   });
 
   testWidgets('setup buttons open the right phone screens', (tester) async {

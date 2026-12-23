@@ -50,8 +50,9 @@ void main() {
       expect(AppSettings.isValidPickupDistance(50), isTrue);
     });
 
-    test('rejects empty, zero, negative, non-finite and oversized values', () {
-      expect(AppSettings.isValidPickupDistance(0), isFalse);
+    test('rejects negative, non-finite and oversized values; 0 km is valid', () {
+      // 1.0.51 (owner: pickup 0–10 km): 0 km is a real limit.
+      expect(AppSettings.isValidPickupDistance(0), isTrue);
       expect(AppSettings.isValidPickupDistance(-1), isFalse);
       expect(AppSettings.isValidPickupDistance(double.nan), isFalse);
       expect(AppSettings.isValidPickupDistance(double.infinity), isFalse);

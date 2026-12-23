@@ -155,10 +155,20 @@ void main() {
     test('falls back to 2 km for an invalid stored value', () async {
       await database.insert('settings', {
         'key': 'max_pickup_distance_km',
-        'value': '0',
+        'value': '-1',
       });
       final settings = await settingsRepository.load();
       expect(settings.maxPickupDistanceKm, 2);
+    });
+
+    // 1.0.51 (owner: pickup 0–10 km): 0 km is a real saved limit.
+    test('keeps a stored 0 km pickup limit', () async {
+      await database.insert('settings', {
+        'key': 'max_pickup_distance_km',
+        'value': '0',
+      });
+      final settings = await settingsRepository.load();
+      expect(settings.maxPickupDistanceKm, 0);
     });
 
     test('saves and reloads fare and platform selection', () async {

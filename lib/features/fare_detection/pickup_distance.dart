@@ -104,7 +104,8 @@ class PickupDistance {
 
   static bool exceedsLimit(double? distanceKm, double? maxKm) {
     if (distanceKm == null || maxKm == null) return false;
-    if (!distanceKm.isFinite || !maxKm.isFinite || maxKm <= 0) return false;
+    // 0 km is a real limit (1.0.51), not "no limit".
+    if (!distanceKm.isFinite || !maxKm.isFinite || maxKm < 0) return false;
     return distanceKm > maxKm;
   }
 

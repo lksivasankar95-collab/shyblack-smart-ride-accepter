@@ -13,7 +13,6 @@ class ActionCapabilitiesPage extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final async = ref.watch(actionCapabilitiesProvider);
     return Scaffold(
       appBar: AppBar(title: const Text('Action providers')),
       body: SafeArea(
@@ -32,20 +31,31 @@ class ActionCapabilitiesPage extends ConsumerWidget {
                     'How ShyBlack may tap an accept control, and what this phone actually supports.',
               ),
               const SizedBox(height: 16),
-              async.when(
-                loading: () => const Padding(
-                  padding: EdgeInsets.all(24),
-                  child: Center(child: CircularProgressIndicator()),
-                ),
-                error: (e, _) => Text('Unavailable: $e'),
-                data: (caps) => _Body(caps: caps),
-              ),
+              const ActionProvidersSection(),
             ],
           ),
         ),
       ),
     );
   }
+}
+
+/// The provider choice, capabilities and platforms. Shown on its own page and,
+/// since 1.0.51, inside Settings → Tap method & Fast tap (one screen).
+class ActionProvidersSection extends ConsumerWidget {
+  const ActionProvidersSection({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) => ref
+      .watch(actionCapabilitiesProvider)
+      .when(
+        loading: () => const Padding(
+          padding: EdgeInsets.all(24),
+          child: Center(child: CircularProgressIndicator()),
+        ),
+        error: (e, _) => Text('Unavailable: $e'),
+        data: (caps) => _Body(caps: caps),
+      );
 }
 
 class _Body extends ConsumerWidget {
@@ -149,7 +159,7 @@ class _Body extends ConsumerWidget {
         ),
         const SizedBox(height: 8),
         const Text(
-          'Automatic uses a fast tap method you turned on in Settings → Fast tap (Premium) while it is '
+          'Automatic uses a Fast tap method you turned on while it is '
           'connected, and the accessibility gesture the rest of the time. '
           'A tap being sent is never shown as an accepted ride; only the ride app\'s own confirmation '
           'screen counts.',

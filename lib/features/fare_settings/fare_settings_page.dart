@@ -43,7 +43,7 @@ class _FareForm extends ConsumerStatefulWidget {
 }
 
 class _FareFormState extends ConsumerState<_FareForm> {
-  static const _presets = <double>[30, 50, 75, 80, 100, 150];
+  static const _presets = <double>[30, 50, 100, 200, 500, 1000, 5000];
 
   final _formKey = GlobalKey<FormState>();
   late final TextEditingController _controller;
@@ -91,10 +91,7 @@ class _FareFormState extends ConsumerState<_FareForm> {
     if (text.isEmpty) return 'Enter a minimum fare.';
     final parsed = _parse(text);
     if (parsed == null) return 'Use a valid rupee amount (up to 2 decimals).';
-    if (parsed > 100000) {
-      return 'Fare looks too high. Enter an amount below ₹1,00,000.';
-    }
-    return null;
+    return AppSettings.minimumFareInputError(parsed);
   }
 
   Future<void> _apply() async {
@@ -184,7 +181,7 @@ class _FareFormState extends ConsumerState<_FareForm> {
                 ),
                 const SizedBox(height: 4),
                 const Text(
-                  'Enter any positive rupee amount. Decimals are supported.',
+                  'Enter ₹30 to ₹5,000. Decimals are supported.',
                   style: TextStyle(
                     fontSize: 11.5,
                     color: AppColors.textMuted,

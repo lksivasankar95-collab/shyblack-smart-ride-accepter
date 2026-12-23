@@ -7,7 +7,6 @@ import '../../core/theme/app_colors.dart';
 import '../../core/widgets/shy_widgets.dart';
 import '../admin/admin_users_page.dart';
 import '../auth/account_card.dart';
-import '../action_capabilities/action_capabilities_page.dart';
 import '../background_reliability/background_reliability_page.dart';
 import '../auto_reject/auto_reject_page.dart';
 import '../fast_tap/fast_tap_page.dart';
@@ -235,22 +234,6 @@ class SettingsPage extends ConsumerWidget {
                       color: AppColors.border,
                     ),
                     _NavTile(
-                      icon: Icons.verified_user_outlined,
-                      title: 'Action providers',
-                      subtitle:
-                          'How ShyBlack taps on this phone; manual-only mode',
-                      onTap: () => Navigator.of(context).push(
-                        MaterialPageRoute<void>(
-                          builder: (_) => const ActionCapabilitiesPage(),
-                        ),
-                      ),
-                    ),
-                    const Divider(
-                      height: 1,
-                      indent: 62,
-                      color: AppColors.border,
-                    ),
-                    _NavTile(
                       icon: Icons.touch_app_outlined,
                       title: 'Multi-clicker',
                       subtitle:
@@ -258,33 +241,6 @@ class SettingsPage extends ConsumerWidget {
                       onTap: () => Navigator.of(context).push(
                         MaterialPageRoute<void>(
                           builder: (_) => const MultiClickerPage(),
-                        ),
-                      ),
-                    ),
-                    _NavTile(
-                      icon: Icons.bolt_outlined,
-                      title: 'Fast tap (Premium)',
-                      subtitle:
-                          'Fast tap helper and Wireless ADB, each with its own switch',
-                      onTap: () => Navigator.of(context).push(
-                        MaterialPageRoute<void>(
-                          builder: (_) => const FastTapPage(),
-                        ),
-                      ),
-                    ),
-                    const Divider(
-                      height: 1,
-                      indent: 62,
-                      color: AppColors.border,
-                    ),
-                    _NavTile(
-                      icon: Icons.block_outlined,
-                      title: 'Auto reject (Premium)',
-                      subtitle:
-                          'Reject offers that fail your fare or pickup filters',
-                      onTap: () => Navigator.of(context).push(
-                        MaterialPageRoute<void>(
-                          builder: (_) => const AutoRejectPage(),
                         ),
                       ),
                     ),
@@ -461,6 +417,21 @@ class SettingsPage extends ConsumerWidget {
                     ),
                     if (settings.automaticAcceptanceEnabled)
                       const AcceptDelayTile(key: Key('accept-delay-tile')),
+                    // 1.0.51 (owner): single on/off features get their own
+                    // switch here, like automatic acceptance; tap the text
+                    // for details. Premium gating is unchanged.
+                    const Divider(
+                      height: 1,
+                      indent: 62,
+                      color: AppColors.border,
+                    ),
+                    const FastTapSwitchRow(),
+                    const Divider(
+                      height: 1,
+                      indent: 62,
+                      color: AppColors.border,
+                    ),
+                    const AutoRejectSwitchRow(),
                   ],
                 ),
               ),

@@ -42,7 +42,7 @@ class _PickupDistanceForm extends ConsumerStatefulWidget {
 }
 
 class _PickupDistanceFormState extends ConsumerState<_PickupDistanceForm> {
-  static const _presets = <double>[1, 2, 3, 5, 10];
+  static const _presets = <double>[0.5, 1, 2, 3, 5, 10];
 
   final _formKey = GlobalKey<FormState>();
   late final TextEditingController _controller;
@@ -74,17 +74,20 @@ class _PickupDistanceFormState extends ConsumerState<_PickupDistanceForm> {
     super.dispose();
   }
 
+  /// 2 → "2", 0.5 → "0.5", 1.25 → "1.25".
   String _formatDistance(double km) {
-    return km == km.roundToDouble()
-        ? km.toStringAsFixed(0)
-        : km.toStringAsFixed(2);
+    if (km == km.roundToDouble()) return km.toStringAsFixed(0);
+    return km
+        .toStringAsFixed(2)
+        .replaceFirst(RegExp(r'0+$'), '')
+        .replaceFirst(RegExp(r'\.$'), '');
   }
 
   double? _parse(String value) {
     final cleaned = value.trim().replaceAll(',', '.');
     if (!RegExp(r'^\d+(\.\d{1,2})?$').hasMatch(cleaned)) return null;
     final parsed = double.tryParse(cleaned);
-    if (parsed == null || !parsed.isFinite || parsed <= 0) return null;
+    if (parsed == null || !parsed.isFinite || parsed < 0) return null;
     return parsed;
   }
 
@@ -99,12 +102,7 @@ class _PickupDistanceFormState extends ConsumerState<_PickupDistanceForm> {
     if (parsed == null || !parsed.isFinite) {
       return 'Use a valid distance in kilometres (up to 2 decimals).';
     }
-    if (parsed <= 0) return 'Pickup distance must be greater than 0 km.';
-    if (parsed > AppSettings.maxPickupDistanceLimitKm) {
-      return 'Pickup distance cannot exceed '
-          '${AppSettings.maxPickupDistanceLimitKm.toStringAsFixed(0)} km.';
-    }
-    return null;
+    return AppSettings.pickupInputError(parsed);
   }
 
   Future<void> _apply() async {
@@ -195,7 +193,8 @@ class _PickupDistanceFormState extends ConsumerState<_PickupDistanceForm> {
                 ),
                 const SizedBox(height: 4),
                 const Text(
-                  'Enter any positive distance in kilometres. Decimals are supported.',
+                  'Enter 0 to 10 km. Decimals are supported. 0 km accepts only offers '
+                  'whose pickup is 0 km away.',
                   style: TextStyle(
                     fontSize: 11.5,
                     color: AppColors.textMuted,
@@ -233,11 +232,11 @@ class _PickupDistanceFormState extends ConsumerState<_PickupDistanceForm> {
                   children: [
                     for (final preset in _presets)
                       ChoiceChip(
-                        label: Text('${preset.toStringAsFixed(0)} km'),
+                        label: Text('${_formatDistance(preset)} km'),
                         selected: _parse(_controller.text) == preset,
                         onSelected: (_) {
                           setState(() {
-                            _controller.text = preset.toStringAsFixed(0);
+                            _controller.text = _formatDistance(preset);
                           });
                         },
                         selectedColor: AppColors.neon.withValues(alpha: 0.16),

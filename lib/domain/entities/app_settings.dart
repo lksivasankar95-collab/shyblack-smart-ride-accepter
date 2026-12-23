@@ -22,10 +22,35 @@ class AppSettings {
 
   static const double defaultMaxPickupDistanceKm = 2;
 
+  /// Storage bound (older versions allowed up to 50 km; such values keep
+  /// working). New input is limited to [pickupInputMinKm]–[pickupInputMaxKm].
   static const double maxPickupDistanceLimitKm = 50;
 
+  /// Owner request 2026-12-23 (1.0.51): pickup range 0 to 10 km. 0 km means
+  /// only offers with a 0 km pickup pass.
+  static const double pickupInputMinKm = 0;
+  static const double pickupInputMaxKm = 10;
+
+  /// Owner request 2026-12-23 (1.0.51): minimum fare range ₹30 to ₹5,000.
+  static const double minimumFareInputMin = 30;
+  static const double minimumFareInputMax = 5000;
+
   static bool isValidPickupDistance(double value) =>
-      value.isFinite && value > 0 && value <= maxPickupDistanceLimitKm;
+      value.isFinite && value >= 0 && value <= maxPickupDistanceLimitKm;
+
+  /// Null when [km] may be entered, else the message to show.
+  static String? pickupInputError(double km) =>
+      !km.isFinite || km < pickupInputMinKm || km > pickupInputMaxKm
+      ? 'Enter 0 to 10 km.'
+      : null;
+
+  /// Null when [rupees] may be entered, else the message to show.
+  static String? minimumFareInputError(double rupees) =>
+      !rupees.isFinite ||
+          rupees < minimumFareInputMin ||
+          rupees > minimumFareInputMax
+      ? 'Enter ₹30 to ₹5,000.'
+      : null;
 
   static const Set<String> defaultSecurePackages = {
     'com.google.android.apps.nbu.paisa.user',

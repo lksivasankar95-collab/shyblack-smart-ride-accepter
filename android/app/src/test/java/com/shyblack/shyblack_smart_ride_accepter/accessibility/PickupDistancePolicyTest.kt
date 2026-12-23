@@ -61,6 +61,13 @@ class PickupDistancePolicyTest {
     }
 
     @Test
+    fun `a 0 km limit rejects every pickup farther than 0 km`() {
+        assertTrue(PickupDistancePolicy.exceedsLimit(0.1, 0.0))
+        assertTrue(PickupDistancePolicy.exceedsLimit(3.0, 0.0))
+        assertFalse(PickupDistancePolicy.exceedsLimit(0.0, 0.0))
+    }
+
+    @Test
     fun `missing distance does not trigger a distance rejection`() {
         assertNull(PickupDistancePolicy.fromText("New ride request\nFare 100"))
         assertFalse(PickupDistancePolicy.exceedsLimit(null, 2.0))

@@ -56,6 +56,48 @@ void main() {
     await tester.pump();
   }
 
+  Future<void> pumpRow(WidgetTester tester) async {
+    await tester.pumpWidget(
+      const ProviderScope(
+        child: MaterialApp(home: Scaffold(body: AutoRejectSwitchRow())),
+      ),
+    );
+    await tester.pumpAndSettle();
+  }
+
+  Switch rowSwitch(WidgetTester tester) => tester.widget<Switch>(
+    find.byKey(const Key('settings-autoreject-switch')),
+  );
+
+  testWidgets('Settings switch: on needs the confirmation, off is direct', (
+    tester,
+  ) async {
+    await pumpRow(tester);
+    expect(find.text('Auto reject (Premium)'), findsOneWidget);
+    expect(rowSwitch(tester).value, isFalse);
+    await tester.tap(find.byKey(const Key('settings-autoreject-switch')));
+    await tester.pumpAndSettle();
+    expect(find.text('Turn on auto reject?'), findsOneWidget);
+    expect(enabled, isFalse);
+    await tester.tap(find.byKey(const Key('autoreject-confirm')));
+    await tester.pumpAndSettle();
+    expect(enabled, isTrue);
+    expect(rowSwitch(tester).value, isTrue);
+    await tester.tap(find.byKey(const Key('settings-autoreject-switch')));
+    await tester.pumpAndSettle();
+    expect(find.text('Turn on auto reject?'), findsNothing);
+    expect(enabled, isFalse);
+  });
+
+  testWidgets('Settings switch: without Premium it cannot be turned on', (
+    tester,
+  ) async {
+    premium = false;
+    await pumpRow(tester);
+    expect(find.text('Premium members only'), findsOneWidget);
+    expect(rowSwitch(tester).onChanged, isNull);
+  });
+
   test('state parsing and result text', () {
     final state = AutoRejectState.fromMap({
       'enabled': true,

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/theme/app_colors.dart';
+import '../../core/widgets/settings_switch_row.dart';
 import '../../core/widgets/shy_widgets.dart';
 import 'auto_reject.dart';
 
@@ -17,7 +18,6 @@ class AutoRejectPage extends ConsumerStatefulWidget {
 class _AutoRejectPageState extends ConsumerState<AutoRejectPage> {
   bool _busy = false;
 
-  AutoRejectBridge get _bridge => ref.read(autoRejectBridgeProvider);
 
   void _show(String message) {
     if (!mounted) return;
@@ -26,53 +26,14 @@ class _AutoRejectPageState extends ConsumerState<AutoRejectPage> {
       ..showSnackBar(SnackBar(content: Text(message)));
   }
 
-  Future<void> _set(bool enabled) async {
+  Future<void> _toggle(bool enable) async {
     setState(() => _busy = true);
-    final result = await _bridge.setEnabled(enabled);
+    final result = await changeAutoReject(context, ref, enable);
     if (!mounted) return;
     setState(() => _busy = false);
-    ref.invalidate(autoRejectStateProvider);
-    _show(result.error ?? (enabled ? 'Auto reject on' : 'Auto reject off'));
-  }
-
-  Future<void> _toggle(bool enable) async {
-    if (!enable) {
-      await _set(false);
-      return;
+    if (result != null) {
+      _show(result.error ?? (enable ? 'Auto reject on' : 'Auto reject off'));
     }
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        backgroundColor: AppColors.cardElevated,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(20),
-          side: const BorderSide(color: AppColors.border),
-        ),
-        title: const Text('Turn on auto reject?'),
-        content: const Text(
-          'While monitoring is running, ShyBlack will press the ride app\'s '
-          'own Reject, Decline or Skip button on offers that fail your '
-          'filters: a fare below your minimum, or a pickup farther than your '
-          'limit.\n\n'
-          'Offers it cannot read clearly are left alone. Rejecting many '
-          'offers can lower your acceptance rate in the ride app.',
-          style: TextStyle(color: AppColors.textSecondary, height: 1.4),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(dialogContext, false),
-            child: const Text('Cancel'),
-          ),
-          FilledButton(
-            key: const Key('autoreject-confirm'),
-            onPressed: () => Navigator.pop(dialogContext, true),
-            child: const Text('Turn on'),
-          ),
-        ],
-      ),
-    );
-    if (confirmed != true) return;
-    await _set(true);
   }
 
   @override
@@ -173,5 +134,110 @@ class _AutoRejectPageState extends ConsumerState<AutoRejectPage> {
         color: AppColors.info,
       ),
     ];
+  }
+}
+
+/// Turns auto reject on (after the driver confirms) or off. Used by this page
+/// and by the switch on the main Settings screen. Null = the driver cancelled.
+Future<AutoRejectResult?> changeAutoReject(
+  BuildContext context,
+  WidgetRef ref,
+  bool enable,
+) async {
+  if (enable) {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        backgroundColor: AppColors.cardElevated,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(20),
+          side: const BorderSide(color: AppColors.border),
+        ),
+        title: const Text('Turn on auto reject?'),
+        content: const Text(
+          'While monitoring is running, ShyBlack will press the ride app\'s '
+          'own Reject, Decline or Skip button on offers that fail your '
+          'filters: a fare below your minimum, or a pickup farther than your '
+          'limit.\n\n'
+          'Offers it cannot read clearly are left alone. Rejecting many '
+          'offers can lower your acceptance rate in the ride app.',
+          style: TextStyle(color: AppColors.textSecondary, height: 1.4),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            key: const Key('autoreject-confirm'),
+            onPressed: () => Navigator.pop(dialogContext, true),
+            child: const Text('Turn on'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true) return null;
+  }
+  final result = await ref.read(autoRejectBridgeProvider).setEnabled(enable);
+  ref.invalidate(autoRejectStateProvider);
+  return result;
+}
+
+/// Settings main screen: Auto reject (Premium) with its own switch.
+class AutoRejectSwitchRow extends ConsumerStatefulWidget {
+  const AutoRejectSwitchRow({super.key});
+
+  @override
+  ConsumerState<AutoRejectSwitchRow> createState() =>
+      _AutoRejectSwitchRowState();
+}
+
+class _AutoRejectSwitchRowState extends ConsumerState<AutoRejectSwitchRow> {
+  bool _busy = false;
+
+  Future<void> _toggle(bool enable) async {
+    setState(() => _busy = true);
+    final result = await changeAutoReject(context, ref, enable);
+    if (!mounted) return;
+    setState(() => _busy = false);
+    if (result == null) return;
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          content: Text(
+            result.error ?? (enable ? 'Auto reject on' : 'Auto reject off'),
+          ),
+        ),
+      );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final state = ref.watch(autoRejectStateProvider).value;
+    final enabled = state?.enabled ?? false;
+    final canTurnOn =
+        state != null && state.premium && state.complianceAuthorized;
+    return SettingsSwitchRow(
+      key: const Key('settings-autoreject'),
+      switchKey: const Key('settings-autoreject-switch'),
+      icon: Icons.block_outlined,
+      title: 'Auto reject (Premium)',
+      subtitle: state == null
+          ? 'Checking…'
+          : !state.complianceAuthorized
+          ? 'Real taps are disabled in this build'
+          : !state.premium && !enabled
+          ? 'Premium members only'
+          : enabled
+          ? 'On · rejects offers that fail your fare or pickup filters'
+          : 'Reject offers that fail your fare or pickup filters',
+      value: enabled,
+      // Turning off is always allowed, even after the subscription ends.
+      onChanged: !_busy && (enabled || canTurnOn) ? _toggle : null,
+      onOpen: () => Navigator.of(context)
+          .push(MaterialPageRoute<void>(builder: (_) => const AutoRejectPage()))
+          .then((_) => ref.invalidate(autoRejectStateProvider)),
+    );
   }
 }

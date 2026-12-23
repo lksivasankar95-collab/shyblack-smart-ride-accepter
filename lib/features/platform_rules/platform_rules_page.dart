@@ -6,6 +6,7 @@ import '../../core/providers.dart';
 import '../../core/services/native_bridge.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/widgets/shy_widgets.dart';
+import '../../domain/entities/app_settings.dart';
 
 /// 2.299999952 (a stored float) shows as 2.3; at most two decimals.
 String formatPickupKm(double km) => km
@@ -94,7 +95,6 @@ class _RuleCardState extends ConsumerState<_RuleCard> {
   String? _fareError;
   String? _kmError;
 
-  static const double maxKm = 50;
 
   @override
   void initState() {
@@ -124,19 +124,21 @@ class _RuleCardState extends ConsumerState<_RuleCard> {
       final fareText = _fare.text.trim();
       if (fareText.isNotEmpty) {
         final rupees = double.tryParse(fareText);
-        if (rupees == null || !rupees.isFinite || rupees <= 0) {
-          fareError = 'Enter a fare above ₹0';
-        } else {
-          farePaise = (rupees * 100).round();
+        fareError = rupees == null
+            ? 'Enter ₹30 to ₹5,000.'
+            : AppSettings.minimumFareInputError(rupees);
+        if (fareError == null) {
+          farePaise = (rupees! * 100).round();
         }
       }
       final kmText = _km.text.trim();
       if (kmText.isNotEmpty) {
         final value = double.tryParse(kmText);
-        if (value == null || !value.isFinite || value <= 0 || value > maxKm) {
-          kmError = 'Enter 0.1 to 50 km';
-        } else {
-          km = value;
+        kmError = value == null
+            ? 'Enter 0 to 10 km.'
+            : AppSettings.pickupInputError(value);
+        if (kmError == null) {
+          km = value!;
         }
       }
     }

@@ -29,6 +29,14 @@ class PlatformRuleTest {
         }
     }
 
+    /** 1.0.51 (owner: pickup 0–10 km): 0 km is a real limit, not "use main". */
+    @Test
+    fun aZeroKmRuleIsKeptAsZero() {
+        val s = settings(mapOf(RidePlatform.UBER to PlatformRule(maxPickupDistanceKm = 0.0)))
+        assertEquals(0.0, s.maxPickupKmFor(RidePlatform.UBER), 0.0)
+        assertEquals(2.0, s.maxPickupKmFor(RidePlatform.OLA), 0.0)
+    }
+
     @Test
     fun aRuleChangesOnlyItsOwnPlatformAndOnlyTheFieldsSet() {
         val s = settings(mapOf(RidePlatform.RAPIDO to PlatformRule(minimumFarePaise = 6_000L)))
@@ -46,7 +54,7 @@ class PlatformRuleTest {
     fun invalidRuleValuesFallBackToGlobalNeverToZeroOrUnlimited() {
         val s = settings(
             mapOf(
-                RidePlatform.OLA to PlatformRule(minimumFarePaise = 0L, maxPickupDistanceKm = 0.0),
+                RidePlatform.OLA to PlatformRule(minimumFarePaise = 0L, maxPickupDistanceKm = -1.0),
                 RidePlatform.UBER to PlatformRule(minimumFarePaise = -5L, maxPickupDistanceKm = 999.0),
                 RidePlatform.RAPIDO to PlatformRule(maxPickupDistanceKm = Double.NaN),
             ),

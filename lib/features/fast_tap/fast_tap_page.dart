@@ -4,10 +4,13 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/theme/app_colors.dart';
+import '../../core/widgets/settings_switch_row.dart';
 import '../../core/widgets/shy_widgets.dart';
+import '../action_capabilities/action_capabilities.dart';
+import '../action_capabilities/action_capabilities_page.dart';
 import 'fast_tap.dart';
 
-/// Settings → Fast tap (Premium only): two optional ways to send the accept
+/// Settings → Tap method & Fast tap (Premium only): two optional ways to send the accept
 /// tap, each behind its own switch. Accessibility stays the default and takes
 /// over whenever neither is connected.
 class FastTapPage extends ConsumerStatefulWidget {
@@ -67,6 +70,7 @@ class _FastTapPageState extends ConsumerState<FastTapPage>
     if (!mounted) return;
     setState(() => _busy = false);
     ref.invalidate(fastTapStateProvider);
+    ref.invalidate(actionCapabilitiesProvider);
     if (result.error != null) {
       ScaffoldMessenger.of(context)
         ..hideCurrentSnackBar()
@@ -75,54 +79,38 @@ class _FastTapPageState extends ConsumerState<FastTapPage>
   }
 
   Future<void> _toggle(FastTapMethod method, bool enable) async {
-    if (enable) {
-      final confirmed = await showDialog<bool>(
-        context: context,
-        builder: (dialogContext) => AlertDialog(
-          backgroundColor: AppColors.cardElevated,
-          title: Text('Turn on ${method.title}?'),
-          content: const Text(
-            'Ride apps may treat these taps as automation and restrict or '
-            'block your driver account.\n\n'
-            'Developer options and Wireless debugging must be on. Some '
-            'banking apps do not open while they are. Never share the pairing '
-            'code with anyone.\n\n'
-            'While it is not connected, ShyBlack taps through accessibility '
-            'as usual.',
-            style: TextStyle(color: AppColors.textSecondary, height: 1.4),
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(dialogContext, false),
-              child: const Text('Cancel'),
-            ),
-            FilledButton(
-              key: const Key('fasttap-confirm'),
-              onPressed: () => Navigator.pop(dialogContext, true),
-              child: const Text('Turn on'),
-            ),
-          ],
-        ),
-      );
-      if (confirmed != true) return;
+    setState(() => _busy = true);
+    final result = await changeFastTap(
+      context,
+      ref,
+      enable,
+      methods: [method],
+      name: method.title,
+    );
+    if (!mounted) return;
+    setState(() => _busy = false);
+    if (result?.error != null) {
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(SnackBar(content: Text(result!.error!)));
     }
-    await _run(() => _bridge.setEnabled(method, enable));
   }
 
   @override
   Widget build(BuildContext context) {
     final state = ref.watch(fastTapStateProvider).value;
     return Scaffold(
-      appBar: AppBar(title: const Text('Fast tap')),
+      appBar: AppBar(title: const Text('Tap method & Fast tap')),
       body: SafeArea(
         top: false,
         child: ListView(
           padding: const EdgeInsets.fromLTRB(20, 8, 20, 112),
           children: [
             const ScreenTitle(
-              title: 'Fast tap',
+              title: 'Tap method & Fast tap',
               subtitle:
-                  'More ways to send the accept tap. Premium only. You can turn on both.',
+                  'How ShyBlack sends the accept tap. Fast tap is Premium only; '
+                  'you can turn on both methods.',
             ),
             const SizedBox(height: 16),
             if (state == null)
@@ -135,6 +123,10 @@ class _FastTapPageState extends ConsumerState<FastTapPage>
               )
             else
               ..._content(state),
+            const SizedBox(height: 24),
+            const SectionHeader(title: 'How ShyBlack taps'),
+            const SizedBox(height: 10),
+            const ActionProvidersSection(),
           ],
         ),
       ),
@@ -353,4 +345,122 @@ class _BuildNumberPicture extends StatelessWidget {
       _row('Build number', target: true),
     ],
   );
+}
+
+/// Turns Fast tap [methods] on (after the driver confirms) or off. Used by the
+/// page's own switches and by the one switch on the main Settings screen,
+/// which turns both methods on or off. Null = the driver cancelled.
+Future<FastTapResult?> changeFastTap(
+  BuildContext context,
+  WidgetRef ref,
+  bool enable, {
+  Iterable<FastTapMethod> methods = FastTapMethod.values,
+  String name = 'Fast tap',
+}) async {
+  if (enable) {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        backgroundColor: AppColors.cardElevated,
+        title: Text('Turn on $name?'),
+        content: const Text(
+          'Ride apps may treat these taps as automation and restrict or '
+          'block your driver account.\n\n'
+          'Developer options and Wireless debugging must be on. Some '
+          'banking apps do not open while they are. Never share the pairing '
+          'code with anyone.\n\n'
+          'While it is not connected, ShyBlack taps through accessibility '
+          'as usual.',
+          style: TextStyle(color: AppColors.textSecondary, height: 1.4),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            key: const Key('fasttap-confirm'),
+            onPressed: () => Navigator.pop(dialogContext, true),
+            child: const Text('Turn on'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true) return null;
+  }
+  final bridge = ref.read(fastTapBridgeProvider);
+  var result = const FastTapResult();
+  for (final method in methods) {
+    result = await bridge.setEnabled(method, enable);
+    if (result.error != null) break;
+  }
+  ref.invalidate(fastTapStateProvider);
+  ref.invalidate(actionCapabilitiesProvider);
+  return result;
+}
+
+/// Settings main screen: Fast tap (Premium) with its own switch. On turns on
+/// both methods; the page (tap the text) has one switch per method.
+class FastTapSwitchRow extends ConsumerStatefulWidget {
+  const FastTapSwitchRow({super.key});
+
+  @override
+  ConsumerState<FastTapSwitchRow> createState() => _FastTapSwitchRowState();
+}
+
+class _FastTapSwitchRowState extends ConsumerState<FastTapSwitchRow>
+    with WidgetsBindingObserver {
+  bool _busy = false;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      ref.invalidate(fastTapStateProvider);
+    }
+  }
+
+  Future<void> _toggle(bool enable) async {
+    setState(() => _busy = true);
+    final result = await changeFastTap(context, ref, enable);
+    if (!mounted) return;
+    setState(() => _busy = false);
+    if (result?.error != null) {
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(SnackBar(content: Text(result!.error!)));
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final state = ref.watch(fastTapStateProvider).value;
+    final on = state != null && state.enabled.isNotEmpty;
+    return SettingsSwitchRow(
+      key: const Key('settings-fasttap'),
+      switchKey: const Key('settings-fasttap-switch'),
+      icon: Icons.bolt_outlined,
+      title: 'Tap method & Fast tap (Premium)',
+      subtitle: state?.summary ?? 'Checking…',
+      value: on,
+      // Turning off is always allowed.
+      onChanged: !_busy && state != null && (on || state.canTurnOn)
+          ? _toggle
+          : null,
+      onOpen: () => Navigator.of(context)
+          .push(MaterialPageRoute<void>(builder: (_) => const FastTapPage()))
+          .then((_) => ref.invalidate(fastTapStateProvider)),
+    );
+  }
 }

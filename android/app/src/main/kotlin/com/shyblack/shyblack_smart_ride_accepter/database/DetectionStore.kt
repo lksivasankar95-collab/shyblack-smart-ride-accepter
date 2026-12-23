@@ -46,7 +46,7 @@ data class MonitoringSettings(
     /** The platform's own pickup limit when set and valid, else the global one. */
     fun maxPickupKmFor(platform: RidePlatform): Double =
         platformRules[platform]?.maxPickupDistanceKm
-            ?.takeIf { it.isFinite() && it > 0.0 && it <= DetectionStore.MAX_PICKUP_DISTANCE_KM }
+            ?.takeIf { it.isFinite() && it >= 0.0 && it <= DetectionStore.MAX_PICKUP_DISTANCE_KM }
             ?: maxPickupDistanceKm
 
     /** These settings with [platform]'s own fare and pickup limits applied. */
@@ -536,7 +536,7 @@ class DetectionStore private constructor(context: Context) {
                 DEFAULT_MAX_PICKUP_DISTANCE_KM.toFloat(),
             )
             .toDouble()
-            .takeIf { it.isFinite() && it > 0.0 && it <= MAX_PICKUP_DISTANCE_KM }
+            .takeIf { it.isFinite() && it >= 0.0 && it <= MAX_PICKUP_DISTANCE_KM }
             ?: DEFAULT_MAX_PICKUP_DISTANCE_KM
 
         return MonitoringSettings(
@@ -568,8 +568,11 @@ class DetectionStore private constructor(context: Context) {
             .associateWith { platform ->
                 PlatformRule(
                     minimumFarePaise = prefs.getLong(ruleFareKey(platform), 0L).takeIf { it > 0L },
-                    maxPickupDistanceKm = prefs.getFloat(ruleKmKey(platform), 0f).toDouble()
-                        .takeIf { it.isFinite() && it > 0.0 && it <= MAX_PICKUP_DISTANCE_KM },
+                    // 1.0.51: 0 km is a real limit (owner: range 0–10 km), so an
+                    // unset rule is told apart by the key being absent.
+                    maxPickupDistanceKm = ruleKmKey(platform).takeIf { prefs.contains(it) }
+                        ?.let { prefs.getFloat(it, 0f).toDouble() }
+                        ?.takeIf { it.isFinite() && it >= 0.0 && it <= MAX_PICKUP_DISTANCE_KM },
                 )
             }
             .filterValues { it.minimumFarePaise != null || it.maxPickupDistanceKm != null }
@@ -587,7 +590,7 @@ class DetectionStore private constructor(context: Context) {
         val edit = prefs.edit()
         val fare = minimumFarePaise?.takeIf { it > 0L }
         if (fare == null) edit.remove(ruleFareKey(platform)) else edit.putLong(ruleFareKey(platform), fare)
-        val km = maxPickupDistanceKm?.takeIf { it.isFinite() && it > 0.0 && it <= MAX_PICKUP_DISTANCE_KM }
+        val km = maxPickupDistanceKm?.takeIf { it.isFinite() && it >= 0.0 && it <= MAX_PICKUP_DISTANCE_KM }
         if (km == null) edit.remove(ruleKmKey(platform)) else edit.putFloat(ruleKmKey(platform), km.toFloat())
         edit.commit()
         invalidateSettings()
@@ -627,12 +630,12 @@ class DetectionStore private constructor(context: Context) {
                 DEFAULT_MAX_PICKUP_DISTANCE_KM.toFloat(),
             )
             .toDouble()
-            .takeIf { it.isFinite() && it > 0.0 && it <= MAX_PICKUP_DISTANCE_KM }
+            .takeIf { it.isFinite() && it >= 0.0 && it <= MAX_PICKUP_DISTANCE_KM }
             ?: DEFAULT_MAX_PICKUP_DISTANCE_KM
         val safePickupKm = if (
             maxPickupDistanceKm != null &&
             maxPickupDistanceKm.isFinite() &&
-            maxPickupDistanceKm > 0.0 &&
+            maxPickupDistanceKm >= 0.0 &&
             maxPickupDistanceKm <= MAX_PICKUP_DISTANCE_KM
         ) {
             maxPickupDistanceKm

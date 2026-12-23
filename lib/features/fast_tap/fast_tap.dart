@@ -94,6 +94,8 @@ class FastTapState {
           'ready' => 'Connected',
           'connecting' => 'Connecting…',
           'pairing_failed' => 'Pairing failed',
+          _ when wirelessDebugging == false =>
+            'Not connected: Wireless debugging is off (it needs Wi-Fi)',
           _ when paired =>
             'Paired, not connected: turn on Wireless debugging, then press Connect',
           _ => 'Not connected',
@@ -101,7 +103,25 @@ class FastTapState {
 
   String get activeText => automatic
       ? 'Taps now use: ${active?.title ?? 'Accessibility'}'
-      : 'Fast tap is not used: change Settings → Action providers to Automatic.';
+      : 'Fast tap is not used: choose Automatic under "How ShyBlack taps" below.';
+
+  /// One line for the Fast tap switch on the main Settings screen.
+  String get summary {
+    if (!available) return 'Not available on this device';
+    if (enabled.isEmpty) {
+      if (!premium) return 'Premium members only';
+      if (!supported) return 'Needs Android 11 or newer';
+      if (!complianceAuthorized) return 'Real taps are disabled in this build';
+      return 'Faster accept taps over Wireless debugging';
+    }
+    if (!automatic) return 'On · not used: choose Automatic in Tap method';
+    if (active != null) return 'On · connected: ${active!.title}';
+    if (wirelessDebugging == false) {
+      return 'On · Wireless debugging is off (it needs Wi-Fi). '
+          'Taps use accessibility';
+    }
+    return 'On · not connected. Taps use accessibility. Tap to set up';
+  }
 }
 
 class FastTapResult {

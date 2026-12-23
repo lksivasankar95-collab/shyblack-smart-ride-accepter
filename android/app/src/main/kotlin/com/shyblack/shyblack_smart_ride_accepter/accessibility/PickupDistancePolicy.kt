@@ -307,7 +307,9 @@ object PickupDistancePolicy {
 
     fun exceedsLimit(distanceKm: Double?, maxKm: Double?): Boolean {
         if (distanceKm == null || maxKm == null) return false
-        if (!distanceKm.isFinite() || !maxKm.isFinite() || maxKm <= 0.0) return false
+        // 1.0.51: 0 km is a real limit (only a 0 km pickup passes); it used to
+        // mean "no limit", which would have let every pickup through.
+        if (!distanceKm.isFinite() || !maxKm.isFinite() || maxKm < 0.0) return false
         return distanceKm > maxKm
     }
 

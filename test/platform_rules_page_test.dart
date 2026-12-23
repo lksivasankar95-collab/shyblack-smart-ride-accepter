@@ -119,8 +119,30 @@ void main() {
     await tester.tap(find.byKey(const Key('platform-rule-uber-save')));
     await tester.pumpAndSettle();
     expect(native.saves, isEmpty);
-    expect(find.text('Enter 0.1 to 50 km'), findsOneWidget);
-    expect(find.text('Enter a fare above ₹0'), findsOneWidget);
+    expect(find.text('Enter 0 to 10 km.'), findsOneWidget);
+    expect(find.text('Enter ₹30 to ₹5,000.'), findsOneWidget);
+  });
+
+  testWidgets('1.0.51 ranges: ₹30–5,000 and 0–10 km', (tester) async {
+    final native = await _pump(tester);
+    for (final (fare, km) in [('29', '2'), ('5001', '2'), ('100', '10.5')]) {
+      await tester.enterText(
+        find.byKey(const Key('platform-rule-uber-fare')),
+        fare,
+      );
+      await tester.enterText(find.byKey(const Key('platform-rule-uber-km')), km);
+      await tester.tap(find.byKey(const Key('platform-rule-uber-save')));
+      await tester.pumpAndSettle();
+    }
+    expect(native.saves, isEmpty);
+    await tester.enterText(
+      find.byKey(const Key('platform-rule-uber-fare')),
+      '5000',
+    );
+    await tester.enterText(find.byKey(const Key('platform-rule-uber-km')), '0');
+    await tester.tap(find.byKey(const Key('platform-rule-uber-save')));
+    await tester.pumpAndSettle();
+    expect(native.saves, [('uber', 500000, 0.0)]);
   });
 
   testWidgets('USE MAIN clears the platform rule', (tester) async {
