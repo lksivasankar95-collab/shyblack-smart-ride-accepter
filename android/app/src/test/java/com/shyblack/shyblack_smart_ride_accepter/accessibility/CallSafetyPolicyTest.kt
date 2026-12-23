@@ -4,7 +4,11 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** UNIT. Fix 1: no real dispatch during a call (09:36:00 REAL DEVICE incident). */
+/**
+ * UNIT. Fix 1: Multi-clicker / auto reject never tap during a call (09:36:00
+ * REAL DEVICE incident). Owner decision 2026-12-22: automatic acceptance is
+ * allowed during a call; the other dispatch checks still apply.
+ */
 class CallSafetyPolicyTest {
     // android.media.AudioManager constants (stable public API values).
     private val ringtone = 1
@@ -42,5 +46,23 @@ class CallSafetyPolicyTest {
         assertTrue(CallSafetyPolicy.blocksDispatch(null))
         assertTrue(CallSafetyPolicy.blocksDispatch(current))
         assertTrue(CallSafetyPolicy.blocksDispatch(invalid))
+    }
+
+    @Test
+    fun callDetectionIsUnchanged() {
+        assertFalse(CallSafetyPolicy.callActive(CallSafetyPolicy.MODE_NORMAL))
+        for (mode in listOf(ringtone, inCall, inCommunication, callScreening, callRedirect, communicationRedirect)) {
+            assertTrue(CallSafetyPolicy.callActive(mode))
+        }
+        assertTrue(CallSafetyPolicy.callActive(null))
+    }
+
+    @Test
+    fun autoAcceptIsAllowedDuringEveryKindOfCall() {
+        assertTrue(CallSafetyPolicy.AUTO_ACCEPT_DURING_CALL_ALLOWED)
+        for (mode in listOf(CallSafetyPolicy.MODE_NORMAL, ringtone, inCall, inCommunication,
+            callScreening, callRedirect, communicationRedirect, current, invalid, null)) {
+            assertFalse("mode=$mode", CallSafetyPolicy.blocksAutoAccept(mode))
+        }
     }
 }

@@ -263,9 +263,10 @@ const userGuide = <GuideSection>[
         title: 'Never accepted automatically',
         what:
             'Offers below your minimum, beyond your pickup limit, with an '
-            'unreadable pickup or an unclear fare. No tap is ever sent during '
-            'a phone call (including WhatsApp and other internet calls) or '
-            'inside payment or banking apps.',
+            'unreadable pickup or an unclear fare. No tap is ever sent inside '
+            'payment or banking apps. During a phone call (including WhatsApp '
+            'calls) automatic acceptance keeps working; Auto reject and the '
+            'Multi-clicker pause.',
       ),
       GuideEntry(
         title: 'Fast tap (Premium)',
@@ -512,9 +513,9 @@ const userGuide = <GuideSection>[
       GuideEntry(
         title: 'Tap blocked by safety check',
         what:
-            'A safety rule stopped the tap: for example a phone call, a '
-            'payment app on screen, the offer changed, or another app\'s '
-            'offer was being accepted.',
+            'A safety rule stopped the tap: for example a payment app on '
+            'screen, another ride app in front, the offer changed, or another '
+            'app\'s offer was being accepted.',
       ),
       GuideEntry(
         title: 'Simulated — no tap sent',
@@ -582,8 +583,7 @@ const userGuide = <GuideSection>[
             'Common reasons: automatic acceptance is off (it turns off after '
             'every update), the subscription expired, the pickup distance was '
             'unreadable, the fare was below the minimum for that app (check '
-            'Rules per platform), or a phone call (or WhatsApp call) was '
-            'active.',
+            'Rules per platform), or another ride app was in front.',
       ),
       GuideEntry(
         title: 'Tapped but no ride (Uber / Ola)',
@@ -677,6 +677,16 @@ const userGuide = <GuideSection>[
             'before each debit. Cancel AutoPay at any time; the time you '
             'already paid for continues.',
         where: 'Settings → Subscription → ShyBlack subscription.',
+      ),
+      GuideEntry(
+        title: 'Subscription time left',
+        what:
+            'The Dashboard card shows "Subscription active" with the time '
+            'left (hours:minutes:seconds), counting down. When it reaches '
+            'zero the card changes to "Subscription ended", and automatic '
+            'acceptance stops until you renew. "No active subscription" '
+            'means you have not bought a pass yet. Tap the card to renew.',
+        where: 'Dashboard, below the status card; also ShyBlack subscription.',
       ),
       GuideEntry(
         title: 'Account',
