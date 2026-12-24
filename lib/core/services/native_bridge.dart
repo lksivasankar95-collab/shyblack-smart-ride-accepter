@@ -293,36 +293,6 @@ class NativeBridge {
     }
   }
 
-  /// Wait before an automatic accept tap, 0–1000 ms (stored natively).
-  static const int acceptDelayMinMs = 0;
-  static const int acceptDelayMaxMs = 1000;
-
-  Future<int> getAcceptDelayMs() async {
-    if (!_isAndroid) return 0;
-    try {
-      final ms = await _channel.invokeMethod<int>('getAcceptDelayMs');
-      return (ms ?? 0).clamp(acceptDelayMinMs, acceptDelayMaxMs);
-    } on PlatformException {
-      return 0;
-    } on MissingPluginException {
-      return 0;
-    }
-  }
-
-  /// Saves [ms] (clamped natively to 0–1000) and returns the stored value.
-  Future<int> setAcceptDelayMs(int ms) async {
-    final safe = ms.clamp(acceptDelayMinMs, acceptDelayMaxMs);
-    if (!_isAndroid) return safe;
-    try {
-      final stored = await _channel.invokeMethod<int>('setAcceptDelayMs', {
-        'ms': safe,
-      });
-      return stored ?? safe;
-    } on PlatformException catch (error) {
-      throw NativeBridgeException('setAcceptDelayMs', error.message);
-    }
-  }
-
   Future<bool> startMonitoring() async {
     if (!_isAndroid) return false;
     try {

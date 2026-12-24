@@ -251,6 +251,7 @@ class ShyBlackAccessibilityService : AccessibilityService() {
             try {
                 ensureMonitoringService()
                 store.flushDiagnostics(force = false)
+                secureTick()
                 val now = SystemClock.elapsedRealtime()
                 val since = lastRideEventElapsed.takeIf { it > 0L }?.let { now - it }
                 val interval = AdaptiveInspectionCadence.intervalFor(
@@ -302,6 +303,7 @@ class ShyBlackAccessibilityService : AccessibilityService() {
         super.onServiceConnected()
         instance = this
         store.recordAccessibilityConnected(true)
+        store.clearLegacyAcceptDelay()
         store.recordDetectionEngineState("ACTIVE", null)
         applyServiceInfo()
         entitlementRefresher.start()
@@ -692,6 +694,22 @@ class ShyBlackAccessibilityService : AccessibilityService() {
         }
     }
 
+    /**
+     * Owner request 2026-12-24: the service no longer receives events from
+     * payment apps (AccessibilityScopePolicy), so payment-app protection is
+     * driven from the periodic tick: a protected app in the foreground enters
+     * secure mode at once; once it is gone the usual grace period applies.
+     */
+    private fun secureTick() {
+        if (store.isManualUpiProtectionActive()) return
+        val settings = store.loadSettings()
+        val visibleProtected = if (store.isProtectionRequired()) visibleProtectedPackage(settings) else null
+        when {
+            visibleProtected != null -> enterSecureApp(visibleProtected)
+            securePackage != null -> scheduleSecureExit()
+        }
+    }
+
     private fun handleUpiProtectionChanged() {
         if (store.isUpiProtectionActive()) {
             eventGeneration++
@@ -713,9 +731,10 @@ class ShyBlackAccessibilityService : AccessibilityService() {
         } else {
             ACCESSIBILITY_EVENT_TYPES
         }
-        // Listen to all packages because ride overlays can belong to an SDK or
-        // appear above another application. Filtering happens on extracted windows.
-        info.packageNames = null
+        // Owner request 2026-12-24: events only from the supported ride driver
+        // apps (same list as accessibility_service_config.xml). Overlays from
+        // other packages are still found by the periodic window inspection.
+        info.packageNames = AccessibilityScopePolicy.packageNames().toTypedArray()
         info.feedbackType = AccessibilityServiceInfo.FEEDBACK_GENERIC
         info.flags = ACCESSIBILITY_FLAGS
         info.notificationTimeout = NOTIFICATION_TIMEOUT_MS
@@ -2729,47 +2748,10 @@ class ShyBlackAccessibilityService : AccessibilityService() {
         expectedFarePaise: Long? = null,
         confidence: Double? = null,
         arbitrationHeld: Boolean = false,
-        acceptDelayDone: Boolean = false,
     ) {
-        // Owner request 2026-12-17: user-chosen wait (0-1000 ms) before the
-        // accept tap. Once per offer, before arbitration and the claim; every
-        // gate below still runs after the wait (node refresh, window,
-        // foreground platform, secure app, call block, authorization).
+        // Owner request 2026-12-24: the accept delay setting is gone; the tap
+        // is never delayed (fixed 0 ms). Every gate below runs as before.
         timelineStart(recordId, platform, timing)
-        val acceptWaitMs = AcceptDelayPolicy.waitMs(store.acceptDelayMs(), acceptDelayDone)
-        if (AcceptDelayPolicy.waitInline(acceptWaitMs)) {
-            timingLog("accept-delay wait offerId=$recordId platform=${platform.wireName} ms=$acceptWaitMs inline=true")
-            try { Thread.sleep(acceptWaitMs) } catch (_: InterruptedException) { Thread.currentThread().interrupt() }
-        } else if (acceptWaitMs > 0L) {
-            timingLog(
-                "accept-delay wait offerId=$recordId platform=${platform.wireName} ms=$acceptWaitMs",
-            )
-            handler.postDelayed({
-                if (destroyed) {
-                    actionNode?.recycle()
-                    return@postDelayed
-                }
-                try {
-                    worker.execute {
-                        dispatchRealAccept(
-                            actionNode = actionNode,
-                            gestureTarget = gestureTarget,
-                            actionLabel = actionLabel,
-                            recordId = recordId,
-                            platform = platform,
-                            timing = timing,
-                            expectedFarePaise = expectedFarePaise,
-                            confidence = confidence,
-                            arbitrationHeld = arbitrationHeld,
-                            acceptDelayDone = true,
-                        )
-                    }
-                } catch (_: java.util.concurrent.RejectedExecutionException) {
-                    actionNode?.recycle()
-                }
-            }, acceptWaitMs)
-            return
-        }
         // UC1: Uber has left the card on screen after the last taps on this app
         // version; another synthetic tap is futile. No claim is taken.
         if (!uberTapsAllowed(platform)) {
@@ -2811,7 +2793,6 @@ class ShyBlackAccessibilityService : AccessibilityService() {
                             expectedFarePaise = expectedFarePaise,
                             confidence = confidence,
                             arbitrationHeld = true,
-                            acceptDelayDone = true,
                         )
                     }
                 }, arbitration.delayMs)
@@ -3289,8 +3270,8 @@ class ShyBlackAccessibilityService : AccessibilityService() {
     }
 
     /**
-     * Measures the real accept button in the settle frame, shows the green
-     * target indicator over it, re-confirms the label in a fresh screenshot
+     * Measures the real accept button in the settle frame (logged, nothing is
+     * drawn since 2026-12-24), re-confirms the label in a fresh screenshot
      * (fix 2), then taps. The tap point is unchanged (label centre).
      */
     private fun showTargetThenTap(
@@ -3328,9 +3309,10 @@ class ShyBlackAccessibilityService : AccessibilityService() {
             "screenshotWall=$shotWallMs conf=$conf"
         // The label is re-captured below with this indicator on screen; keep it clear.
         val labelClear = MatchButtonBounds.Box(label.left, label.top, label.right, label.bottom)
-        targetIndicator.show(recordId, box, target.x, target.y, info, keepClear = labelClear) { shown ->
-            indicatorDetails[recordId] =
-                "${indicatorDetails[recordId]} indicator=${if (shown) "shown" else "failed"}"
+        // Owner request 2026-12-24: nothing is drawn (no green box, no strip);
+        // show() only marks the acting state and returns at once.
+        targetIndicator.show(recordId, box, target.x, target.y, info, keepClear = labelClear) { _ ->
+            indicatorDetails[recordId] = "${indicatorDetails[recordId]} indicator=none"
             confirmLabelThenTap(target, actionLabel, recordId, platform, timing, label, reference, attempt = 1)
         }
     }
@@ -3413,10 +3395,9 @@ class ShyBlackAccessibilityService : AccessibilityService() {
     }
 
     /**
-     * Fix 4: green highlight on the real accept control for the driver
-     * (MANUAL platform or auto-accept off). Display only: nothing is tapped.
-     * The box is removed as soon as the offer window no longer covers the
-     * control, and after [DRIVER_HIGHLIGHT_MAX_MS] at most.
+     * Fix 4: locates the real accept control for the driver (MANUAL platform
+     * or auto-accept off) and logs it. Nothing is tapped, and since the owner
+     * request of 2026-12-24 nothing is drawn either (no green highlight).
      */
     private fun requestDriverHighlight(
         recordId: String,
@@ -3493,49 +3474,12 @@ class ShyBlackAccessibilityService : AccessibilityService() {
         header: String,
     ) {
         if (store.isSecureAppActive() || !store.isMonitoringActive()) return
-        val startedAt = SystemClock.elapsedRealtime()
-        targetIndicator.show(recordId, box, x, y, header) { shown ->
-            timingLog("manual-target offerId=$recordId platform=${platform.wireName} boundsSource=$source " +
-                    "left=${box.left} top=${box.top} right=${box.right} bottom=${box.bottom} " +
-                    "w=${box.width} h=${box.height} x=$x y=$y indicator=${if (shown) "shown" else "failed"}",
-            )
-            if (!shown) return@show
-            targetIndicator.update(recordId, "waiting for you to tap…", DRIVER_HIGHLIGHT_MAX_MS)
-            watchDriverTarget(recordId, platform, windowId, x, y, startedAt)
-        }
-    }
-
-    private fun watchDriverTarget(
-        recordId: String,
-        platform: RidePlatform,
-        windowId: Int,
-        x: Int,
-        y: Int,
-        startedAt: Long,
-    ) {
-        handler.postDelayed({
-            if (!targetIndicator.isShowingFor(recordId)) return@postDelayed
-            val elapsed = SystemClock.elapsedRealtime() - startedAt
-            val present = !store.isSecureAppActive() &&
-                DispatchAuthorizationPolicy.gestureWindowStillPresent(
-                    windows = currentDispatchWindows(),
-                    platform = platform,
-                    targetWindowId = windowId,
-                    x = x,
-                    y = y,
-                )
-            if (present && elapsed < DRIVER_HIGHLIGHT_MAX_MS) {
-                watchDriverTarget(recordId, platform, windowId, x, y, startedAt)
-                return@postDelayed
-            }
-            val reason = if (present) "timeout" else "offer_closed"
-            targetIndicator.hideBox(recordId)
-            targetIndicator.update(recordId, "$reason +${elapsed}ms", DRIVER_HIGHLIGHT_LINGER_MS)
-            // Not an acceptance claim: the card closing may be a driver tap,
-            // a decline or Uber's own timeout.
-            timingLog("manual-target-end offerId=$recordId platform=${platform.wireName} reason=$reason elapsedMs=$elapsed",
-            )
-        }, DRIVER_HIGHLIGHT_POLL_MS)
+        // Owner request 2026-12-24: no green highlight is drawn any more; the
+        // target is only logged.
+        timingLog("manual-target offerId=$recordId platform=${platform.wireName} boundsSource=$source " +
+                "left=${box.left} top=${box.top} right=${box.right} bottom=${box.bottom} " +
+                "w=${box.width} h=${box.height} x=$x y=$y window=$windowId indicator=none",
+        )
     }
 
     private val indicatorDetails = java.util.concurrent.ConcurrentHashMap<String, String>()
@@ -5661,6 +5605,9 @@ class ShyBlackAccessibilityService : AccessibilityService() {
             return
         }
         val fastTap = fastTapMethod(platform)
+        // 2026-12-24: the 300 ms Uber press stays on the fast tap path too; it
+        // is the only press proven to accept on Uber (live 06:38, builtInHelper).
+        val pressMs = tapDurationMs
         if (platform == RidePlatform.UBER) {
             if (uberTapMethods.size > MAX_TRACKED_DISPATCHES) uberTapMethods.clear()
             uberTapMethods[recordId] = (fastTap ?: ActionProvider.ACCESSIBILITY).wireName
@@ -5708,7 +5655,7 @@ class ShyBlackAccessibilityService : AccessibilityService() {
         }
         val dispatched = try {
             if (fastTap != null) {
-                FastTap.touchAsync(fastTap, FastTapProtocol.Touch(x, y, x, y, tapDurationMs)) { sent ->
+                FastTap.touchAsync(fastTap, FastTapProtocol.Touch(x, y, x, y, pressMs)) { sent ->
                     handler.post { if (sent) onTouchCompleted() else onTouchCancelled() }
                 }
             } else {
@@ -5729,7 +5676,7 @@ class ShyBlackAccessibilityService : AccessibilityService() {
         val executedAt = SystemClock.elapsedRealtime()
         timelineAttempt(recordId)
         timingLog("accept-dispatch offerId=$recordId action=$action path=${fastTap?.wireName ?: "gesture"} x=$x y=$y " +
-                "dispatched=$dispatched confirmationAgeMs=$confirmationAgeMs pressMs=$tapDurationMs " +
+                "dispatched=$dispatched confirmationAgeMs=$confirmationAgeMs pressMs=$pressMs " +
                 timing.describe(dispatchStartAt, executedAt),
         )
         reportTargetOutcome(
@@ -6686,9 +6633,6 @@ class ShyBlackAccessibilityService : AccessibilityService() {
         private const val GESTURE_TAP_DURATION_MS = 100L
         private const val UBER_TAP_DURATION_MS = 300L
         /** Fix 4: driver highlight polling, maximum lifetime and post-close linger. */
-        private const val DRIVER_HIGHLIGHT_POLL_MS = 400L
-        private const val DRIVER_HIGHLIGHT_MAX_MS = 30_000L
-        private const val DRIVER_HIGHLIGHT_LINGER_MS = 1_500L
         // takeScreenshot() rejects calls closer than ~333 ms apart.
         private const val SCREENSHOT_MIN_INTERVAL_MS = 350L
         private const val MAX_CONFIRMATION_ATTEMPTS = 2

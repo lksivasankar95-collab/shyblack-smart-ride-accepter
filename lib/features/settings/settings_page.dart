@@ -23,7 +23,6 @@ import '../subscription/subscription_page.dart';
 import '../subscription/subscription_controller.dart';
 import '../upi_safety/upi_safety_page.dart';
 import '../user_guide/user_guide_page.dart';
-import 'accept_delay_tile.dart';
 import 'official_links_card.dart';
 import '../../core/compliance.dart';
 
@@ -415,8 +414,6 @@ class SettingsPage extends ConsumerWidget {
                             .setAutomaticAcceptanceEnabled(true);
                       },
                     ),
-                    if (settings.automaticAcceptanceEnabled)
-                      const AcceptDelayTile(key: Key('accept-delay-tile')),
                     // 1.0.51 (owner): single on/off features get their own
                     // switch here, like automatic acceptance; tap the text
                     // for details. Premium gating is unchanged.

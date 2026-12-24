@@ -358,8 +358,6 @@ class MainActivity : FlutterActivity() {
                 }
             }
 
-            "getAcceptDelayMs" -> result.success(store.acceptDelayMs())
-
             // Owner request 2026-12-17: own minimum fare / pickup km per platform.
             "getPlatformRules" -> {
                 val settings = store.loadSettings()
@@ -392,15 +390,6 @@ class MainActivity : FlutterActivity() {
                     )
                     if (saved) refreshServiceIfRunning()
                     result.success(saved)
-                }
-            }
-
-            "setAcceptDelayMs" -> {
-                val requested = (call.argument<Any>("ms") as? Number)?.toLong()
-                if (requested == null) {
-                    result.error("bad_delay", "ms is required", null)
-                } else {
-                    result.success(store.setAcceptDelayMs(requested))
                 }
             }
 

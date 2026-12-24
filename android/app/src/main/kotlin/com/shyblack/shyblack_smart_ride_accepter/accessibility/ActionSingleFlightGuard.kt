@@ -12,7 +12,8 @@ import java.util.UUID
  * Contract:
  *  - At most one physical action per [OfferActionKey] while a claim exists,
  *    whether that claim is pending, dispatched, failed or timed out.
- *  - A claim ends when the offer has been unseen for [holdMs], or (AR1,
+ *  - A claim ends when the offer has been unseen for [holdMs] (a claim whose
+ *    tap was delivered holds for [dispatchedHoldMs] after the claim), or (AR1,
  *    2026-12-13) through [release] when its attempt is known to have sent no
  *    tap, or the platform showed the tap failed. A claim whose tap was
  *    delivered and not proven failed is never released early. There is no
@@ -29,6 +30,7 @@ import java.util.UUID
 class ActionSingleFlightGuard(
     private val store: ClaimStore,
     private val holdMs: Long = DEFAULT_HOLD_MS,
+    private val dispatchedHoldMs: Long = DISPATCHED_HOLD_MS,
     private val idFactory: () -> String = { UUID.randomUUID().toString() },
 ) {
     enum class Status { CLAIMED, DISPATCHED, DISPATCH_FAILED }
@@ -113,7 +115,15 @@ class ActionSingleFlightGuard(
         val age = now - claim.lastSeenAt
         // age < 0 happens legitimately by a few ms between threads; a claim
         // dated more than holdMs ahead can only come from before a reboot.
-        return age < holdMs && -age <= holdMs
+        val dispatched = claim.status == Status.DISPATCHED
+        if (-age > if (dispatched) maxOf(holdMs, dispatchedHoldMs) else holdMs) return false
+        if (age < holdMs) return true
+        // Live 2026-12-24 (Uber ₹74.63): after the accept tap the trip screen
+        // showed the same fare with a "Confirm" label 2 min 54 s later and was
+        // tapped again. A key whose tap was delivered keeps holding for
+        // [dispatchedHoldMs] after it was claimed, so the accepted ride can
+        // never be tapped again while the driver is on it.
+        return dispatched && now - claim.claimedAt < dispatchedHoldMs
     }
 
     fun claims(): Map<String, Claim> = synchronized(lock) { store.load() }
@@ -121,6 +131,9 @@ class ActionSingleFlightGuard(
     companion object {
         /** Longer than any observed Rapido/Uber card lifetime (~15–20 s). */
         const val DEFAULT_HOLD_MS = 60_000L
+
+        /** Hold after a delivered tap: longer than the pickup + trip screens. */
+        const val DISPATCHED_HOLD_MS = 30 * 60_000L
     }
 }
 

@@ -1,4 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- Owner request 2026-12-24: events only from the supported ride driver apps
+     (AccessibilityScopePolicy; kept in step by AccessibilityScopePolicyTest). -->
 <accessibility-service xmlns:android="http://schemas.android.com/apk/res/android"
     android:accessibilityEventTypes="typeWindowStateChanged|typeWindowContentChanged|typeWindowsChanged|typeViewScrolled|typeViewClicked"
     android:accessibilityFeedbackType="feedbackGeneric"
@@ -8,4 +10,5 @@
     android:canTakeScreenshot="true"
     android:description="@string/accessibility_service_description"
     android:notificationTimeout="0"
+    android:packageNames="com.ind.redtaxi.driverapp,com.olacabs.driver,com.olacabs.oladriver,com.rapido.captain,com.rapido.rider,com.theporter.android.driverapp,com.ubercab.driver,in.juspay.nammayatripartner,in.mobility.bharattaxidriver,product.clicklabs.jugnoo.driver,sinet.startup.inDriver"
     android:settingsActivity="com.shyblack.shyblack_smart_ride_accepter.MainActivity" />

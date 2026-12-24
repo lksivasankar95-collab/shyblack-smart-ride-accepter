@@ -69,7 +69,10 @@ const userGuide = <GuideSection>[
         what:
             'This is the one permission ShyBlack cannot work without. It lets '
             'ShyBlack read the offer card in your ride apps (fare, pickup '
-            'distance, the Accept button) and, if you allow it, tap Accept.',
+            'distance, the Accept button) and, if you allow it, tap Accept. '
+            'It receives events only from the supported ride driver apps '
+            '(Uber, Rapido, Ola and the other listed platforms) and pauses '
+            'completely while a payment or banking app is open.',
         when:
             'Settings → Access, overlay & alerts → Accessibility service → '
             'Enable. Android opens its own Accessibility screen: tap '
@@ -250,17 +253,6 @@ const userGuide = <GuideSection>[
             'subscription and turns itself off after a phone restart or an '
             'app update (auto reject and the multi-clicker do too).',
         where: 'Settings → Detection & safety → Automatic acceptance.',
-      ),
-      GuideEntry(
-        title: 'Accept delay',
-        what:
-            'A wait, 0 to 1000 milliseconds, before the Accept tap. 0 means '
-            'tap immediately (fastest). It is at most 1 second, so it cannot '
-            'make an offer expire.',
-        when:
-            'Keep 0 for speed. Raise it only if a ride app refuses taps that '
-            'come too fast. Shown only while automatic acceptance is on.',
-        where: 'Settings → under Automatic acceptance.',
       ),
       GuideEntry(
         title: 'Never accepted automatically',
@@ -625,6 +617,15 @@ const userGuide = <GuideSection>[
             'Some phones switch it off after an update or a crash. Turn it on '
             'again in Permissions. If Android blocks it as "restricted", use '
             'App info → ⋮ → Allow restricted settings.',
+      ),
+      GuideEntry(
+        title: 'GPay / PhonePe ask to turn accessibility off',
+        what:
+            'Some payment apps refuse to open or pay while any accessibility '
+            'app is switched on, even though ShyBlack receives events only '
+            'from ride apps and pauses completely in payment apps. If a payment '
+            'app blocks you, switch ShyBlack\'s accessibility off for the '
+            'payment, then on again in Permissions.',
       ),
       GuideEntry(
         title: 'Automatic acceptance will not turn on',

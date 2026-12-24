@@ -8,17 +8,6 @@ import org.junit.Test
 
 /** Speed fixes from the 2026-12-20 g45 logs (UNIT). */
 class SpeedPathTest {
-    @Test fun `tiny accept delays wait inline, larger ones keep the timed re-post`() {
-        assertFalse(AcceptDelayPolicy.waitInline(0))
-        assertTrue(AcceptDelayPolicy.waitInline(1)) // live setting on the g45
-        assertTrue(AcceptDelayPolicy.waitInline(AcceptDelayPolicy.INLINE_MAX_MS))
-        assertFalse(AcceptDelayPolicy.waitInline(AcceptDelayPolicy.INLINE_MAX_MS + 1))
-        assertFalse(AcceptDelayPolicy.waitInline(500))
-        // The configured wait itself is unchanged.
-        assertEquals(1L, AcceptDelayPolicy.waitMs(1, alreadyWaited = false))
-        assertEquals(0L, AcceptDelayPolicy.waitMs(1, alreadyWaited = true))
-    }
-
     private fun assist(awaits: Boolean, target: Boolean, pickup: Double?) = OcrAssistPolicy.needsAssist(
         productionAutoAcceptEnabled = true,
         testMode = false,

@@ -123,6 +123,20 @@ class AutoAcceptRootCauseTest {
         assertTrue(isRefused(guard.tryClaim(rapido108, hold - 1)))
         // The refusal above was a sighting: the hold counts from it.
         assertTrue(isRefused(guard.tryClaim(rapido108, 2 * hold - 2)))
+        // 2026-12-24 (intentional change, live Uber re-tap): a delivered tap
+        // also holds for DISPATCHED_HOLD_MS after the claim, so the timeout
+        // is the later of the two.
+        val afterDeliveredHold = ActionSingleFlightGuard.DISPATCHED_HOLD_MS + hold
+        assertTrue(isRefused(guard.tryClaim(rapido108, 3 * hold)))
+        assertTrue(isGranted(guard.tryClaim(rapido108, afterDeliveredHold)))
+    }
+
+    // 6b. An attempt that never delivered a tap keeps the normal hold only.
+    @Test
+    fun t06b_undeliveredAttemptTimesOutAfterTheNormalHold() {
+        val guard = ActionSingleFlightGuard(MemoryStore())
+        granted(guard.tryClaim(rapido108, 0L))
+        assertTrue(isRefused(guard.tryClaim(rapido108, hold - 1)))
         assertTrue(isGranted(guard.tryClaim(rapido108, 3 * hold)))
     }
 

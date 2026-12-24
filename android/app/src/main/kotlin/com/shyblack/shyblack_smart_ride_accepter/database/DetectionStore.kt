@@ -659,18 +659,15 @@ class DetectionStore private constructor(context: Context) {
         invalidateSettings()
     }
 
-    /** User-chosen wait before an automatic accept tap, 0–1000 ms (AcceptDelayPolicy). */
-    fun acceptDelayMs(): Long =
-        com.shyblack.shyblack_smart_ride_accepter.accessibility.AcceptDelayPolicy.sanitize(
-            prefs.getLong(KEY_ACCEPT_DELAY_MS, 0L),
-        )
-
-    /** Saves the wait (clamped to 0–1000 ms) and returns the stored value. */
-    @Synchronized
-    fun setAcceptDelayMs(ms: Long): Long {
-        val safe = com.shyblack.shyblack_smart_ride_accepter.accessibility.AcceptDelayPolicy.sanitize(ms)
-        prefs.edit().putLong(KEY_ACCEPT_DELAY_MS, safe).commit()
-        return safe
+    /**
+     * Owner request 2026-12-24: the accept delay setting was removed and the
+     * tap is never delayed (0 ms). Drops a value saved by an older version.
+     * Returns true when an old value was removed.
+     */
+    fun clearLegacyAcceptDelay(): Boolean {
+        if (!prefs.contains(KEY_ACCEPT_DELAY_MS)) return false
+        prefs.edit().remove(KEY_ACCEPT_DELAY_MS).apply()
+        return true
     }
 
     /** Driver's action-provider choice (multi-platform engine); unset = AUTOMATIC (unchanged behaviour). */
@@ -1991,6 +1988,7 @@ class DetectionStore private constructor(context: Context) {
         private const val KEY_PROTECTED_PACKAGES = "protected_packages"
         private const val KEY_PROTECTED_MODE = "protected_mode_enabled"
         private const val KEY_AUTOMATIC_ACCEPTANCE = "automatic_acceptance_enabled"
+        /** Legacy (removed 2026-12-24): only deleted, never read. */
         private const val KEY_ACCEPT_DELAY_MS = "accept_delay_ms"
         private const val KEY_ACTION_PROVIDER_PREFERENCE = "action_provider_preference"
         private const val KEY_LAST_PROVIDER = "diag_last_action_provider"
