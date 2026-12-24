@@ -1,16 +1,19 @@
 {
-  "versionName": "1.0.49",
-  "versionCode": 51,
-  "fileName": "shyblack-smart-ride-accepter-1.0.49.apk",
-  "url": "/downloads/shyblack-smart-ride-accepter-1.0.49.apk",
-  "sizeBytes": 92787252,
-  "sha256": "419a5fc443da9df59c5ca8893ad496e25b34b425eb849fe1a24b151be04743f2",
+  "versionName": "1.0.53",
+  "versionCode": 55,
+  "fileName": "shyblack-smart-ride-accepter-1.0.53.apk",
+  "url": "/downloads/shyblack-smart-ride-accepter-1.0.53.apk",
+  "sizeBytes": 99451602,
+  "sha256": "8a4b4f2162f53e2c22671858909cac0fb8263bcc00482c88b8943119a7e2dc97",
   "signerSha256": "9a964a130b9956544510ef6004a94e20c47dbd512fe0ac4dbbbfe29fbf515239",
   "notes": [
-    "Dashboard now shows your subscription: \"Subscription active\" with the time left counting down, or \"Subscription ended\" when it runs out. Tap it to renew",
-    "Automatic acceptance keeps working during phone calls (from 1.0.48)",
-    "After updating, turn Automatic acceptance on again in Settings"
+    "Re-posted orders: if a rider cancels and re-posts the same order, ShyBlack accepts it again.",
+    "No repeat taps on the trip screen after an order is accepted.",
+    "Faster fast tap (50 ms press); the green indicator on accept is gone.",
+    "Accept delay setting removed: taps are never delayed.",
+    "Accessibility now receives events only from the supported ride apps.",
+    "Fast tap turns off after an app update or phone restart, like automatic acceptance."
   ],
   "minAndroid": "9 (API 28)",
-  "releaseDate": "2026-12-22"
+  "releaseDate": "2026-12-24"
 }
