@@ -41,6 +41,8 @@ class ActionSingleFlightGuard(
         val claimedAt: Long,
         val lastSeenAt: Long,
         val status: Status,
+        /** Offer window the claim was taken for; null when unknown (older claims). */
+        val windowId: Int? = null,
     )
 
     sealed class Result {
@@ -63,10 +65,24 @@ class ActionSingleFlightGuard(
 
     private val lock = Any()
 
-    fun tryClaim(key: OfferActionKey, now: Long): Result = synchronized(lock) {
+    /**
+     * [windowId] is the offer window being tapped. [isNewOfferCard] is asked
+     * only when a delivered tap holds the key and [windowId] differs from the
+     * claim's window: true means that window is a fresh offer card (live
+     * 2026-12-24 07:30: the rider cancelled and Uber re-posted the same ₹77.25
+     * order in a new bottom card, which must be accepted again). The trip
+     * screen that was re-tapped at 06:40 was a near full-screen window, so it
+     * is still refused.
+     */
+    fun tryClaim(
+        key: OfferActionKey,
+        now: Long,
+        windowId: Int? = null,
+        isNewOfferCard: () -> Boolean = { false },
+    ): Result = synchronized(lock) {
         val claims = store.load().filterValues { isLive(it, now) }.toMutableMap()
         val existing = claims[key.value]
-        if (existing != null) {
+        if (existing != null && !RepostPolicy.isRepost(existing, windowId, isNewOfferCard)) {
             // Seeing the offer again extends the hold: a card that stays on
             // screen can never be tapped twice.
             claims[key.value] = existing.copy(lastSeenAt = maxOf(existing.lastSeenAt, now))
@@ -74,7 +90,7 @@ class ActionSingleFlightGuard(
             return Result.Refused(idFactory(), existing.actionEventId, existing.status)
         }
         val id = idFactory()
-        claims[key.value] = Claim(key.value, id, now, now, Status.CLAIMED)
+        claims[key.value] = Claim(key.value, id, now, now, Status.CLAIMED, windowId)
         store.save(claims)
         Result.Granted(id)
     }
@@ -153,11 +169,31 @@ data class OfferActionKey(val value: String) {
     }
 }
 
+/** Re-posted offer after a delivered tap (owner request 2026-12-24). */
+object RepostPolicy {
+    /** A bottom card starts at or below this share of the screen height. */
+    const val CARD_MIN_TOP_FRACTION = 0.4
+
+    fun isRepost(
+        existing: ActionSingleFlightGuard.Claim,
+        windowId: Int?,
+        isNewOfferCard: () -> Boolean,
+    ): Boolean =
+        existing.status == ActionSingleFlightGuard.Status.DISPATCHED &&
+            windowId != null && existing.windowId != null &&
+            windowId != existing.windowId &&
+            isNewOfferCard()
+
+    /** Uber's offer sheet: a window whose top is in the lower part of the screen. */
+    fun isBottomCard(windowTop: Int, screenHeight: Int): Boolean =
+        screenHeight > 0 && windowTop >= (screenHeight * CARD_MIN_TOP_FRACTION).toInt()
+}
+
 /** Plain-text claim encoding (one claim per line, tab-separated). */
 object ActionClaimCodec {
     fun encode(claims: Map<String, ActionSingleFlightGuard.Claim>): String =
         claims.values.joinToString("\n") { c ->
-            listOf(c.key, c.actionEventId, c.claimedAt, c.lastSeenAt, c.status.name)
+            listOfNotNull(c.key, c.actionEventId, c.claimedAt, c.lastSeenAt, c.status.name, c.windowId)
                 .joinToString("\t")
         }
 
@@ -166,13 +202,14 @@ object ActionClaimCodec {
         val result = LinkedHashMap<String, ActionSingleFlightGuard.Claim>()
         for (line in raw.split('\n')) {
             val parts = line.split('\t')
-            if (parts.size != 5) continue
+            if (parts.size != 5 && parts.size != 6) continue
             val claimedAt = parts[2].toLongOrNull() ?: continue
             val lastSeenAt = parts[3].toLongOrNull() ?: continue
             val status = runCatching { ActionSingleFlightGuard.Status.valueOf(parts[4]) }
                 .getOrNull() ?: continue
             result[parts[0]] = ActionSingleFlightGuard.Claim(
                 parts[0], parts[1], claimedAt, lastSeenAt, status,
+                parts.getOrNull(5)?.toIntOrNull(),
             )
         }
         return result

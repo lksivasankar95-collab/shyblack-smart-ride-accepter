@@ -27,6 +27,9 @@ class MonitoringRestartReceiver : BroadcastReceiver() {
         // Auto reject follows the same rule.
         val rejectWasOn = com.shyblack.shyblack_smart_ride_accepter.reject.AutoRejectStore(context).forceOff()
         if (rejectWasOn) Log.i(TAG, "autoreject-forced-off action=$action")
+        // Fast tap too (owner request 2026-12-24): off after update or reboot.
+        val fastTapWasOn = com.shyblack.shyblack_smart_ride_accepter.fasttap.FastTap.forceOff(context)
+        if (fastTapWasOn) Log.i(TAG, "fasttap-forced-off action=$action")
         // NT1: say so, or the driver waits for taps that never come.
         if (AutoAcceptStatusText.notifyForcedOff(
                 wasOn = wasOn,

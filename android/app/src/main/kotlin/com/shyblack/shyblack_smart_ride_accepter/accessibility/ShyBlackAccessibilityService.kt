@@ -2825,7 +2825,16 @@ class ShyBlackAccessibilityService : AccessibilityService() {
         // offer (same platform and fare, seen within the hold window) already
         // had an action attempt; the attempt is recorded, never repeated.
         val actionKey = OfferActionKey.of(platform, expectedFarePaise)
-        val claim = actionGuard.tryClaim(actionKey, SystemClock.elapsedRealtime())
+        val offerWindowId = gestureTarget?.windowId ?: actionNode?.windowId
+        val claim = actionGuard.tryClaim(actionKey, SystemClock.elapsedRealtime(), offerWindowId) {
+            val screenHeight = displayBounds()?.height() ?: 0
+            val window = currentDispatchWindows().firstOrNull { it.windowId == offerWindowId }
+            val card = window != null && RidePlatform.fromPackage(window.packageName) == platform &&
+                RepostPolicy.isBottomCard(window.top, screenHeight)
+            timingLog("accept-repost-check offerId=$recordId window=$offerWindowId top=${window?.top} " +
+                "screenH=$screenHeight newCard=$card")
+            card
+        }
         if (claim is ActionSingleFlightGuard.Result.Refused) {
             actionNode?.recycle()
             store.recordDuplicatePrevented()

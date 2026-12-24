@@ -251,7 +251,7 @@ const userGuide = <GuideSection>[
             'Ride platforms may not allow automated acceptance and could '
             'restrict your account: the choice is yours. It needs an active '
             'subscription and turns itself off after a phone restart or an '
-            'app update (auto reject and the multi-clicker do too).',
+            'app update (auto reject, Fast tap and the multi-clicker do too).',
         where: 'Settings → Detection & safety → Automatic acceptance.',
       ),
       GuideEntry(

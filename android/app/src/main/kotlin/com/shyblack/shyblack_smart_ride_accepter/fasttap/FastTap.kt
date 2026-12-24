@@ -80,6 +80,22 @@ object FastTap {
         sync(context, retryNow = enabled)
     }
 
+    /**
+     * Owner request 2026-12-24: like auto accept, auto reject and the
+     * multi-clicker, Fast tap is OFF after an app update/reinstall or a phone
+     * restart; the driver turns it on again. Pairing is kept. Returns true
+     * when a method was on.
+     */
+    fun forceOff(context: Context): Boolean {
+        val wasOn = ORDER.filter { isEnabled(context, it) }
+        if (wasOn.isEmpty()) return false
+        val edit = prefs(context).edit()
+        wasOn.forEach { edit.putBoolean(KEY_ENABLED + it.wireName, false); statuses[it] = Status.OFF }
+        edit.commit()
+        sync(context)
+        return true
+    }
+
     /** Follows the saved switches. Call after a change and when the service starts. */
     fun sync(context: Context, retryNow: Boolean = false) {
         val app = context.applicationContext
