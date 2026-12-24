@@ -47,11 +47,61 @@ class LocalAdb private constructor(
         return pair(HOST, port, code)
     }
 
+    /** True while this link runs over the fixed port (works with Wi-Fi off). */
+    @Volatile
+    var onFixedPort: Boolean = false
+        private set
+
+    /**
+     * Fixed port first (no Wi-Fi needed), else Wireless debugging found by
+     * mDNS (needs Wi-Fi). Both only ever on 127.0.0.1.
+     */
     fun connectLocal(context: Context): Boolean {
         if (isConnected) return true
+        if (connectFixed()) return true
         val port = discover(context, AdbMdns.SERVICE_TYPE_TLS_CONNECT) ?: return false
         connect(HOST, port)
+        onFixedPort = false
         return isConnected
+    }
+
+    /** Plain ADB on 127.0.0.1:[FIXED_PORT]; ADB key authorization still applies. */
+    fun connectFixed(): Boolean {
+        if (isConnected && onFixedPort) return true
+        val up = try {
+            connect(HOST, FIXED_PORT)
+            isConnected
+        } catch (_: Exception) {
+            false
+        }
+        onFixedPort = up
+        return up
+    }
+
+    /**
+     * Owner request 2026-12-24: asks adbd (over the live Wireless debugging
+     * link) to also listen on [FIXED_PORT], like `adb tcpip`, then reconnects
+     * through it, so fast tap keeps working after Wi-Fi is turned off. Lasts
+     * until the phone restarts or [closeFixedPort].
+     */
+    fun openFixedPort(): Boolean {
+        if (onFixedPort && isConnected) return true
+        openStream("tcpip:$FIXED_PORT").use { it.openInputStream().bufferedReader().readLine() }
+        runCatching { disconnect() }
+        repeat(FIXED_RETRIES) {
+            Thread.sleep(FIXED_RETRY_MS)
+            if (connectFixed()) return true
+        }
+        return false
+    }
+
+    /** Puts adbd back to normal (`adb usb`): the fixed port stops listening. */
+    fun closeFixedPort(): Boolean {
+        if (!connectFixed()) return false
+        runCatching { openStream("usb:").use { it.openInputStream().bufferedReader().readLine() } }
+        runCatching { disconnect() }
+        onFixedPort = false
+        return true
     }
 
     /** Runs the direct touch; true only when the phone's `input` tool reported success. */
@@ -74,6 +124,10 @@ class LocalAdb private constructor(
 
     companion object {
         private const val HOST = "127.0.0.1"
+        /** The classic adb tcpip port. */
+        const val FIXED_PORT = 5555
+        private const val FIXED_RETRIES = 12
+        private const val FIXED_RETRY_MS = 500L
         private const val CONNECT_TIMEOUT_S = 8L
         private const val DISCOVERY_TIMEOUT_S = 6L
         private const val DIRECTORY = "fasttap"

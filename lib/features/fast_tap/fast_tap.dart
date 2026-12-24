@@ -12,7 +12,7 @@ enum FastTapMethod {
   wirelessAdb(
     'wirelessAdb',
     'Wireless ADB tap',
-    'Sends each tap over Wireless debugging. Slower, and Wi-Fi must stay on.',
+    'Sends each tap over Wireless debugging. Slower. After one Wi-Fi connection it works without Wi-Fi until a restart.',
   );
 
   const FastTapMethod(this.wire, this.title, this.subtitle);
@@ -27,6 +27,7 @@ class FastTapState {
     this.statuses = const {},
     this.active,
     this.paired = false,
+    this.fixedPort = false,
     this.automatic = true,
     this.developerOptions,
     this.wirelessDebugging,
@@ -54,6 +55,7 @@ class FastTapState {
           .where((m) => m.wire == map['active'])
           .firstOrNull,
       paired: map['paired'] == true,
+      fixedPort: map['fixedPort'] == true,
       automatic: map['automatic'] != false,
       developerOptions: map['developerOptions'] as bool?,
       wirelessDebugging: map['wirelessDebugging'] as bool?,
@@ -73,6 +75,10 @@ class FastTapState {
   /// True once Wireless debugging has accepted ShyBlack on this phone.
   final bool paired;
 
+  /// True when ShyBlack switched this phone's debugging to its fixed port:
+  /// Fast tap then works with Wi-Fi off, until the phone restarts.
+  final bool fixedPort;
+
   /// False when Action providers is set to manual only or accessibility only.
   final bool automatic;
 
@@ -91,6 +97,7 @@ class FastTapState {
   String statusOf(FastTapMethod method) => !enabled.contains(method)
       ? 'Off'
       : switch (statuses[method]) {
+          'ready' when fixedPort => 'Connected · works without Wi-Fi',
           'ready' => 'Connected',
           'connecting' => 'Connecting…',
           'pairing_failed' => 'Pairing failed',
@@ -115,7 +122,11 @@ class FastTapState {
       return 'Faster accept taps over Wireless debugging';
     }
     if (!automatic) return 'On · not used: choose Automatic in Tap method';
-    if (active != null) return 'On · connected: ${active!.title}';
+    if (active != null) {
+      return fixedPort
+          ? 'On · connected: ${active!.title} · works without Wi-Fi'
+          : 'On · connected: ${active!.title}';
+    }
     if (wirelessDebugging == false) {
       return 'On · Wireless debugging is off (it needs Wi-Fi). '
           'Taps use accessibility';

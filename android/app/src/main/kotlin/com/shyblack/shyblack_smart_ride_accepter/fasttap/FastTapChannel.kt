@@ -115,6 +115,7 @@ class FastTapChannel(private val context: Context) {
         },
         "active" to FastTap.readyMethods().firstOrNull()?.wireName,
         "paired" to FastTap.isPaired(context),
+        "fixedPort" to FastTap.fixedPortOpen(context),
         "automatic" to (store.actionProviderPreference() == ActionProviderPreference.AUTOMATIC),
         "developerOptions" to developerOptionsOn(),
         "wirelessDebugging" to wirelessDebuggingOn(),

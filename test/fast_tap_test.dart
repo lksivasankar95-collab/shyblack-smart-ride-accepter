@@ -348,4 +348,27 @@ void main() {
       expect(tile(tester, FastTapMethod.wirelessAdb).value, isFalse);
     },
   );
+
+  test('fixed port: status says it works without Wi-Fi (owner 2026-12-24)', () {
+    final on = FastTapState.fromMap(const {
+      'methods': {
+        'builtInHelper': {'enabled': true, 'status': 'ready'},
+      },
+      'active': 'builtInHelper',
+      'paired': true,
+      'fixedPort': true,
+      'automatic': true,
+    });
+    expect(on.fixedPort, isTrue);
+    expect(on.statusOf(FastTapMethod.helper), 'Connected · works without Wi-Fi');
+    expect(on.summary, contains('works without Wi-Fi'));
+    final off = FastTapState.fromMap(const {
+      'methods': {
+        'builtInHelper': {'enabled': true, 'status': 'ready'},
+      },
+      'active': 'builtInHelper',
+    });
+    expect(off.fixedPort, isFalse);
+    expect(off.statusOf(FastTapMethod.helper), 'Connected');
+  });
 }

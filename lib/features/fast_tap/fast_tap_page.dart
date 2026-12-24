@@ -252,8 +252,23 @@ class _FastTapPageState extends ConsumerState<FastTapPage>
           text:
               'Press Pair. In Wireless debugging choose "Pair device with '
               'pairing code". Keep the code on screen, pull down the '
-              'notifications and type it into the ShyBlack notification.',
+              'notifications and type it into the ShyBlack notification. '
+              'Any Wi-Fi or a friend\'s hotspot is enough; no PC is needed. '
+              'Once connected, ShyBlack switches debugging to a fixed port, '
+              'so Fast tap keeps working after you turn Wi-Fi off. Keep '
+              'Developer options on. After a phone restart, connect once '
+              'more on Wi-Fi. If the phone asks "Allow debugging?", tick '
+              '"Always allow" and tap Allow.',
         ),
+        if (state.fixedPort)
+          const Padding(
+            padding: EdgeInsets.only(bottom: 8),
+            child: Text(
+              'Fixed port on: Fast tap works without Wi-Fi until the phone '
+              'restarts.',
+              key: Key('fasttap-fixed-port'),
+            ),
+          ),
         FilledButton(
           key: const Key('fasttap-pair'),
           onPressed: _busy ? null : () => _run(_bridge.startPairing),

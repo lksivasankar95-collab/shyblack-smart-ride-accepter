@@ -278,9 +278,12 @@ const userGuide = <GuideSection>[
             'switch turns off; after renewing, turn it on again.',
         when:
             'If accessibility taps do not work in your ride app. It needs '
-            'Developer options and Wireless debugging, and Wireless debugging '
-            'works only on Wi-Fi: on mobile data it turns off and taps go '
-            'back to accessibility. The page has buttons that open the right '
+            'Developer options and, once, Wireless debugging on any Wi-Fi or '
+            'a friend\'s hotspot (no PC). After it connects, ShyBlack switches '
+            'debugging to a fixed port, so Fast tap keeps working on mobile '
+            'data with Wi-Fi off, until the phone restarts; then connect once '
+            'more on Wi-Fi. Turning Fast tap off closes that port. Without '
+            'it, taps go back to accessibility. The page has buttons that open the right '
             'screens. Some banking apps may not open meanwhile, and ride apps '
             'may restrict or block your account for automation.',
         where:
@@ -599,8 +602,8 @@ const userGuide = <GuideSection>[
             'Uber and Ola sometimes ignore automatic taps or give the ride to '
             'another driver. History will show "Result unknown". After 3 Uber '
             'taps that Uber leaves on screen, ShyBlack stops tapping Uber by '
-            'that method. Fast tap may help, but only while Wireless debugging '
-            'is connected (Wi-Fi). Accept those offers yourself when you see '
+            'that method. Fast tap may help (after one Wi-Fi connection it '
+            'works without Wi-Fi until a restart). Accept those offers yourself when you see '
             'the alert.',
       ),
       GuideEntry(

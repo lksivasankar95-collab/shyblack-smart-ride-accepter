@@ -28,6 +28,8 @@ object FastTap {
     private const val KEY_PORT = "helper_port"
     private const val KEY_TOKEN = "helper_token"
     private const val KEY_PAIRED = "paired"
+    /** Boot count when the fixed port was opened (it closes itself at restart). */
+    private const val KEY_FIXED_BOOT = "fixed_port_boot"
     private const val CHECK_S = 15L
     private const val RETRY_MS = 60_000L
 
@@ -171,7 +173,22 @@ object FastTap {
         if (down.isNotEmpty()) connect(app, down)
         // The helper does not need the ADB session once it runs.
         if (!wantAdb && adb?.isConnected == true) attempt("disconnect") { adb?.disconnect(); true }
+        // Fast tap fully off: close the fixed port again (never left open).
+        if (!wantHelper && !wantAdb && fixedPortOpen(app)) {
+            attempt("fixed-port-close") { open(app).closeFixedPort() }
+            prefs(app).edit().remove(KEY_FIXED_BOOT).apply()
+            Log.i(TAG, "fixed-port closed")
+        }
     }
+
+    /** True when ShyBlack opened the fixed port since the last phone restart. */
+    fun fixedPortOpen(context: Context): Boolean {
+        val saved = prefs(context).getInt(KEY_FIXED_BOOT, -1)
+        return saved >= 0 && saved == bootCount(context)
+    }
+
+    private fun bootCount(context: Context): Int =
+        android.provider.Settings.Global.getInt(context.contentResolver, android.provider.Settings.Global.BOOT_COUNT, -2)
 
     private fun connect(app: Context, down: List<ActionProvider>) {
         down.forEach { if (isReady(it)) statuses[it] = Status.NOT_CONNECTED }
@@ -181,8 +198,18 @@ object FastTap {
         if (lastAttemptAt != 0L && now - lastAttemptAt < RETRY_MS) return
         lastAttemptAt = now
         down.forEach { set(app, it, Status.CONNECTING) }
-        val linked = attempt("connect") { open(app).connectLocal(app) }
+        val link = open(app)
+        var linked = attempt("connect") { link.connectLocal(app) }
         if (linked) markPaired(app)
+        if (linked && link.onFixedPort) {
+            prefs(app).edit().putInt(KEY_FIXED_BOOT, bootCount(app)).apply()
+        } else if (linked) {
+            // Owner request 2026-12-24: switch to the fixed port so Wi-Fi can go off.
+            val fixed = attempt("fixed-port") { link.openFixedPort() }
+            if (fixed) prefs(app).edit().putInt(KEY_FIXED_BOOT, bootCount(app)).apply()
+            Log.i(TAG, "fixed-port opened=$fixed")
+            if (!fixed) linked = attempt("reconnect") { link.connectLocal(app) }
+        }
         for (method in down) {
             val up = linked && (method == ActionProvider.WIRELESS_ADB || attempt("helper-start") { startHelper(app) })
             set(app, method, if (up) Status.READY else Status.NOT_CONNECTED)
