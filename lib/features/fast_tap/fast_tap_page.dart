@@ -8,6 +8,8 @@ import '../../core/widgets/settings_switch_row.dart';
 import '../../core/widgets/shy_widgets.dart';
 import '../action_capabilities/action_capabilities.dart';
 import '../action_capabilities/action_capabilities_page.dart';
+import '../subscription/premium_state.dart';
+import '../subscription/subscription_controller.dart';
 import 'fast_tap.dart';
 
 /// Settings → Tap method & Fast tap (Premium only): two optional ways to send the accept
@@ -133,8 +135,12 @@ class _FastTapPageState extends ConsumerState<FastTapPage>
     );
   }
 
+  /// Server status first; the 1-minute native token only when it is unknown.
+  PremiumState _premium() =>
+      premiumStateOf(ref.watch(subscriptionStatusProvider), DateTime.now());
+
   List<Widget> _content(FastTapState state) => [
-    if (!state.premium)
+    if (!_premiumOk(_premium(), state))
       const Padding(
         padding: EdgeInsets.only(bottom: 16),
         child: InfoBanner(
@@ -164,10 +170,17 @@ class _FastTapPageState extends ConsumerState<FastTapPage>
               title: Text(method.title),
               subtitle: Text('${method.subtitle}\n${state.statusOf(method)}'),
               isThreeLine: true,
-              value: state.enabled.contains(method),
-              // Turning off is always allowed.
+              // Without Premium every switch shows off (owner 2026-12-24).
+              value:
+                  state.enabled.contains(method) &&
+                  _premium() != PremiumState.inactive,
+              // Turning off what is shown on is always allowed; a switch
+              // shown off can only be turned on with Premium.
               onChanged:
-                  !_busy && (state.enabled.contains(method) || state.canTurnOn)
+                  !_busy &&
+                      ((state.enabled.contains(method) &&
+                              _premium() != PremiumState.inactive) ||
+                          _canTurnOn(_premium(), state))
                   ? (value) => _toggle(method, value)
                   : null,
             ),
@@ -350,6 +363,13 @@ class _BuildNumberPicture extends StatelessWidget {
 /// Turns Fast tap [methods] on (after the driver confirms) or off. Used by the
 /// page's own switches and by the one switch on the main Settings screen,
 /// which turns both methods on or off. Null = the driver cancelled.
+bool _premiumOk(PremiumState premium, FastTapState state) =>
+    premium == PremiumState.active ||
+    (premium == PremiumState.unknown && state.premium);
+
+bool _canTurnOn(PremiumState premium, FastTapState state) =>
+    _premiumOk(premium, state) && state.supported && state.complianceAuthorized;
+
 Future<FastTapResult?> changeFastTap(
   BuildContext context,
   WidgetRef ref,
@@ -388,6 +408,14 @@ Future<FastTapResult?> changeFastTap(
     );
     if (confirmed != true) return null;
   }
+  if (enable) {
+    // Like automatic acceptance: the native token lives 1 minute, so fetch a
+    // fresh one before the native side checks Premium. A failed fetch leaves
+    // the check as it was (fail closed).
+    try {
+      await ref.read(subscriptionStatusProvider.notifier).refresh();
+    } catch (_) {}
+  }
   final bridge = ref.read(fastTapBridgeProvider);
   var result = const FastTapResult();
   for (final method in methods) {
@@ -411,6 +439,7 @@ class FastTapSwitchRow extends ConsumerStatefulWidget {
 class _FastTapSwitchRowState extends ConsumerState<FastTapSwitchRow>
     with WidgetsBindingObserver {
   bool _busy = false;
+  bool _turningOff = false;
 
   @override
   void initState() {
@@ -446,16 +475,32 @@ class _FastTapSwitchRowState extends ConsumerState<FastTapSwitchRow>
   @override
   Widget build(BuildContext context) {
     final state = ref.watch(fastTapStateProvider).value;
-    final on = state != null && state.enabled.isNotEmpty;
+    final premium = premiumStateOf(
+      ref.watch(subscriptionStatusProvider),
+      DateTime.now(),
+    );
+    final stored = state != null && state.enabled.isNotEmpty;
+    // Owner 2026-12-24: without an active subscription Fast tap is off, on
+    // screen and in the saved setting; after renewing, turn it on again.
+    if (premium == PremiumState.inactive && stored && !_turningOff) {
+      _turningOff = true;
+      scheduleMicrotask(() async {
+        if (mounted) await changeFastTap(context, ref, false);
+        _turningOff = false;
+      });
+    }
+    final on = stored && premium != PremiumState.inactive;
     return SettingsSwitchRow(
       key: const Key('settings-fasttap'),
       switchKey: const Key('settings-fasttap-switch'),
       icon: Icons.bolt_outlined,
       title: 'Tap method & Fast tap (Premium)',
-      subtitle: state?.summary ?? 'Checking…',
+      subtitle: premium == PremiumState.inactive
+          ? 'Off · needs an active subscription'
+          : state?.summary ?? 'Checking…',
       value: on,
       // Turning off is always allowed.
-      onChanged: !_busy && state != null && (on || state.canTurnOn)
+      onChanged: !_busy && state != null && (on || _canTurnOn(premium, state))
           ? _toggle
           : null,
       onOpen: () => Navigator.of(context)

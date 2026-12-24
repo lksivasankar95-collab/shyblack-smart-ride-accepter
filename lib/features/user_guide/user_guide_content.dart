@@ -282,7 +282,8 @@ const userGuide = <GuideSection>[
             'Wireless ADB, else accessibility. The page shows "Connected" or '
             '"Paired" by itself once pairing is done. Below it, "How ShyBlack '
             'taps" chooses Automatic, Accessibility only or Manual only; Fast '
-            'tap is used only with Automatic.',
+            'tap is used only with Automatic. When the subscription ends the '
+            'switch turns off; after renewing, turn it on again.',
         when:
             'If accessibility taps do not work in your ride app. It needs '
             'Developer options and Wireless debugging, and Wireless debugging '
@@ -299,7 +300,8 @@ const userGuide = <GuideSection>[
         what:
             'Presses the ride app\'s Reject/Decline button on offers that '
             'were read clearly but fail your fare or pickup rule. Offers it '
-            'cannot read clearly are left alone.',
+            'cannot read clearly are left alone. When the subscription ends '
+            'the switch turns off; after renewing, turn it on again.',
         when:
             'Use only if you want bad offers cleared quickly. Rejecting many '
             'offers can affect your standing on some platforms.',

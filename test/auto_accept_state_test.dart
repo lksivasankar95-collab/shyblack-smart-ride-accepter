@@ -7,7 +7,10 @@ void main() {
   test('ON with platform authorization and a verified subscription', () {
     final s = autoAcceptState(platformAuthorized: true, entitled: true);
     expect(s, AutoAcceptState.active);
-    expect(autoAcceptBannerMessage(s), contains('will be accepted automatically'));
+    expect(
+      autoAcceptBannerMessage(s),
+      contains('will be accepted automatically'),
+    );
   });
 
   test('no verified subscription: BLOCKED, never claims acceptance', () {
@@ -22,7 +25,10 @@ void main() {
     for (final entitled in [true, false]) {
       final s = autoAcceptState(platformAuthorized: false, entitled: entitled);
       expect(s, AutoAcceptState.blockedByPlatform);
-      expect(autoAcceptBannerMessage(s), contains('platform authorization required'));
+      expect(
+        autoAcceptBannerMessage(s),
+        contains('platform authorization required'),
+      );
     }
   });
 }

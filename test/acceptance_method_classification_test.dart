@@ -65,26 +65,31 @@ void main() {
       );
     });
 
-    test('the new native state for a refusal (actionBlocked) reads the same', () {
-      final row = offer(
-        state: AcceptanceState.actionBlocked,
-        driver: DriverConfirmation.confirmed,
-        evidence: const OutcomeEvidence(
-          outcomeStage: 'dispatch_blocked',
-          outcomeReason: 'blocked_duplicate_action',
-        ),
-      );
-      expect(row.acceptanceState.label, 'Action blocked');
-      expect(methodOf(row), AcceptanceMethodText.manualReported);
-    });
+    test(
+      'the new native state for a refusal (actionBlocked) reads the same',
+      () {
+        final row = offer(
+          state: AcceptanceState.actionBlocked,
+          driver: DriverConfirmation.confirmed,
+          evidence: const OutcomeEvidence(
+            outcomeStage: 'dispatch_blocked',
+            outcomeReason: 'blocked_duplicate_action',
+          ),
+        );
+        expect(row.acceptanceState.label, 'Action blocked');
+        expect(methodOf(row), AcceptanceMethodText.manualReported);
+      },
+    );
 
     test('driver report on a plain eligible offer is manual', () {
       expect(
-        methodOf(offer(
-          state: AcceptanceState.acceptanceUnverified,
-          driver: DriverConfirmation.confirmed,
-          method: 'driver-reported',
-        )),
+        methodOf(
+          offer(
+            state: AcceptanceState.acceptanceUnverified,
+            driver: DriverConfirmation.confirmed,
+            method: 'driver-reported',
+          ),
+        ),
         AcceptanceMethodText.manualReported,
       );
     });
@@ -92,7 +97,12 @@ void main() {
     test('eligible, nothing tapped, no report: notification only', () {
       expect(methodOf(offer()), AcceptanceMethodText.noTap);
       expect(
-        methodOf(offer(eligibility: Eligibility.ignored, state: AcceptanceState.rejected)),
+        methodOf(
+          offer(
+            eligibility: Eligibility.ignored,
+            state: AcceptanceState.rejected,
+          ),
+        ),
         AcceptanceMethodText.none,
       );
     });
@@ -124,7 +134,10 @@ void main() {
     test('an approved decision alone is not a tap', () {
       final row = offer(
         state: AcceptanceState.acceptanceAuthorized,
-        evidence: const OutcomeEvidence(decisionCode: 'approved', autoDecision: true),
+        evidence: const OutcomeEvidence(
+          decisionCode: 'approved',
+          autoDecision: true,
+        ),
       );
       expect(methodOf(row), AcceptanceMethodText.noTap);
     });

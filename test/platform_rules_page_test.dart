@@ -130,7 +130,10 @@ void main() {
         find.byKey(const Key('platform-rule-uber-fare')),
         fare,
       );
-      await tester.enterText(find.byKey(const Key('platform-rule-uber-km')), km);
+      await tester.enterText(
+        find.byKey(const Key('platform-rule-uber-km')),
+        km,
+      );
       await tester.tap(find.byKey(const Key('platform-rule-uber-save')));
       await tester.pumpAndSettle();
     }

@@ -50,7 +50,10 @@ void main() {
   Future<RideOffer> load(String id) async =>
       (await repository.query()).singleWhere((o) => o.id == id);
 
-  Future<void> advance(String id, List<(AcceptanceState, OutcomeEvidence?)> steps) async {
+  Future<void> advance(
+    String id,
+    List<(AcceptanceState, OutcomeEvidence?)> steps,
+  ) async {
     for (final (state, detail) in steps) {
       expect(
         await repository.applyNativeState(id: id, state: state, detail: detail),
@@ -78,44 +81,50 @@ void main() {
     expect(stored.evidence.pickupDistanceKm, isNull);
   });
 
-  test('state event detail is persisted; later events keep the method', () async {
-    await repository.insert(offer(state: AcceptanceState.acceptanceAuthorized));
-    await advance('o1', [
-      (
-        AcceptanceState.actionAttempted,
-        const OutcomeEvidence(
-          outcomeStage: 'dispatch',
-          outcomeReason: 'click_started',
-          actionMethod: 'node',
+  test(
+    'state event detail is persisted; later events keep the method',
+    () async {
+      await repository.insert(
+        offer(state: AcceptanceState.acceptanceAuthorized),
+      );
+      await advance('o1', [
+        (
+          AcceptanceState.actionAttempted,
+          const OutcomeEvidence(
+            outcomeStage: 'dispatch',
+            outcomeReason: 'click_started',
+            actionMethod: 'node',
+          ),
         ),
-      ),
-      (
-        AcceptanceState.actionExecuted,
-        const OutcomeEvidence(
-          outcomeStage: 'dispatch',
-          outcomeReason: 'click_executed',
-          actionMethod: 'node',
+        (
+          AcceptanceState.actionExecuted,
+          const OutcomeEvidence(
+            outcomeStage: 'dispatch',
+            outcomeReason: 'click_executed',
+            actionMethod: 'node',
+          ),
         ),
-      ),
-      (
-        AcceptanceState.acceptedConfirmed,
-        const OutcomeEvidence(
-          outcomeStage: 'verification',
-          outcomeReason: 'verify_confirmed',
-          verificationSource: 'ocr',
-          verificationResult: 'CONFIRMED',
-          verificationEvidence: 'attempt=1 executedToObservedMs=900 windows=3',
+        (
+          AcceptanceState.acceptedConfirmed,
+          const OutcomeEvidence(
+            outcomeStage: 'verification',
+            outcomeReason: 'verify_confirmed',
+            verificationSource: 'ocr',
+            verificationResult: 'CONFIRMED',
+            verificationEvidence:
+                'attempt=1 executedToObservedMs=900 windows=3',
+          ),
         ),
-      ),
-    ]);
-    final stored = await load('o1');
-    expect(stored.acceptanceState, AcceptanceState.acceptedConfirmed);
-    expect(stored.evidence.actionMethod, 'node');
-    expect(stored.evidence.outcomeStage, 'verification');
-    expect(stored.evidence.verificationSource, 'ocr');
-    expect(stored.acceptanceMethod, 'native-verified');
-    expect(OfferOutcomeX.of(stored), OfferOutcome.acceptedConfirmed);
-  });
+      ]);
+      final stored = await load('o1');
+      expect(stored.acceptanceState, AcceptanceState.acceptedConfirmed);
+      expect(stored.evidence.actionMethod, 'node');
+      expect(stored.evidence.outcomeStage, 'verification');
+      expect(stored.evidence.verificationSource, 'ocr');
+      expect(stored.acceptanceMethod, 'native-verified');
+      expect(OfferOutcomeX.of(stored), OfferOutcome.acceptedConfirmed);
+    },
+  );
 
   test('blocked dispatch reason is persisted (required test 7)', () async {
     await repository.insert(offer(state: AcceptanceState.acceptanceAuthorized));
@@ -184,7 +193,10 @@ void main() {
       expect(stored.driverConfirmation, DriverConfirmation.confirmed);
       // Native verification can still confirm afterwards.
       await advance('o1', [(AcceptanceState.acceptedConfirmed, null)]);
-      expect((await load('o1')).acceptanceState, AcceptanceState.acceptedConfirmed);
+      expect(
+        (await load('o1')).acceptanceState,
+        AcceptanceState.acceptedConfirmed,
+      );
     });
 
     test('before any native action the old behaviour is kept', () async {
@@ -202,30 +214,37 @@ void main() {
     });
   });
 
-  test('dashboard and history agree on stored rows (required test 4)', () async {
-    await repository.insert(offer(id: 'a'));
-    await repository.insert(offer(id: 'b', state: AcceptanceState.actionExecuted));
-    await repository.insert(offer(id: 'c', state: AcceptanceState.actionExecuted));
-    await advance('c', [(AcceptanceState.acceptedConfirmed, null)]);
-    await repository.insert(offer(id: 'd'));
-    await repository.updateDriverConfirmation(
-      id: 'd',
-      confirmation: DriverConfirmation.confirmed,
-      acceptanceResult: AcceptanceResult.driverConfirmed,
-    );
-    final rows = await repository.query();
-    final now = detected.add(const Duration(seconds: 30));
-    final stats = DashboardStats.fromOffers(rows, day: detected, now: now);
-    for (final outcome in OfferOutcome.values) {
-      expect(
-        stats.count(outcome),
-        rows.where((o) => OfferOutcomeX.of(o, now: now) == outcome).length,
-        reason: outcome.name,
+  test(
+    'dashboard and history agree on stored rows (required test 4)',
+    () async {
+      await repository.insert(offer(id: 'a'));
+      await repository.insert(
+        offer(id: 'b', state: AcceptanceState.actionExecuted),
       );
-    }
-    expect(stats.accepted, 1);
-    expect(stats.tapSent, 2);
-  });
+      await repository.insert(
+        offer(id: 'c', state: AcceptanceState.actionExecuted),
+      );
+      await advance('c', [(AcceptanceState.acceptedConfirmed, null)]);
+      await repository.insert(offer(id: 'd'));
+      await repository.updateDriverConfirmation(
+        id: 'd',
+        confirmation: DriverConfirmation.confirmed,
+        acceptanceResult: AcceptanceResult.driverConfirmed,
+      );
+      final rows = await repository.query();
+      final now = detected.add(const Duration(seconds: 30));
+      final stats = DashboardStats.fromOffers(rows, day: detected, now: now);
+      for (final outcome in OfferOutcome.values) {
+        expect(
+          stats.count(outcome),
+          rows.where((o) => OfferOutcomeX.of(o, now: now) == outcome).length,
+          reason: outcome.name,
+        );
+      }
+      expect(stats.accepted, 1);
+      expect(stats.tapSent, 2);
+    },
+  );
 
   test('schema v6 adds nullable evidence columns to old databases', () async {
     // 2026-12-12: current schema is v7 (adds notification_status); the
@@ -261,15 +280,15 @@ void main() {
       databasePath: path,
       factory: databaseFactoryFfi,
     );
-    final columns = (await upgraded.rawQuery('PRAGMA table_info(offers)'))
-        .map((row) => row['name'] as String)
-        .toSet();
+    final columns = (await upgraded.rawQuery(
+      'PRAGMA table_info(offers)',
+    )).map((row) => row['name'] as String).toSet();
     expect(columns, containsAll(OutcomeEvidence.columns.keys));
     expect(columns, containsAll(OutcomeEvidence.v7Columns.keys));
     expect(columns, containsAll(OutcomeEvidence.v8Columns.keys));
-    final fresh = (await database.rawQuery('PRAGMA table_info(offers)'))
-        .map((row) => row['name'] as String)
-        .toSet();
+    final fresh = (await database.rawQuery(
+      'PRAGMA table_info(offers)',
+    )).map((row) => row['name'] as String).toSet();
     expect(fresh, columns);
     await upgraded.close();
     await directory.delete(recursive: true);

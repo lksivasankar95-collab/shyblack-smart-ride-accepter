@@ -46,20 +46,34 @@ void main() {
 
     test('ineligible, expired, detected, parsed', () {
       expect(
-        of(offer(state: AcceptanceState.rejected, eligibility: Eligibility.ignored)),
+        of(
+          offer(
+            state: AcceptanceState.rejected,
+            eligibility: Eligibility.ignored,
+          ),
+        ),
         OfferOutcome.ineligible,
       );
       expect(of(offer(), late), OfferOutcome.offerExpired);
-      expect(of(offer(state: AcceptanceState.expired)), OfferOutcome.offerExpired);
+      expect(
+        of(offer(state: AcceptanceState.expired)),
+        OfferOutcome.offerExpired,
+      );
       expect(
         of(offer(state: AcceptanceState.offerDetected, fare: null)),
         OfferOutcome.detected,
       );
-      expect(of(offer(state: AcceptanceState.fareExtracted)), OfferOutcome.parsed);
+      expect(
+        of(offer(state: AcceptanceState.fareExtracted)),
+        OfferOutcome.parsed,
+      );
     });
 
     test('blocked actions (required test 7)', () {
-      expect(of(offer(state: AcceptanceState.actionBlocked)), OfferOutcome.actionBlocked);
+      expect(
+        of(offer(state: AcceptanceState.actionBlocked)),
+        OfferOutcome.actionBlocked,
+      );
       final blocked = offer(
         state: AcceptanceState.acceptanceFailed,
         evidence: const OutcomeEvidence(
@@ -124,17 +138,35 @@ void main() {
       );
       expect(of(clickRefused), OfferOutcome.actionFailed);
       // Legacy row, no stage: still not accepted; no reason is invented.
-      expect(of(offer(state: AcceptanceState.acceptanceFailed)), OfferOutcome.notAccepted);
+      expect(
+        of(offer(state: AcceptanceState.acceptanceFailed)),
+        OfferOutcome.notAccepted,
+      );
     });
   });
 
   group('extras', () {
     test('authorized, simulated, duplicate', () {
-      expect(of(offer(state: AcceptanceState.acceptanceAuthorized)), OfferOutcome.actionAuthorized);
-      expect(of(offer(state: AcceptanceState.acceptanceAuthorized), late), OfferOutcome.offerExpired);
-      expect(of(offer(state: AcceptanceState.actionSimulated)), OfferOutcome.actionSimulated);
-      expect(of(offer(state: AcceptanceState.actionSimulated)).tapSent, isFalse);
-      expect(of(offer(state: AcceptanceState.duplicate)), OfferOutcome.duplicate);
+      expect(
+        of(offer(state: AcceptanceState.acceptanceAuthorized)),
+        OfferOutcome.actionAuthorized,
+      );
+      expect(
+        of(offer(state: AcceptanceState.acceptanceAuthorized), late),
+        OfferOutcome.offerExpired,
+      );
+      expect(
+        of(offer(state: AcceptanceState.actionSimulated)),
+        OfferOutcome.actionSimulated,
+      );
+      expect(
+        of(offer(state: AcceptanceState.actionSimulated)).tapSent,
+        isFalse,
+      );
+      expect(
+        of(offer(state: AcceptanceState.duplicate)),
+        OfferOutcome.duplicate,
+      );
     });
 
     test('driver reports stay separate from native evidence', () {
@@ -147,7 +179,12 @@ void main() {
       expect(of(reported).isPlatformVerified, isFalse);
       expect(of(reported).tapSent, isFalse);
       expect(
-        of(offer(state: AcceptanceState.dismissed, driver: DriverConfirmation.dismissed)),
+        of(
+          offer(
+            state: AcceptanceState.dismissed,
+            driver: DriverConfirmation.dismissed,
+          ),
+        ),
         OfferOutcome.driverDismissed,
       );
       // A driver report never outranks native verification.
@@ -184,48 +221,63 @@ void main() {
         expect(outcome.label, isNot(contains('confirmed')));
       }
     }
-    expect(
-      OfferOutcome.values.where((o) => o.isPlatformVerified).toSet(),
-      {OfferOutcome.acceptedConfirmed, OfferOutcome.driverAcceptedConfirmed},
-    );
+    expect(OfferOutcome.values.where((o) => o.isPlatformVerified).toSet(), {
+      OfferOutcome.acceptedConfirmed,
+      OfferOutcome.driverAcceptedConfirmed,
+    });
     expect(OfferOutcome.actionDispatched.code, 'ACTION_DISPATCHED');
-    expect(OfferOutcome.platformResponsePending.code, 'PLATFORM_RESPONSE_PENDING');
+    expect(
+      OfferOutcome.platformResponsePending.code,
+      'PLATFORM_RESPONSE_PENDING',
+    );
   });
 
-  test('driver confirmation pending no longer reads "Awaiting driver" (U1)', () {
-    expect(DriverConfirmation.pending.label, isNot('Awaiting driver'));
-  });
+  test(
+    'driver confirmation pending no longer reads "Awaiting driver" (U1)',
+    () {
+      expect(DriverConfirmation.pending.label, isNot('Awaiting driver'));
+    },
+  );
 
   test('unknown reason codes are shown verbatim, never guessed', () {
     expect(OutcomeReasonText.describe('brand_new_code'), 'brand_new_code');
     expect(OutcomeReasonText.describe(null), isNull);
   });
 
-  test('dashboard and history count from the same outcome (required test 4)', () {
-    final offers = [
-      offer(),
-      offer(state: AcceptanceState.actionExecuted),
-      offer(state: AcceptanceState.acceptedConfirmed),
-      offer(state: AcceptanceState.actionBlocked),
-      offer(
-        state: AcceptanceState.acceptanceUnverified,
-        driver: DriverConfirmation.confirmed,
-        method: 'driver-reported',
-      ),
-      offer(state: AcceptanceState.rejected, eligibility: Eligibility.ignored),
-    ];
-    final stats = DashboardStats.fromOffers(offers, day: detected, now: soon);
-    final history = offers.map((o) => of(o)).toList();
-    expect(stats.detected, offers.length);
-    expect(stats.byOutcome.values.fold<int>(0, (a, b) => a + b), offers.length);
-    for (final outcome in OfferOutcome.values) {
-      expect(stats.count(outcome), history.where((h) => h == outcome).length);
-    }
-    expect(stats.accepted, 1);
-    expect(stats.tapSent, history.where((h) => h.tapSent).length);
-    expect(stats.tapSent, 2);
-    expect(stats.eligible, 5);
-  });
+  test(
+    'dashboard and history count from the same outcome (required test 4)',
+    () {
+      final offers = [
+        offer(),
+        offer(state: AcceptanceState.actionExecuted),
+        offer(state: AcceptanceState.acceptedConfirmed),
+        offer(state: AcceptanceState.actionBlocked),
+        offer(
+          state: AcceptanceState.acceptanceUnverified,
+          driver: DriverConfirmation.confirmed,
+          method: 'driver-reported',
+        ),
+        offer(
+          state: AcceptanceState.rejected,
+          eligibility: Eligibility.ignored,
+        ),
+      ];
+      final stats = DashboardStats.fromOffers(offers, day: detected, now: soon);
+      final history = offers.map((o) => of(o)).toList();
+      expect(stats.detected, offers.length);
+      expect(
+        stats.byOutcome.values.fold<int>(0, (a, b) => a + b),
+        offers.length,
+      );
+      for (final outcome in OfferOutcome.values) {
+        expect(stats.count(outcome), history.where((h) => h == outcome).length);
+      }
+      expect(stats.accepted, 1);
+      expect(stats.tapSent, history.where((h) => h.tapSent).length);
+      expect(stats.tapSent, 2);
+      expect(stats.eligible, 5);
+    },
+  );
 
   test('L7: no UI text claims verification by a platform', () {
     final hits = <String>[];

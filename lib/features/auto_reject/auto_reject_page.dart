@@ -1,9 +1,13 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/theme/app_colors.dart';
 import '../../core/widgets/settings_switch_row.dart';
 import '../../core/widgets/shy_widgets.dart';
+import '../subscription/premium_state.dart';
+import '../subscription/subscription_controller.dart';
 import 'auto_reject.dart';
 
 /// Settings → Auto reject (Premium only): taps the ride app's own Reject /
@@ -17,7 +21,6 @@ class AutoRejectPage extends ConsumerStatefulWidget {
 
 class _AutoRejectPageState extends ConsumerState<AutoRejectPage> {
   bool _busy = false;
-
 
   void _show(String message) {
     if (!mounted) return;
@@ -69,11 +72,18 @@ class _AutoRejectPageState extends ConsumerState<AutoRejectPage> {
   }
 
   List<Widget> _content(AutoRejectState state) {
-    final canTurnOn = state.premium && state.complianceAuthorized;
-    // Turning off is always allowed, even after the subscription ends.
-    final canChange = !_busy && (state.enabled || canTurnOn);
+    final premium = premiumStateOf(
+      ref.watch(subscriptionStatusProvider),
+      DateTime.now(),
+    );
+    final premiumOk = _autoRejectPremiumOk(premium, state);
+    final canTurnOn = premiumOk && state.complianceAuthorized;
+    // What is shown: without Premium the switch is off (owner 2026-12-24).
+    final shownOn = state.enabled && premium != PremiumState.inactive;
+    // Turning off what is shown on is always allowed.
+    final canChange = !_busy && (shownOn || canTurnOn);
     return [
-      if (!state.premium)
+      if (!premiumOk)
         const Padding(
           padding: EdgeInsets.only(bottom: 16),
           child: InfoBanner(
@@ -99,11 +109,12 @@ class _AutoRejectPageState extends ConsumerState<AutoRejectPage> {
               subtitle: Text(
                 !state.complianceAuthorized
                     ? 'Real taps are disabled in this build'
-                    : state.premium
+                    : premiumOk
                     ? 'Non-eligible offers are rejected automatically'
                     : 'Premium members only',
               ),
-              value: state.enabled,
+              // Without Premium the switch shows off (owner 2026-12-24).
+              value: shownOn,
               onChanged: canChange ? (value) => _toggle(value) : null,
             ),
             const Divider(color: AppColors.border),
@@ -139,6 +150,10 @@ class _AutoRejectPageState extends ConsumerState<AutoRejectPage> {
 
 /// Turns auto reject on (after the driver confirms) or off. Used by this page
 /// and by the switch on the main Settings screen. Null = the driver cancelled.
+bool _autoRejectPremiumOk(PremiumState premium, AutoRejectState state) =>
+    premium == PremiumState.active ||
+    (premium == PremiumState.unknown && state.premium);
+
 Future<AutoRejectResult?> changeAutoReject(
   BuildContext context,
   WidgetRef ref,
@@ -178,6 +193,12 @@ Future<AutoRejectResult?> changeAutoReject(
     );
     if (confirmed != true) return null;
   }
+  if (enable) {
+    // The native token lives 1 minute: fetch a fresh one first (fail closed).
+    try {
+      await ref.read(subscriptionStatusProvider.notifier).refresh();
+    } catch (_) {}
+  }
   final result = await ref.read(autoRejectBridgeProvider).setEnabled(enable);
   ref.invalidate(autoRejectStateProvider);
   return result;
@@ -194,6 +215,7 @@ class AutoRejectSwitchRow extends ConsumerStatefulWidget {
 
 class _AutoRejectSwitchRowState extends ConsumerState<AutoRejectSwitchRow> {
   bool _busy = false;
+  bool _turningOff = false;
 
   Future<void> _toggle(bool enable) async {
     setState(() => _busy = true);
@@ -215,9 +237,25 @@ class _AutoRejectSwitchRowState extends ConsumerState<AutoRejectSwitchRow> {
   @override
   Widget build(BuildContext context) {
     final state = ref.watch(autoRejectStateProvider).value;
-    final enabled = state?.enabled ?? false;
+    final premium = premiumStateOf(
+      ref.watch(subscriptionStatusProvider),
+      DateTime.now(),
+    );
+    final stored = state?.enabled ?? false;
+    // Owner 2026-12-24: without an active subscription auto reject is off, on
+    // screen and in the saved setting; after renewing, turn it on again.
+    if (premium == PremiumState.inactive && stored && !_turningOff) {
+      _turningOff = true;
+      scheduleMicrotask(() async {
+        if (mounted) await changeAutoReject(context, ref, false);
+        _turningOff = false;
+      });
+    }
+    final enabled = stored && premium != PremiumState.inactive;
     final canTurnOn =
-        state != null && state.premium && state.complianceAuthorized;
+        state != null &&
+        _autoRejectPremiumOk(premium, state) &&
+        state.complianceAuthorized;
     return SettingsSwitchRow(
       key: const Key('settings-autoreject'),
       switchKey: const Key('settings-autoreject-switch'),
@@ -227,7 +265,9 @@ class _AutoRejectSwitchRowState extends ConsumerState<AutoRejectSwitchRow> {
           ? 'Checking…'
           : !state.complianceAuthorized
           ? 'Real taps are disabled in this build'
-          : !state.premium && !enabled
+          : premium == PremiumState.inactive
+          ? 'Off · needs an active subscription'
+          : !_autoRejectPremiumOk(premium, state) && !enabled
           ? 'Premium members only'
           : enabled
           ? 'On · rejects offers that fail your fare or pickup filters'

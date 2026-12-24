@@ -148,11 +148,19 @@ void main() {
       for (final synced in [false, true]) {
         for (final nativeOn in [false, true]) {
           expect(
-            autoAcceptDisplay(storedOn: null, nativeSynced: synced, nativeOn: nativeOn),
+            autoAcceptDisplay(
+              storedOn: null,
+              nativeSynced: synced,
+              nativeOn: nativeOn,
+            ),
             AutoAcceptDisplay.off,
           );
           expect(
-            autoAcceptDisplay(storedOn: false, nativeSynced: synced, nativeOn: nativeOn),
+            autoAcceptDisplay(
+              storedOn: false,
+              nativeSynced: synced,
+              nativeOn: nativeOn,
+            ),
             AutoAcceptDisplay.off,
           );
         }
@@ -184,7 +192,10 @@ void main() {
     test('persisted OFF + delayed settings load: never shows ON', () async {
       await boot(storedOn: false, nativeOn: false);
       c.read(monitoringProvider);
-      await until(() => c.read(monitoringProvider).lastSyncAt != null, what: 'first sync');
+      await until(
+        () => c.read(monitoringProvider).lastSyncAt != null,
+        what: 'first sync',
+      );
       expect(shown(), AutoAcceptDisplay.off, reason: 'settings still loading');
       repo.release.complete();
       await until(() => c.read(settingsProvider).hasValue, what: 'settings');
@@ -198,10 +209,7 @@ void main() {
       repo.release.complete();
       await until(() => c.read(settingsProvider).hasValue, what: 'settings');
       // Settings loaded before any native read: checking, not ON.
-      expect(
-        shown(),
-        anyOf(AutoAcceptDisplay.checking, AutoAcceptDisplay.on),
-      );
+      expect(shown(), anyOf(AutoAcceptDisplay.checking, AutoAcceptDisplay.on));
       c.read(monitoringProvider);
       await until(() => shown() == AutoAcceptDisplay.on, what: 'ON after sync');
       expect(c.read(monitoringProvider).lastSyncAt, isNotNull);
@@ -209,46 +217,68 @@ void main() {
       expect(firstOn, greaterThanOrEqualTo(0));
     });
 
+    test('native forced OFF (update) + settings loading late: dashboard OFF, '
+        'stored switch mirrored OFF, native never turned back ON', () async {
+      await boot(storedOn: true, nativeOn: false);
+      c.read(monitoringProvider);
+      // The launch sync finishes before settings load (the device race).
+      await until(
+        () => c.read(monitoringProvider).lastSyncAt != null,
+        what: 'first sync',
+      );
+      repo.release.complete();
+      await until(
+        () =>
+            c.read(settingsProvider).value?.automaticAcceptanceEnabled == false,
+        what: 'stored switch reconciled OFF',
+      );
+      expect(shown(), AutoAcceptDisplay.off);
+      expect(
+        native.nativeOn,
+        isFalse,
+        reason: 'a stale ON push is refused (M6)',
+      );
+      expect(seen, everyElement(isNot(AutoAcceptDisplay.on)));
+    });
+
     test(
-      'native forced OFF (update) + settings loading late: dashboard OFF, '
-      'stored switch mirrored OFF, native never turned back ON',
+      'Settings confirmation succeeds: dashboard shows ON without monitoring',
       () async {
-        await boot(storedOn: true, nativeOn: false);
-        c.read(monitoringProvider);
-        // The launch sync finishes before settings load (the device race).
-        await until(() => c.read(monitoringProvider).lastSyncAt != null, what: 'first sync');
+        await boot(storedOn: false, nativeOn: false);
         repo.release.complete();
+        c.read(monitoringProvider);
         await until(
-          () => c.read(settingsProvider).value?.automaticAcceptanceEnabled == false,
-          what: 'stored switch reconciled OFF',
+          () => native.pushedAutoAccept.isNotEmpty,
+          what: 'initial push',
         );
-        expect(shown(), AutoAcceptDisplay.off);
-        expect(native.nativeOn, isFalse, reason: 'a stale ON push is refused (M6)');
-        expect(seen, everyElement(isNot(AutoAcceptDisplay.on)));
+        // Same calls as the Settings dialog's ENABLE branch.
+        await c.read(nativeBridgeProvider).armAutomaticAcceptance();
+        await c
+            .read(settingsProvider.notifier)
+            .setAutomaticAcceptanceEnabled(true);
+        await until(
+          () => shown() == AutoAcceptDisplay.on,
+          what: 'ON after confirm',
+        );
+        expect(native.nativeOn, isTrue);
+        expect(c.read(monitoringProvider).status, MonitoringStatus.stopped);
       },
     );
-
-    test('Settings confirmation succeeds: dashboard shows ON without monitoring', () async {
-      await boot(storedOn: false, nativeOn: false);
-      repo.release.complete();
-      c.read(monitoringProvider);
-      await until(() => native.pushedAutoAccept.isNotEmpty, what: 'initial push');
-      // Same calls as the Settings dialog's ENABLE branch.
-      await c.read(nativeBridgeProvider).armAutomaticAcceptance();
-      await c.read(settingsProvider.notifier).setAutomaticAcceptanceEnabled(true);
-      await until(() => shown() == AutoAcceptDisplay.on, what: 'ON after confirm');
-      expect(native.nativeOn, isTrue);
-      expect(c.read(monitoringProvider).status, MonitoringStatus.stopped);
-    });
 
     test('Settings confirmation cancelled: state unchanged', () async {
       await boot(storedOn: false, nativeOn: false);
       repo.release.complete();
       c.read(monitoringProvider);
-      await until(() => native.pushedAutoAccept.isNotEmpty, what: 'initial push');
+      await until(
+        () => native.pushedAutoAccept.isNotEmpty,
+        what: 'initial push',
+      );
       // CANCEL: the dialog returns false; nothing is armed or saved.
       await Future<void>.delayed(const Duration(milliseconds: 100));
-      expect(c.read(settingsProvider).value?.automaticAcceptanceEnabled, isFalse);
+      expect(
+        c.read(settingsProvider).value?.automaticAcceptanceEnabled,
+        isFalse,
+      );
       expect(native.pushedAutoAccept, everyElement(isFalse));
       expect(native.nativeOn, isFalse);
       expect(shown(), AutoAcceptDisplay.off);
@@ -259,7 +289,8 @@ void main() {
       repo.release.complete();
       c.read(monitoringProvider);
       await until(
-        () => c.read(settingsProvider).value?.automaticAcceptanceEnabled == false,
+        () =>
+            c.read(settingsProvider).value?.automaticAcceptanceEnabled == false,
         what: 'reconciled',
       );
       await Future<void>.delayed(const Duration(milliseconds: 300));

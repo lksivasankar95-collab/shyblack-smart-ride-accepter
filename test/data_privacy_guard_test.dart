@@ -56,9 +56,10 @@ void main() {
   });
 
   test('fast tap files stay on 127.0.0.1 and hold no ride data', () {
-    final files = sources('android/app/src/main/kotlin', '.kt')
-        .where((f) => rel(f).contains('/fasttap/'))
-        .toList();
+    final files = sources(
+      'android/app/src/main/kotlin',
+      '.kt',
+    ).where((f) => rel(f).contains('/fasttap/')).toList();
     expect(files.length, greaterThanOrEqualTo(6));
     final ride = RegExp(
       r'ride_offer|RideOffer|acceptance_events|action_attempts|\bfare\b|pickup|OcrService',
@@ -68,9 +69,9 @@ void main() {
       final text = file.readAsStringSync();
       expect(ride.hasMatch(text), isFalse, reason: rel(file));
       expect(RegExp(r'https?://').hasMatch(text), isFalse, reason: rel(file));
-      final hosts = RegExp(r'\b\d{1,3}(?:\.\d{1,3}){3}\b')
-          .allMatches(text)
-          .map((m) => m.group(0));
+      final hosts = RegExp(
+        r'\b\d{1,3}(?:\.\d{1,3}){3}\b',
+      ).allMatches(text).map((m) => m.group(0));
       expect(hosts.every((h) => h == '127.0.0.1'), isTrue, reason: rel(file));
     }
     for (final name in loopbackOnly) {

@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'support/fake_subscription.dart';
+import 'package:shyblack_smart_ride_accepter/features/subscription/subscription_controller.dart';
 import 'package:shyblack_smart_ride_accepter/features/auto_reject/auto_reject.dart';
 import 'package:shyblack_smart_ride_accepter/features/auto_reject/auto_reject_page.dart';
 
@@ -15,11 +17,13 @@ void main() {
   late List<MethodCall> calls;
   late bool enabled;
   late bool premium;
+  late bool subscriptionActive;
 
   setUp(() {
     calls = [];
     enabled = false;
     premium = true;
+    subscriptionActive = true;
     messenger.setMockMethodCallHandler(channel, (call) async {
       calls.add(call);
       if (call.method == 'setEnabled') {
@@ -50,7 +54,14 @@ void main() {
     tester.view.devicePixelRatio = 2;
     addTearDown(tester.view.reset);
     await tester.pumpWidget(
-      const ProviderScope(child: MaterialApp(home: AutoRejectPage())),
+      ProviderScope(
+        overrides: [
+          subscriptionStatusProvider.overrideWith(
+            () => FakeSubscription(fakeStatus(active: subscriptionActive)),
+          ),
+        ],
+        child: const MaterialApp(home: AutoRejectPage()),
+      ),
     );
     await tester.pump();
     await tester.pump();
@@ -58,8 +69,13 @@ void main() {
 
   Future<void> pumpRow(WidgetTester tester) async {
     await tester.pumpWidget(
-      const ProviderScope(
-        child: MaterialApp(home: Scaffold(body: AutoRejectSwitchRow())),
+      ProviderScope(
+        overrides: [
+          subscriptionStatusProvider.overrideWith(
+            () => FakeSubscription(fakeStatus(active: subscriptionActive)),
+          ),
+        ],
+        child: const MaterialApp(home: Scaffold(body: AutoRejectSwitchRow())),
       ),
     );
     await tester.pumpAndSettle();
@@ -89,12 +105,25 @@ void main() {
     expect(enabled, isFalse);
   });
 
+  testWidgets('subscription ended: switch shows off and the saved one is off', (
+    tester,
+  ) async {
+    enabled = true;
+    subscriptionActive = false;
+    await pumpRow(tester);
+    expect(rowSwitch(tester).value, isFalse);
+    expect(rowSwitch(tester).onChanged, isNull);
+    expect(find.text('Off · needs an active subscription'), findsOneWidget);
+    expect(enabled, isFalse);
+  });
+
   testWidgets('Settings switch: without Premium it cannot be turned on', (
     tester,
   ) async {
     premium = false;
+    subscriptionActive = false;
     await pumpRow(tester);
-    expect(find.text('Premium members only'), findsOneWidget);
+    expect(find.text('Off · needs an active subscription'), findsOneWidget);
     expect(rowSwitch(tester).onChanged, isNull);
   });
 
@@ -142,6 +171,7 @@ void main() {
 
   testWidgets('non-premium member cannot turn it on', (tester) async {
     premium = false;
+    subscriptionActive = false;
     await pumpPage(tester);
     expect(find.byKey(const Key('autoreject-premium-banner')), findsOneWidget);
     final tile = tester.widget<SwitchListTile>(

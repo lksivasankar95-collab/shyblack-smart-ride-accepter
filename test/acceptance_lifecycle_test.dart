@@ -45,9 +45,12 @@ void main() {
   // Behaviour change 2026-12-12 (owner decision): no ride platform has
   // authorized automated acceptance; the build-level gate is OFF. It was
   // enabled 2026-12-11.
-  test('this build permits automatic acceptance (owner re-enable 2026-12-13)', () {
-    expect(kPlatformAcceptanceAuthorized, isTrue);
-  });
+  test(
+    'this build permits automatic acceptance (owner re-enable 2026-12-13)',
+    () {
+      expect(kPlatformAcceptanceAuthorized, isTrue);
+    },
+  );
 
   group('lifecycle transitions mirror native AcceptanceLifecycle', () {
     test('forward moves are allowed', () {

@@ -72,23 +72,26 @@ void main() {
     expect(await repository.query(), hasLength(1));
   });
 
-  test('t5 state events that arrive before the row are retried, not lost', () async {
-    expect(
-      await repository.applyNativeState(
-        id: 'rec-A',
-        state: AcceptanceState.acceptedConfirmed,
-      ),
-      NativeStateApplyResult.missing,
-    );
-    await repository.insertIfNew(recordA.toRideOffer());
-    expect(
-      await repository.applyNativeState(
-        id: 'rec-A',
-        state: AcceptanceState.acceptedConfirmed,
-      ),
-      NativeStateApplyResult.applied,
-    );
-  });
+  test(
+    't5 state events that arrive before the row are retried, not lost',
+    () async {
+      expect(
+        await repository.applyNativeState(
+          id: 'rec-A',
+          state: AcceptanceState.acceptedConfirmed,
+        ),
+        NativeStateApplyResult.missing,
+      );
+      await repository.insertIfNew(recordA.toRideOffer());
+      expect(
+        await repository.applyNativeState(
+          id: 'rec-A',
+          state: AcceptanceState.acceptedConfirmed,
+        ),
+        NativeStateApplyResult.applied,
+      );
+    },
+  );
 
   test('defect t8: history dedupe hides a second physical action', () async {
     // Dart derives a non-empty key from the actionLabel, native did not.
@@ -108,96 +111,117 @@ void main() {
     expect(await repository.query(), hasLength(1));
   });
 
-  test('defect t9: dashboard tap count does not reconcile with native taps', () async {
-    await repository.insertIfNew(recordA.toRideOffer());
-    await repository.insertIfNew(recordB.toRideOffer());
-    const nativeClickExecutedRecords = 2; // rec-A and rec-B on the device
-    final stats = DashboardStats.fromOffers(
-      await repository.query(),
-      day: at,
-      now: at.add(const Duration(seconds: 10)),
-    );
-    expect(stats.tapSent, 1);
-    expect(stats.tapSent, isNot(nativeClickExecutedRecords));
-  });
+  test(
+    'defect t9: dashboard tap count does not reconcile with native taps',
+    () async {
+      await repository.insertIfNew(recordA.toRideOffer());
+      await repository.insertIfNew(recordB.toRideOffer());
+      const nativeClickExecutedRecords = 2; // rec-A and rec-B on the device
+      final stats = DashboardStats.fromOffers(
+        await repository.query(),
+        day: at,
+        now: at.add(const Duration(seconds: 10)),
+      );
+      expect(stats.tapSent, 1);
+      expect(stats.tapSent, isNot(nativeClickExecutedRecords));
+    },
+  );
 
   // ---- Engineering recovery 2026-12-12 ----
 
-  NativeDetection keyed(String id, DateTime detectedAt, double? pickupKm,
-          {String state = 'eligible', String? stage, String? reason}) =>
-      NativeDetection.fromMap({
-        'id': id,
-        'platform': 'rapido',
-        'fare': 33.0,
-        'farePaise': 3300,
-        'detectedAt': detectedAt.millisecondsSinceEpoch,
-        'eligibility': 'eligible',
-        'confidence': 0.7,
-        'fingerprint': 'fp-$id',
-        'acceptanceState': state,
-        'actionLabel': 'CONFIRM',
-        // Native now sends a non-empty key for Rapido (same inputs as Dart).
-        'dedupeKey': 'k1:rapido-3300-confirm',
-        'pickupDistanceKm': pickupKm,
-        'outcomeStage': ?stage,
-        'outcomeReason': ?reason,
-      });
-
-  test('fixed: same fare, different pickup are separate offers (device 09:46)', () async {
-    final t0 = DateTime(2026, 12, 12, 9, 46, 39);
-    expect(await repository.insertIfNew(keyed('a', t0, 0.5).toRideOffer()), isTrue);
-    // Same card 1.7 s later: duplicate.
-    expect(
-      await repository.insertIfNew(
-        keyed('a2', t0.add(const Duration(milliseconds: 1700)), 0.5).toRideOffer(),
-      ),
-      isFalse,
-    );
-    // Different offer 13 s later, same fare, pickup 1.1 km: kept.
-    expect(
-      await repository.insertIfNew(
-        keyed('b', t0.add(const Duration(seconds: 13)), 1.1).toRideOffer(),
-      ),
-      isTrue,
-    );
-    // Unknown pickup never splits an offer.
-    expect(
-      await repository.insertIfNew(
-        keyed('c', t0.add(const Duration(seconds: 14)), null).toRideOffer(),
-      ),
-      isFalse,
-    );
-    expect(await repository.query(), hasLength(2));
+  NativeDetection keyed(
+    String id,
+    DateTime detectedAt,
+    double? pickupKm, {
+    String state = 'eligible',
+    String? stage,
+    String? reason,
+  }) => NativeDetection.fromMap({
+    'id': id,
+    'platform': 'rapido',
+    'fare': 33.0,
+    'farePaise': 3300,
+    'detectedAt': detectedAt.millisecondsSinceEpoch,
+    'eligibility': 'eligible',
+    'confidence': 0.7,
+    'fingerprint': 'fp-$id',
+    'acceptanceState': state,
+    'actionLabel': 'CONFIRM',
+    // Native now sends a non-empty key for Rapido (same inputs as Dart).
+    'dedupeKey': 'k1:rapido-3300-confirm',
+    'pickupDistanceKm': pickupKm,
+    'outcomeStage': ?stage,
+    'outcomeReason': ?reason,
   });
 
-  test('fixed: a refused duplicate action is recorded and never counted as a tap', () async {
-    final t0 = DateTime(2026, 12, 12, 9, 46, 39);
-    await repository.insertIfNew(
-      keyed('tap', t0, 0.5, state: 'actionExecuted').toRideOffer(),
-    );
-    // A second record whose dispatch the single-flight guard refused (only
-    // possible when its pickup differs, so history keeps it).
-    expect(
+  test(
+    'fixed: same fare, different pickup are separate offers (device 09:46)',
+    () async {
+      final t0 = DateTime(2026, 12, 12, 9, 46, 39);
+      expect(
+        await repository.insertIfNew(keyed('a', t0, 0.5).toRideOffer()),
+        isTrue,
+      );
+      // Same card 1.7 s later: duplicate.
+      expect(
+        await repository.insertIfNew(
+          keyed(
+            'a2',
+            t0.add(const Duration(milliseconds: 1700)),
+            0.5,
+          ).toRideOffer(),
+        ),
+        isFalse,
+      );
+      // Different offer 13 s later, same fare, pickup 1.1 km: kept.
+      expect(
+        await repository.insertIfNew(
+          keyed('b', t0.add(const Duration(seconds: 13)), 1.1).toRideOffer(),
+        ),
+        isTrue,
+      );
+      // Unknown pickup never splits an offer.
+      expect(
+        await repository.insertIfNew(
+          keyed('c', t0.add(const Duration(seconds: 14)), null).toRideOffer(),
+        ),
+        isFalse,
+      );
+      expect(await repository.query(), hasLength(2));
+    },
+  );
+
+  test(
+    'fixed: a refused duplicate action is recorded and never counted as a tap',
+    () async {
+      final t0 = DateTime(2026, 12, 12, 9, 46, 39);
       await repository.insertIfNew(
-        keyed(
-          'refused',
-          t0.add(const Duration(seconds: 5)),
-          1.2,
-          state: 'acceptanceFailed',
-          stage: 'dispatch_blocked',
-          reason: 'blocked_duplicate_action',
-        ).toRideOffer(),
-      ),
-      isTrue,
-    );
-    final stats = DashboardStats.fromOffers(
-      await repository.query(),
-      day: t0,
-      now: t0.add(const Duration(seconds: 10)),
-    );
-    expect(stats.tapSent, 1);
-    expect(stats.accepted, 0);
-  });
+        keyed('tap', t0, 0.5, state: 'actionExecuted').toRideOffer(),
+      );
+      // A second record whose dispatch the single-flight guard refused (only
+      // possible when its pickup differs, so history keeps it).
+      expect(
+        await repository.insertIfNew(
+          keyed(
+            'refused',
+            t0.add(const Duration(seconds: 5)),
+            1.2,
+            state: 'acceptanceFailed',
+            stage: 'dispatch_blocked',
+            reason: 'blocked_duplicate_action',
+          ).toRideOffer(),
+        ),
+        isTrue,
+      );
+      final stats = DashboardStats.fromOffers(
+        await repository.query(),
+        day: t0,
+        now: t0.add(const Duration(seconds: 10)),
+      );
+      expect(stats.tapSent, 1);
+      expect(stats.accepted, 0);
+    },
+  );
 
   test('pickupCompatible mirrors native tolerance', () {
     expect(SqliteRideOfferRepository.pickupCompatible(0.5, 0.8), isTrue);

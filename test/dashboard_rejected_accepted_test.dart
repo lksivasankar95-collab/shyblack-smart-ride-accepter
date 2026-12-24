@@ -35,13 +35,20 @@ void main() {
     expect(stats.detected, 4);
   });
 
-  test('a confirmed accept counts under Accepted; an unconfirmed tap under Result unknown', () {
-    final stats = DashboardStats.fromOffers([
-      offer('yes', Eligibility.eligible, AcceptanceState.acceptedConfirmed),
-      offer('maybe', Eligibility.eligible, AcceptanceState.acceptanceUnverified),
-    ], day: day);
-    expect(stats.accepted, 1);
-    expect(stats.resultUnknown, 1);
-    expect(stats.declined, 0);
-  });
+  test(
+    'a confirmed accept counts under Accepted; an unconfirmed tap under Result unknown',
+    () {
+      final stats = DashboardStats.fromOffers([
+        offer('yes', Eligibility.eligible, AcceptanceState.acceptedConfirmed),
+        offer(
+          'maybe',
+          Eligibility.eligible,
+          AcceptanceState.acceptanceUnverified,
+        ),
+      ], day: day);
+      expect(stats.accepted, 1);
+      expect(stats.resultUnknown, 1);
+      expect(stats.declined, 0);
+    },
+  );
 }

@@ -138,7 +138,9 @@ void main() {
     );
     expect(_title(tester), 'Subscription active');
     // The fake clock does not move DateTime.now(); wait in real time.
-    await tester.runAsync(() => Future<void>.delayed(const Duration(seconds: 2)));
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(seconds: 2)),
+    );
     await tester.pump(const Duration(seconds: 1));
     await tester.pump(const Duration(seconds: 1));
     await tester.pump(const Duration(seconds: 1));

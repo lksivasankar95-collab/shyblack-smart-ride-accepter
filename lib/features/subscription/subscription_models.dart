@@ -104,6 +104,10 @@ class SubscriptionStatus {
   /// Server clock minus phone clock, measured when the response arrived.
   final Duration clockOffset;
 
+  /// The server says the pass is paid and its time has not run out.
+  bool activeAt(DateTime now) =>
+      entitled && expiresAt != null && timeLeft(now) > Duration.zero;
+
   /// Time left on the server clock at phone time [now]; never negative.
   Duration timeLeft(DateTime now) {
     final end = expiresAt;

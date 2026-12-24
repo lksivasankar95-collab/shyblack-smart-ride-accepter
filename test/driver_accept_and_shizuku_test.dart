@@ -34,21 +34,24 @@ void main() {
   );
 
   group('lifecycle mirror', () {
-    test('driver-accepted may follow manual, blocked, simulated, unverified', () {
-      for (final from in [
-        AcceptanceState.driverActionRequired,
-        AcceptanceState.actionBlocked,
-        AcceptanceState.actionSimulated,
-        AcceptanceState.actionExecuted,
-        AcceptanceState.acceptanceUnverified,
-      ]) {
-        expect(
-          from.canAdvanceTo(AcceptanceState.driverAcceptedConfirmed),
-          isTrue,
-          reason: '$from',
-        );
-      }
-    });
+    test(
+      'driver-accepted may follow manual, blocked, simulated, unverified',
+      () {
+        for (final from in [
+          AcceptanceState.driverActionRequired,
+          AcceptanceState.actionBlocked,
+          AcceptanceState.actionSimulated,
+          AcceptanceState.actionExecuted,
+          AcceptanceState.acceptanceUnverified,
+        ]) {
+          expect(
+            from.canAdvanceTo(AcceptanceState.driverAcceptedConfirmed),
+            isTrue,
+            reason: '$from',
+          );
+        }
+      },
+    );
 
     test('never over a final ShyBlack result, and is itself final', () {
       expect(
@@ -95,7 +98,12 @@ void main() {
       expect(outcome.tapSent, isFalse);
       expect(AcceptanceMethodText.of(o), AcceptanceMethodText.driverVerified);
       // Pin the day: the offer is dated 2026-12-19, stats count one day.
-      expect(DashboardStats.fromOffers([o], day: DateTime(2026, 12, 19, 12)).accepted, 1);
+      expect(
+        DashboardStats.fromOffers([
+          o,
+        ], day: DateTime(2026, 12, 19, 12)).accepted,
+        1,
+      );
     });
 
     test('confirmation after a ShyBlack tap on Uber/Ola is actor-ambiguous', () {
@@ -115,7 +123,9 @@ void main() {
         'r',
         AcceptanceState.acceptedConfirmed,
         platform: RidePlatform.rapido,
-        evidence: const OutcomeEvidence(verificationEvidence: 'verdict=CONFIRMED'),
+        evidence: const OutcomeEvidence(
+          verificationEvidence: 'verdict=CONFIRMED',
+        ),
       );
       expect(
         AcceptanceMethodText.of(rapido),
@@ -158,41 +168,55 @@ void main() {
     });
     tearDown(() => db.close());
 
-    test('driver acceptance after a simulated action is stored with provider driver', () async {
-      await repo.insert(offer('m', AcceptanceState.actionSimulated));
-      final result = await repo.applyNativeState(
-        id: 'm',
-        state: AcceptanceState.driverAcceptedConfirmed,
-        detail: const OutcomeEvidence(
-          outcomeStage: 'verification',
-          outcomeReason: 'driver_accept_confirmed',
-          verificationResult: 'CONFIRMED',
-          verificationEvidence: 'actor=driver origin=manual_offer',
-        ),
-      );
-      expect(result, NativeStateApplyResult.applied);
-      final row = (await db.query('offers', where: 'id = ?', whereArgs: ['m'])).single;
-      expect(row['acceptance_state'], 'driverAcceptedConfirmed');
-      expect(row['acceptance_method'], 'driver-verified');
-      expect(row['confirmation_at'], isNotNull);
-      final attempt = (await db.query('action_attempts')).single;
-      expect(attempt['provider'], 'driver');
-      final event = (await db.query('acceptance_events')).single;
-      expect(event['from_state'], 'actionSimulated');
-      expect(event['to_state'], 'driverAcceptedConfirmed');
-    });
-
-    test('a ShyBlack-confirmed offer is never relabelled as driver-accepted', () async {
-      await repo.insert(offer('c', AcceptanceState.acceptedConfirmed));
-      expect(
-        await repo.applyNativeState(
-          id: 'c',
+    test(
+      'driver acceptance after a simulated action is stored with provider driver',
+      () async {
+        await repo.insert(offer('m', AcceptanceState.actionSimulated));
+        final result = await repo.applyNativeState(
+          id: 'm',
           state: AcceptanceState.driverAcceptedConfirmed,
-        ),
-        isNot(NativeStateApplyResult.applied),
-      );
-      final row = (await db.query('offers', where: 'id = ?', whereArgs: ['c'])).single;
-      expect(row['acceptance_state'], 'acceptedConfirmed');
-    });
+          detail: const OutcomeEvidence(
+            outcomeStage: 'verification',
+            outcomeReason: 'driver_accept_confirmed',
+            verificationResult: 'CONFIRMED',
+            verificationEvidence: 'actor=driver origin=manual_offer',
+          ),
+        );
+        expect(result, NativeStateApplyResult.applied);
+        final row = (await db.query(
+          'offers',
+          where: 'id = ?',
+          whereArgs: ['m'],
+        )).single;
+        expect(row['acceptance_state'], 'driverAcceptedConfirmed');
+        expect(row['acceptance_method'], 'driver-verified');
+        expect(row['confirmation_at'], isNotNull);
+        final attempt = (await db.query('action_attempts')).single;
+        expect(attempt['provider'], 'driver');
+        final event = (await db.query('acceptance_events')).single;
+        expect(event['from_state'], 'actionSimulated');
+        expect(event['to_state'], 'driverAcceptedConfirmed');
+      },
+    );
+
+    test(
+      'a ShyBlack-confirmed offer is never relabelled as driver-accepted',
+      () async {
+        await repo.insert(offer('c', AcceptanceState.acceptedConfirmed));
+        expect(
+          await repo.applyNativeState(
+            id: 'c',
+            state: AcceptanceState.driverAcceptedConfirmed,
+          ),
+          isNot(NativeStateApplyResult.applied),
+        );
+        final row = (await db.query(
+          'offers',
+          where: 'id = ?',
+          whereArgs: ['c'],
+        )).single;
+        expect(row['acceptance_state'], 'acceptedConfirmed');
+      },
+    );
   });
 }

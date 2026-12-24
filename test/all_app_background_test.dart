@@ -131,50 +131,53 @@ void main() {
     );
   });
 
-  test('diagnostics export keeps screen context counts and drops hostile keys', () {
-    final now = DateTime.utc(2026, 12, 12, 10, 7, 42);
-    final export = DiagnosticsExport.encode(
-      DiagnosticsExport.build(
-        deviceReport: {
-          'monitoringState': 'SCREEN_OFF',
-          'monitoringStateReason': 'screen_off',
-          'accessibilityBound': true,
-          'screenContext': {
-            'screen': 'off',
-            'counts': {
-              'off.ride_event': 14,
-              'off.detection_node': 2,
-              'locked.detection_ocr': 1,
-              'off.com.whatsapp': 99,
-              'on.Rider +91 98765 43210': 3,
-              'off.ocr_capture_failed': 'many',
+  test(
+    'diagnostics export keeps screen context counts and drops hostile keys',
+    () {
+      final now = DateTime.utc(2026, 12, 12, 10, 7, 42);
+      final export = DiagnosticsExport.encode(
+        DiagnosticsExport.build(
+          deviceReport: {
+            'monitoringState': 'SCREEN_OFF',
+            'monitoringStateReason': 'screen_off',
+            'accessibilityBound': true,
+            'screenContext': {
+              'screen': 'off',
+              'counts': {
+                'off.ride_event': 14,
+                'off.detection_node': 2,
+                'locked.detection_ocr': 1,
+                'off.com.whatsapp': 99,
+                'on.Rider +91 98765 43210': 3,
+                'off.ocr_capture_failed': 'many',
+              },
+              'transitions': [
+                {'at': now.millisecondsSinceEpoch, 'screen': 'off'},
+                {'at': now.millisecondsSinceEpoch, 'screen': 'com.whatsapp'},
+                {'at': 'yesterday', 'screen': 'on'},
+              ],
             },
-            'transitions': [
-              {'at': now.millisecondsSinceEpoch, 'screen': 'off'},
-              {'at': now.millisecondsSinceEpoch, 'screen': 'com.whatsapp'},
-              {'at': 'yesterday', 'screen': 'on'},
-            ],
           },
-        },
-        settings: const AppSettings(),
-        diagnostics: const DiagnosticsSnapshot(),
-        offers: const [],
-        now: now,
-      ),
-    );
-    expect(export, contains('"monitoringState": "SCREEN_OFF"'));
-    expect(export, contains('"off.ride_event": 14'));
-    expect(export, contains('"off.detection_node": 2'));
-    expect(export, contains('"locked.detection_ocr": 1'));
-    expect(export, contains('"at": "2026-12-12T10:07:00.000Z"'));
-    expect(export, isNot(contains('whatsapp')));
-    expect(export, isNot(contains('98765')));
-    expect(export, isNot(contains('many')));
-    expect(export, isNot(contains('yesterday')));
-    final leaks = DiagnosticsRedactor.findLeaks(
-      export,
-      known: const ['com.whatsapp', '98765 43210'],
-    );
-    expect(leaks, isEmpty, reason: leaks.join('\n'));
-  });
+          settings: const AppSettings(),
+          diagnostics: const DiagnosticsSnapshot(),
+          offers: const [],
+          now: now,
+        ),
+      );
+      expect(export, contains('"monitoringState": "SCREEN_OFF"'));
+      expect(export, contains('"off.ride_event": 14'));
+      expect(export, contains('"off.detection_node": 2'));
+      expect(export, contains('"locked.detection_ocr": 1'));
+      expect(export, contains('"at": "2026-12-12T10:07:00.000Z"'));
+      expect(export, isNot(contains('whatsapp')));
+      expect(export, isNot(contains('98765')));
+      expect(export, isNot(contains('many')));
+      expect(export, isNot(contains('yesterday')));
+      final leaks = DiagnosticsRedactor.findLeaks(
+        export,
+        known: const ['com.whatsapp', '98765 43210'],
+      );
+      expect(leaks, isEmpty, reason: leaks.join('\n'));
+    },
+  );
 }

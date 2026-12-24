@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'support/fake_subscription.dart';
+import 'package:shyblack_smart_ride_accepter/features/subscription/subscription_controller.dart';
 import 'package:shyblack_smart_ride_accepter/features/action_capabilities/action_capabilities.dart';
 import 'package:shyblack_smart_ride_accepter/features/fast_tap/fast_tap.dart';
 import 'package:shyblack_smart_ride_accepter/features/fast_tap/fast_tap_page.dart';
@@ -19,6 +21,8 @@ void main() {
   late List<MethodCall> calls;
   late Set<String> on;
   late bool premium;
+  late bool subscriptionActive;
+  late bool subscriptionUnknown;
   late Map<String, String> linkStatus;
   late bool paired;
   late bool? wirelessDebugging;
@@ -27,6 +31,8 @@ void main() {
     calls = [];
     on = {};
     premium = true;
+    subscriptionActive = true;
+    subscriptionUnknown = false;
     linkStatus = {};
     paired = false;
     wirelessDebugging = null;
@@ -98,6 +104,11 @@ void main() {
       ProviderScope(
         overrides: [
           actionDiagnosticsSinkProvider.overrideWithValue((_) async {}),
+          subscriptionStatusProvider.overrideWith(
+            () => subscriptionUnknown
+                ? FakeSubscriptionUnavailable()
+                : FakeSubscription(fakeStatus(active: subscriptionActive)),
+          ),
         ],
         child: const MaterialApp(home: FastTapPage()),
       ),
@@ -243,6 +254,11 @@ void main() {
       ProviderScope(
         overrides: [
           actionDiagnosticsSinkProvider.overrideWithValue((_) async {}),
+          subscriptionStatusProvider.overrideWith(
+            () => subscriptionUnknown
+                ? FakeSubscriptionUnavailable()
+                : FakeSubscription(fakeStatus(active: subscriptionActive)),
+          ),
         ],
         child: const MaterialApp(home: Scaffold(body: FastTapSwitchRow())),
       ),
@@ -261,6 +277,34 @@ void main() {
     expect(on, isEmpty);
   });
 
+  testWidgets(
+    'subscription ended: Settings switch shows off and turns it off',
+    (tester) async {
+      on = {'builtInHelper', 'wirelessAdb'};
+      subscriptionActive = false;
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            actionDiagnosticsSinkProvider.overrideWithValue((_) async {}),
+            subscriptionStatusProvider.overrideWith(
+              () => FakeSubscription(fakeStatus(active: false)),
+            ),
+          ],
+          child: const MaterialApp(home: Scaffold(body: FastTapSwitchRow())),
+        ),
+      );
+      await tester.pumpAndSettle();
+      final sw = tester.widget<Switch>(
+        find.byKey(const Key('settings-fasttap-switch')),
+      );
+      expect(sw.value, isFalse);
+      expect(sw.onChanged, isNull);
+      expect(find.text('Off · needs an active subscription'), findsOneWidget);
+      // The saved switches are turned off too.
+      expect(on, isEmpty);
+    },
+  );
+
   testWidgets('setup buttons open the right phone screens', (tester) async {
     on = {'builtInHelper'};
     await pumpPage(tester);
@@ -276,16 +320,32 @@ void main() {
     }
   });
 
-  testWidgets('without Premium nothing can be turned on, only off', (
+  testWidgets('without Premium nothing can be turned on or is shown on', (
     tester,
   ) async {
     premium = false;
+    subscriptionActive = false;
     on = {'wirelessAdb'};
     await pumpPage(tester);
     expect(find.byKey(const Key('fasttap-premium-banner')), findsOneWidget);
     expect(tile(tester, FastTapMethod.helper).onChanged, isNull);
-    await tester.tap(find.byKey(const Key('fasttap-wirelessAdb')));
-    await tester.pumpAndSettle();
     expect(tile(tester, FastTapMethod.wirelessAdb).value, isFalse);
+    // Shown off: a tap must never try to turn it on.
+    expect(tile(tester, FastTapMethod.wirelessAdb).onChanged, isNull);
   });
+
+  testWidgets(
+    'server unreachable: a switch that is on can still be turned off',
+    (tester) async {
+      premium = false;
+      subscriptionUnknown = true;
+      on = {'wirelessAdb'};
+      await pumpPage(tester);
+      expect(tile(tester, FastTapMethod.wirelessAdb).value, isTrue);
+      await tester.tap(find.byKey(const Key('fasttap-wirelessAdb')));
+      await tester.pumpAndSettle();
+      expect(on, isEmpty);
+      expect(tile(tester, FastTapMethod.wirelessAdb).value, isFalse);
+    },
+  );
 }

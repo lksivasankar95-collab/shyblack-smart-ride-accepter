@@ -60,10 +60,9 @@ void main() {
     // but the driver may still accept by hand afterwards. That is their only
     // exit.
     for (final terminal in ['actionBlocked', 'actionSimulated']) {
-      expect(
-        allowed.where((pair) => pair.startsWith('$terminal>')),
-        {'$terminal>driverAcceptedConfirmed'},
-      );
+      expect(allowed.where((pair) => pair.startsWith('$terminal>')), {
+        '$terminal>driverAcceptedConfirmed',
+      });
     }
   });
 }

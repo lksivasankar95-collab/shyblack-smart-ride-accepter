@@ -94,10 +94,24 @@ void main() {
     final leaks = DiagnosticsRedactor.findLeaks(
       text,
       known: [
-        phone, '9876543210', email, uuid, pickup, 'MG Road', drop,
-        'Lake View', dedupe, 'secret-dedupe', fingerprint,
-        'fingerprint-secret', serial, androidId, 'com.whatsapp', '4.87',
-        'Cash', 'Exception',
+        phone,
+        '9876543210',
+        email,
+        uuid,
+        pickup,
+        'MG Road',
+        drop,
+        'Lake View',
+        dedupe,
+        'secret-dedupe',
+        fingerprint,
+        'fingerprint-secret',
+        serial,
+        androidId,
+        'com.whatsapp',
+        '4.87',
+        'Cash',
+        'Exception',
       ],
     );
     expect(leaks, isEmpty, reason: leaks.join('\n'));
