@@ -5614,9 +5614,10 @@ class ShyBlackAccessibilityService : AccessibilityService() {
             return
         }
         val fastTap = fastTapMethod(platform)
-        // 2026-12-24: the 300 ms Uber press stays on the fast tap path too; it
-        // is the only press proven to accept on Uber (live 06:38, builtInHelper).
-        val pressMs = tapDurationMs
+        // Owner request 2026-12-24 (1.0.53): fast tap presses 50 ms (was 300 ms
+        // on Uber). Accessibility gestures keep 300 ms on Uber: U9 showed Uber
+        // ignoring short accessibility taps.
+        val pressMs = if (fastTap != null) FAST_TAP_PRESS_MS else tapDurationMs
         if (platform == RidePlatform.UBER) {
             if (uberTapMethods.size > MAX_TRACKED_DISPATCHES) uberTapMethods.clear()
             uberTapMethods[recordId] = (fastTap ?: ActionProvider.ACCESSIBILITY).wireName
@@ -6641,6 +6642,8 @@ class ShyBlackAccessibilityService : AccessibilityService() {
         // A normal single finger tap (~100 ms down/up), well below long-press.
         private const val GESTURE_TAP_DURATION_MS = 100L
         private const val UBER_TAP_DURATION_MS = 300L
+        /** Fast tap press, every platform (owner request 2026-12-24). */
+        private const val FAST_TAP_PRESS_MS = 50L
         /** Fix 4: driver highlight polling, maximum lifetime and post-close linger. */
         // takeScreenshot() rejects calls closer than ~333 ms apart.
         private const val SCREENSHOT_MIN_INTERVAL_MS = 350L
