@@ -1,18 +1,15 @@
 {
-  "versionName": "1.0.53",
-  "versionCode": 55,
-  "fileName": "shyblack-smart-ride-accepter-1.0.53.apk",
-  "url": "/downloads/shyblack-smart-ride-accepter-1.0.53.apk",
-  "sizeBytes": 99451602,
-  "sha256": "8a4b4f2162f53e2c22671858909cac0fb8263bcc00482c88b8943119a7e2dc97",
+  "versionName": "1.0.54",
+  "versionCode": 56,
+  "fileName": "shyblack-smart-ride-accepter-1.0.54.apk",
+  "url": "/downloads/shyblack-smart-ride-accepter-1.0.54.apk",
+  "sizeBytes": 99484370,
+  "sha256": "49663b50646a10d20539c23831dcbe00987a112c9fb9850f08f8581cac83d5bd",
   "signerSha256": "9a964a130b9956544510ef6004a94e20c47dbd512fe0ac4dbbbfe29fbf515239",
   "notes": [
-    "Re-posted orders: if a rider cancels and re-posts the same order, ShyBlack accepts it again.",
-    "No repeat taps on the trip screen after an order is accepted.",
-    "Faster fast tap (50 ms press); the green indicator on accept is gone.",
-    "Accept delay setting removed: taps are never delayed.",
-    "Accessibility now receives events only from the supported ride apps.",
-    "Fast tap turns off after an app update or phone restart, like automatic acceptance."
+    "Fast tap now works without Wi-Fi: connect once over Wireless debugging on any Wi-Fi or a friend's hotspot (no PC needed), and Fast tap keeps working on mobile data until the phone restarts. Keep Developer options on.",
+    "After a phone restart, connect once more on Wi-Fi. Turning Fast tap off closes the connection.",
+    "Safety: tap \"Allow\" on a debugging popup only when you started it yourself in ShyBlack. Never allow a popup you did not start."
   ],
   "minAndroid": "9 (API 28)",
   "releaseDate": "2026-12-24"
