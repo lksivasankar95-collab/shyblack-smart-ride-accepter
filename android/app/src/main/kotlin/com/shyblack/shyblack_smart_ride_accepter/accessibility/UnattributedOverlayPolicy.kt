@@ -16,6 +16,12 @@ import com.shyblack.shyblack_smart_ride_accepter.platform.RidePlatform
  *  - Uber is enabled and Uber Driver is evidently running (one of its own
  *    windows is on screen, or it sent an accessibility event recently).
  *
+ * PT1 (REAL DEVICE 2026-12-24): "recently" was 30 minutes. Uber was last in
+ * front at 19:02:20; its card of 19:31:55 was read at once, its card of
+ * 19:34:00 only 6.7 s later, after the driver touched the screen. A driver
+ * waiting on the home screen passes 30 minutes easily, so it is now one work
+ * shift. Nothing else about the rule changes.
+ *
  * Provisional is not trusted: the OCR text must still pass the strict
  * [UberOrderDetectionEngine] check before anything is recorded, and only then
  * is the window id registered as Uber's (WindowPackageRegistry), which the
@@ -25,7 +31,7 @@ import com.shyblack.shyblack_smart_ride_accepter.platform.RidePlatform
 object UnattributedOverlayPolicy {
     /** AccessibilityWindowInfo.TYPE_SYSTEM (overlay windows such as TYPE_APPLICATION_OVERLAY). */
     const val TYPE_SYSTEM = 3
-    const val UBER_RECENT_EVENT_MS = 30 * 60_000L
+    const val UBER_RECENT_EVENT_MS = 12 * 60 * 60_000L
 
     fun provisionalPlatform(
         windowType: Int,

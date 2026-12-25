@@ -62,6 +62,9 @@ class EventJournalTest {
     @Test
     fun tiersAreAssignedByEvent() {
         assertEquals(Tier.CRITICAL, EventJournal.tierFor("accept-dispatch", emptyMap()))
+        for (e in listOf("accept-entitlement", "fasttap-link", "fasttap-port", "fasttap-touch-failed")) {
+            assertEquals(Tier.CRITICAL, EventJournal.tierFor(e, emptyMap()))
+        }
         assertEquals(Tier.CRITICAL, EventJournal.tierFor("accept-verify", mapOf("final" to "true")))
         assertEquals(Tier.ROUTINE, EventJournal.tierFor("accept-verify", mapOf("final" to "false")))
         assertEquals(

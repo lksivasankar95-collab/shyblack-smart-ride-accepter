@@ -19,6 +19,7 @@ import {
   type ModeCredentials,
   type PaymentMode,
 } from "./core/mode";
+import { createImplementationOrder as newImplementationOrder } from "./core/implementation";
 import * as roles from "./core/roles";
 import type { UserDoc } from "./core/model";
 import * as svc from "./core/service";
@@ -283,6 +284,13 @@ export const createOrder = onCall(callOpts, (req) =>
     callerOf(req).then((c) => svc.createOrder(deps(c.mode), c.uid, req.data?.sessionId, {
       allowWhileAutopayPending: req.data?.allowWhileAutopayPending,
     })),
+  ),
+);
+
+/** One-time ₹100 Implementation charges (admin: TEST, normal user: LIVE). */
+export const createImplementationOrder = onCall(callOpts, (req) =>
+  guarded(() =>
+    callerOf(req).then((c) => newImplementationOrder(deps(c.mode), c.uid, req.data?.sessionId)),
   ),
 );
 

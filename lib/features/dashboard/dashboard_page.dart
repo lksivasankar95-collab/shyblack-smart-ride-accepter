@@ -20,6 +20,7 @@ import '../settings/settings_page.dart';
 import '../subscription/auto_accept_state.dart';
 import '../subscription/subscription_countdown.dart';
 import '../upi_safety/upi_safety_page.dart';
+import '../user_guide/guide_access.dart';
 import '../user_guide/user_guide_page.dart';
 import '../../core/compliance.dart';
 
@@ -207,14 +208,16 @@ class DashboardPage extends ConsumerWidget {
                       onTap: () => _open(context, const MonitoringPage()),
                     ),
                     const _TileDivider(),
-                    _ActionTile(
-                      key: const Key('dashboard-user-guide'),
-                      icon: Icons.menu_book_rounded,
-                      title: 'User guide',
-                      subtitle: 'How every option works, step by step',
-                      onTap: () => _open(context, const UserGuidePage()),
-                    ),
-                    const _TileDivider(),
+                    if (ref.watch(guideVisibleProvider)) ...[
+                      _ActionTile(
+                        key: const Key('dashboard-user-guide'),
+                        icon: Icons.menu_book_rounded,
+                        title: 'User guide',
+                        subtitle: 'How every option works, with pictures',
+                        onTap: () => _open(context, const UserGuidePage()),
+                      ),
+                      const _TileDivider(),
+                    ],
                     _ActionTile(
                       icon: Icons.science_outlined,
                       title: 'Detection lab',

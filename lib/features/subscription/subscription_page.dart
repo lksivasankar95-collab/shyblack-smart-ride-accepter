@@ -4,9 +4,12 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 
+import '../../core/dependencies.dart';
+import '../../core/services/native_bridge.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/widgets/shy_widgets.dart';
 import '../auth/account_card.dart';
+import '../user_guide/user_guide_page.dart';
 import 'policy_page.dart';
 import 'subscription_controller.dart';
 import 'subscription_countdown.dart';
@@ -137,6 +140,15 @@ class _StatusBody extends ConsumerWidget {
         ),
         const SizedBox(height: 10),
         _ManualCard(status: s, busy: flow.busy),
+        if (s.implementationAvailable) ...[
+          const SizedBox(height: 18),
+          SectionHeader(
+            title: 'Implementation charges',
+            subtitle: '₹${s.implementationPriceInr} · one time only',
+          ),
+          const SizedBox(height: 10),
+          _ImplementationCard(status: s, busy: flow.busy),
+        ],
         const SizedBox(height: 18),
         const SectionHeader(
           title: 'Payment history',
@@ -545,6 +557,101 @@ class _ManualCard extends ConsumerWidget {
     await ref
         .read(paymentFlowProvider.notifier)
         .payOnce(allowWhileAutopayPending: allow);
+  }
+}
+
+/// One-time charge for set-up help. Paid: the Telegram channel and the guide.
+class _ImplementationCard extends ConsumerWidget {
+  const _ImplementationCard({required this.status, required this.busy});
+  final SubscriptionStatus status;
+  final bool busy;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final s = status;
+    return ShyCard(
+      key: const Key('implementation_card'),
+      borderColor: s.implementationPaid ? AppColors.neon : null,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (!s.implementationPaid) ...[
+            Text(
+              'Pay ₹${s.implementationPriceInr} once. We teach you how to set '
+              'up and use ShyBlack with Ola, Uber and Rapido, and the User '
+              'guide opens in the app. This is separate from the '
+              '₹${s.priceInr} daily payment and does not add access time.',
+              style: const TextStyle(color: AppColors.textSecondary),
+            ),
+            const SizedBox(height: 12),
+            FilledButton(
+              key: const Key('pay_implementation'),
+              onPressed: busy
+                  ? null
+                  : () => ref
+                        .read(paymentFlowProvider.notifier)
+                        .payImplementation(),
+              child: Text(
+                busy ? 'Please wait…' : 'Pay ₹${s.implementationPriceInr} once',
+              ),
+            ),
+          ] else ...[
+            const Row(
+              children: [
+                Icon(Icons.verified_rounded, color: AppColors.neon),
+                SizedBox(width: 10),
+                Expanded(
+                  child: Text(
+                    'Implementation charges paid',
+                    key: Key('implementation_paid'),
+                    style: TextStyle(
+                      fontWeight: FontWeight.w800,
+                      color: AppColors.neon,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 12),
+            const Text(
+              'Contact this Telegram channel. We will guide you and teach you '
+              'how to use ShyBlack.',
+              style: TextStyle(color: AppColors.textPrimary),
+            ),
+            const SizedBox(height: 10),
+            FilledButton.icon(
+              key: const Key('implementation_telegram'),
+              onPressed: () async {
+                final opened = await ref
+                    .read(nativeBridgeProvider)
+                    .openOfficialTelegram();
+                if (!opened && context.mounted) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    const SnackBar(
+                      content: Text(
+                        'Could not open Telegram: '
+                        '${NativeBridge.officialTelegramUrl}',
+                      ),
+                    ),
+                  );
+                }
+              },
+              icon: const Icon(Icons.send_rounded),
+              label: const Text('Open ShyBlack on Telegram'),
+            ),
+            const SizedBox(height: 8),
+            OutlinedButton.icon(
+              key: const Key('implementation_guide'),
+              onPressed: () => Navigator.of(context).push(
+                MaterialPageRoute<void>(builder: (_) => const UserGuidePage()),
+              ),
+              icon: const Icon(Icons.menu_book_rounded),
+              label: const Text('Open the User guide'),
+            ),
+          ],
+        ],
+      ),
+    );
   }
 }
 

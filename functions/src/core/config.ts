@@ -2,6 +2,13 @@
 export const PRICE_PAISE = 6900; // ₹69.00
 export const CURRENCY = "INR";
 
+/**
+ * Implementation charges (owner request 2026-12-24): paid once per account
+ * for set-up and guidance. Separate from the daily pass: it never grants,
+ * extends or removes access time.
+ */
+export const IMPLEMENTATION_PRICE_PAISE = 10000; // ₹100.00
+
 /** One purchase unlocks exactly 24 hours, measured on server time. */
 export const PERIOD_MS = 24 * 60 * 60 * 1000;
 

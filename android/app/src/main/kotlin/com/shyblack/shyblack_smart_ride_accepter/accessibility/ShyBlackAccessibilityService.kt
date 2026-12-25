@@ -164,6 +164,10 @@ class ShyBlackAccessibilityService : AccessibilityService() {
     // Speed fix 2026-12-18: per-offer stage timeline (numbers only).
     private val stageTimelines =
         java.util.concurrent.ConcurrentHashMap<String, OfferStageTimeline>()
+    /** PT1: how to look again at an offer whose tap was not sent yet. Main thread. */
+    private class PreTapRetry(val lookAgain: () -> Unit) { var used = 0 }
+    private val preTapRetries =
+        java.util.concurrent.ConcurrentHashMap<String, PreTapRetry>()
     // Uber screenshot sequencing: latest OCR detection frame per window.
     private val lastUberFrames =
         java.util.concurrent.ConcurrentHashMap<Int, GestureTarget>()
@@ -2882,6 +2886,30 @@ class ShyBlackAccessibilityService : AccessibilityService() {
             // (same label, same position, same fare) before the single tap.
             gestureTarget != null -> {
                 val located = SystemClock.elapsedRealtime()
+                if (preTapRetries.size > MAX_TRACKED_DISPATCHES) preTapRetries.clear()
+                preTapRetries[recordId] = PreTapRetry {
+                    // Authorization, foreground and window ownership first: a
+                    // still covered button is not read, and only the very same
+                    // window may continue (two offers can have the same fare).
+                    val sameWindow = currentDispatchWindows().any { it.windowId == gestureTarget.windowId }
+                    val blocked = gestureWindowPrecheck(gestureTarget, platform)
+                        ?: PreTapRetryPolicy.STALE_WINDOW.takeIf { !sameWindow }
+                    if (blocked != null) {
+                        retryOrBlock(recordId, blocked)
+                    } else {
+                        settleAndDispatchGesture(
+                            target = gestureTarget,
+                            actionLabel = actionLabel ?: gestureTarget.label,
+                            recordId = recordId,
+                            platform = platform,
+                            timing = timing,
+                            expectedFarePaise = expectedFarePaise,
+                            recheck = 0,
+                            locatedAt = SystemClock.elapsedRealtime(),
+                            confidence = confidence,
+                        )
+                    }
+                }
                 val startGesture = startGesture@{
                     val premeasured = gestureTarget.measured
                     if (premeasured != null && gestureTarget.reference != null &&
@@ -2950,6 +2978,8 @@ class ShyBlackAccessibilityService : AccessibilityService() {
                                 recordId = recordId,
                                 platform = platform,
                                 timing = timing,
+                                // PT1: a replaced node is not a gone offer.
+                                onNodeUnusable = { startGesture() },
                             )
                         } else {
                             startGesture()
@@ -3346,14 +3376,15 @@ class ShyBlackAccessibilityService : AccessibilityService() {
     ) {
         val precheck = gestureWindowPrecheck(target, platform)
         if (precheck != null) {
-            recordDispatchBlocked(recordId, precheck)
+            if (precheck == "failed_stale_offer_window") logCoveringWindow(recordId, target)
+            retryOrBlock(recordId, precheck)
             return
         }
         captureLabelLuma(label) { current, capturedAt ->
             val callbackAgeMs = capturedAt?.let { SystemClock.uptimeMillis() - it } ?: -1L
             when {
                 current == null || capturedAt == null ->
-                    recordDispatchBlocked(recordId, DispatchFreshnessPolicy.CAPTURE_REASON)
+                    retryOrBlock(recordId, DispatchFreshnessPolicy.CAPTURE_REASON)
                 !DispatchFreshnessPolicy.regionMatches(reference, current) ->
                     recordDispatchBlocked(recordId, DispatchFreshnessPolicy.CHANGED_REASON)
                 else -> executeAcceptGestureOnMain(
@@ -3379,6 +3410,13 @@ class ShyBlackAccessibilityService : AccessibilityService() {
                 )
             }
         }
+    }
+
+    /** PT1 (diagnostics): which app's window was over the button. Package and ids only. */
+    private fun logCoveringWindow(recordId: String, target: GestureTarget) {
+        val top = currentDispatchWindows().filter { it.contains(target.x, target.y) }.maxByOrNull { it.layer }
+        timingLog("accept-covered offerId=$recordId by=${top?.packageName ?: "none"} " +
+            "window=${top?.windowId ?: -1} layer=${top?.layer ?: -1} offerWindow=${target.windowId}")
     }
 
     /** Slow dispatch-ownership checks, run before the confirming capture (U7). */
@@ -3996,8 +4034,8 @@ class ShyBlackAccessibilityService : AccessibilityService() {
             lastLargeWindowSignature = largeSignature
             val candidateIds = candidates.filter { !it.isSelf }.map { it.windowId }
             large.forEach { meta ->
-                Log.i(
-                    DIAG_TAG,
+                // PT1: journaled so a late first read can be explained afterwards.
+                diagJournalLog(
                     "win-large id=${meta.windowId} type=${meta.windowType} pkg=${meta.packageName} " +
                         "bounds=${meta.bounds} root=${meta.rootAvailable} len=${meta.textLength} " +
                         "platform=${meta.platform?.wireName} skip=${meta.skipReason} " +
@@ -4100,8 +4138,16 @@ class ShyBlackAccessibilityService : AccessibilityService() {
             ),
             // Re-verified now (signature, uid, session, boot, 1-minute age):
             // a cached "true" can never outlive logout, expiry or revocation.
-            entitlementValid = EntitlementGate.isValid(this),
+            entitlementValid = entitlementValidForTap(),
         )
+
+    /** Journals why a tap had no valid subscription proof (e.g. EXPIRED after a network change). */
+    private fun entitlementValidForTap(): Boolean {
+        val result = EntitlementGate.evaluate(this)
+        val valid = result == com.shyblack.shyblack_smart_ride_accepter.entitlement.EntitlementPolicy.Result.VALID
+        if (!valid) diagJournalLog("accept-entitlement result=$result")
+        return valid
+    }
 
     /**
      * Multi-platform engine (2026-12-19): the driver's action-provider choice.
@@ -4205,7 +4251,23 @@ class ShyBlackAccessibilityService : AccessibilityService() {
         }
     }
 
+    /**
+     * PT1: a momentary pre-tap block looks again (bounded, every check on a
+     * fresh screenshot); any other reason, or no look left, is final.
+     */
+    private fun retryOrBlock(recordId: String, reason: String) {
+        val retry = preTapRetries[recordId]
+        if (destroyed || retry == null || !PreTapRetryPolicy.gestureRetries(reason, retry.used)) {
+            recordDispatchBlocked(recordId, reason)
+            return
+        }
+        retry.used++
+        timingLog("accept-pretap-retry offerId=$recordId reason=$reason look=${retry.used}")
+        handler.postDelayed({ if (!destroyed) retry.lookAgain() }, PreTapRetryPolicy.RETRY_DELAY_MS)
+    }
+
     private fun recordDispatchBlocked(recordId: String, reason: String) {
+        preTapRetries.remove(recordId)
         timelineResult(recordId, "blocked:$reason")
         store.recordAcceptanceAttempt(
             attemptedAt = System.currentTimeMillis(),
@@ -4670,7 +4732,17 @@ class ShyBlackAccessibilityService : AccessibilityService() {
         recordId: String,
         platform: RidePlatform,
         timing: AcceptTiming,
+        /** PT1: screenshot-checked tap to use when only the node is unusable (nothing tapped yet). */
+        onNodeUnusable: (() -> Unit)? = null,
     ) {
+        fun nodeBlocked(reason: String) {
+            if (onNodeUnusable != null && !destroyed && PreTapRetryPolicy.nodeFallsBack(reason)) {
+                timingLog("accept-node-fallback offerId=$recordId reason=$reason")
+                handler.post { onNodeUnusable() }
+            } else {
+                recordDispatchBlocked(recordId, reason)
+            }
+        }
         // Compliance hard stop: no code path may click a ride-platform
         // control while platform authorization is absent.
         if (!ComplianceGate.PLATFORM_ACCEPTANCE_AUTHORIZED) {
@@ -4712,7 +4784,7 @@ class ShyBlackAccessibilityService : AccessibilityService() {
                 // refresh() fails when the node handle no longer points at a
                 // live view, which is how a stale offer button is rejected.
                 if (!actionNode.refresh()) {
-                    recordDispatchBlocked(recordId, "failed_stale_action_node")
+                    nodeBlocked("failed_stale_action_node")
                     actionNode.recycle()
                     return@post
                 }
@@ -4730,7 +4802,7 @@ class ShyBlackAccessibilityService : AccessibilityService() {
                     !actionNode.isEnabled ||
                     !actionNode.isClickable
                 ) {
-                    recordDispatchBlocked(recordId, "failed_node_not_actionable")
+                    nodeBlocked("failed_node_not_actionable")
                     actionNode.recycle()
                     return@post
                 }
@@ -4742,7 +4814,7 @@ class ShyBlackAccessibilityService : AccessibilityService() {
                     MAX_ACTION_LABEL_LENGTH,
                 ) ?: actionLabel?.takeIf { clickableAncestorStillLabelled(actionNode) }
                 if (refreshedLabel == null) {
-                    recordDispatchBlocked(recordId, "failed_action_label_stale")
+                    nodeBlocked("failed_action_label_stale")
                     actionNode.recycle()
                     return@post
                 }
@@ -4767,7 +4839,7 @@ class ShyBlackAccessibilityService : AccessibilityService() {
                         y = bounds.centerY(),
                     ))
                 ) {
-                    recordDispatchBlocked(recordId, "failed_stale_offer_window")
+                    nodeBlocked("failed_stale_offer_window")
                     actionNode.recycle()
                     return@post
                 }
@@ -5613,6 +5685,8 @@ class ShyBlackAccessibilityService : AccessibilityService() {
             )
             return
         }
+        // PT1: from here a touch may have been sent; never look again.
+        preTapRetries.remove(recordId)
         val fastTap = fastTapMethod(platform)
         // Owner request 2026-12-24 (1.0.53): fast tap presses 50 ms (was 300 ms
         // on Uber). Accessibility gestures keep 300 ms on Uber: U9 showed Uber

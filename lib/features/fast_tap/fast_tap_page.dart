@@ -193,6 +193,19 @@ class _FastTapPageState extends ConsumerState<FastTapPage>
         ],
       ),
     ),
+    if (state.enabled.isNotEmpty && state.usbDebugging == false)
+      const Padding(
+        padding: EdgeInsets.only(top: 16),
+        child: InfoBanner(
+          key: Key('fasttap-usb-banner'),
+          message:
+              'Turn on "USB debugging" too (Developer options, same page as '
+              'Wireless debugging). Without it Fast tap may stop when Wi-Fi '
+              'goes off.',
+          icon: Icons.usb_rounded,
+          color: AppColors.warning,
+        ),
+      ),
     if (state.enabled.isNotEmpty && !state.allReady) ...[
       const SizedBox(height: 16),
       _setup(state),
@@ -210,7 +223,8 @@ class _FastTapPageState extends ConsumerState<FastTapPage>
         const SizedBox(height: 4),
         const Text(
           'Connect to Wi-Fi first. You pair only once. After a phone restart '
-          'or app update, do step 2, then press Connect.',
+          'or app update, join Wi-Fi once and do step 2; ShyBlack then '
+          'connects by itself in a few seconds.',
           style: TextStyle(color: AppColors.textSecondary, height: 1.4),
         ),
         const SizedBox(height: 16),
@@ -235,9 +249,12 @@ class _FastTapPageState extends ConsumerState<FastTapPage>
         const SizedBox(height: 16),
         _Step(
           number: 2,
-          title: 'Turn on Wireless debugging',
-          done: state.wirelessDebugging == true,
-          text: 'Turn on the "Wireless debugging" switch and allow this Wi-Fi.',
+          title: 'Turn on USB debugging and Wireless debugging',
+          done: state.wirelessDebugging == true && state.usbDebugging != false,
+          text:
+              'Turn on "USB debugging" (it keeps Fast tap alive when Wi-Fi '
+              'goes off; no cable is needed). Then turn on "Wireless '
+              'debugging" and allow this Wi-Fi.',
         ),
         OutlinedButton(
           key: const Key('fasttap-wireless'),
@@ -260,7 +277,7 @@ class _FastTapPageState extends ConsumerState<FastTapPage>
               'more on Wi-Fi. If the phone asks "Allow debugging?", tick '
               '"Always allow" and tap Allow.',
         ),
-        if (state.fixedPort)
+        if (state.worksWithoutWifi)
           const Padding(
             padding: EdgeInsets.only(bottom: 8),
             child: Text(
@@ -391,7 +408,41 @@ Future<FastTapResult?> changeFastTap(
   bool enable, {
   Iterable<FastTapMethod> methods = FastTapMethod.values,
   String name = 'Fast tap',
+  bool byDriver = true,
 }) async {
+  // Off closes the fixed port, and only Wi-Fi can open it again.
+  if (!enable && byDriver) {
+    final state = ref.read(fastTapStateProvider).value;
+    final last =
+        state != null && state.enabled.difference(methods.toSet()).isEmpty;
+    if (last && state.fixedPort) {
+      final confirmed = await showDialog<bool>(
+        context: context,
+        builder: (dialogContext) => AlertDialog(
+          backgroundColor: AppColors.cardElevated,
+          title: Text('Turn off $name?'),
+          content: const Text(
+            'Fast tap works without Wi-Fi now. If you turn it off, you need '
+            'Wi-Fi or a hotspot once to connect it again.',
+            style: TextStyle(color: AppColors.textSecondary, height: 1.4),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext, false),
+              child: const Text('Keep on'),
+            ),
+            FilledButton(
+              key: const Key('fasttap-off-confirm'),
+              onPressed: () => Navigator.pop(dialogContext, true),
+              child: const Text('Turn off'),
+            ),
+          ],
+        ),
+      );
+      if (confirmed != true) return null;
+    }
+  }
+  if (!context.mounted) return null;
   if (enable) {
     final confirmed = await showDialog<bool>(
       context: context,
@@ -500,7 +551,7 @@ class _FastTapSwitchRowState extends ConsumerState<FastTapSwitchRow>
     if (premium == PremiumState.inactive && stored && !_turningOff) {
       _turningOff = true;
       scheduleMicrotask(() async {
-        if (mounted) await changeFastTap(context, ref, false);
+        if (mounted) await changeFastTap(context, ref, false, byDriver: false);
         _turningOff = false;
       });
     }

@@ -170,6 +170,13 @@ class EventJournal(
             "accept-gesture-exception",
             "auto-accept-forced-off",
             "uber-capability",
+            "accept-entitlement",
+            "accept-node-fallback",
+            "accept-pretap-retry",
+            "accept-covered",
+            "fasttap-link",
+            "fasttap-port",
+            "fasttap-touch-failed",
         )
 
         fun tierFor(event: String, fields: Map<String, String>): Tier = when {

@@ -22,6 +22,11 @@ server verifies the payment with Razorpay. You can pay in two ways:
   expiry and renewal that depends on your bank. We make at most one automatic attempt per
   period; if it fails or is delayed, you can pay once instead.
 
+**Implementation charges (optional):** a separate one-time payment of **₹100** for set-up
+help (guidance through our Telegram channel and the User guide in the app). It does not
+add access time and never renews. If it is refunded, the User guide closes; your 24-hour
+access is not affected.
+
 ## 2. Cancellation
 
 - **Before payment is completed:** close the Razorpay checkout. You are not charged.
@@ -38,6 +43,7 @@ server verifies the payment with Razorpay. You can pay in two ways:
 
 We refund the full amount, without you needing to ask, when:
 
+- you paid the Implementation charges **more than once**;
 - you were charged but access was **not activated** (for example, a payment that was
   captured but could not be matched to your order);
 - you were **charged twice** for the same order (duplicate payment);

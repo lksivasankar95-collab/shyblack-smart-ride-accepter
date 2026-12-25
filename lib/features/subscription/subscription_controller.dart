@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../auth/auth_providers.dart';
+import '../user_guide/guide_access.dart';
 import 'checkout.dart';
 import 'auto_accept_state.dart';
 import 'entitlement_bridge.dart';
@@ -139,6 +140,16 @@ class SubscriptionStatusController extends AsyncNotifier<SubscriptionStatus?> {
       await ref.read(deviceSessionProvider.notifier).handleRevoked();
       return status;
     }
+    if (status.implementationAvailable) {
+      final uid = ref.read(authStateProvider).value?.uid;
+      if (uid != null) {
+        unawaited(
+          ref
+              .read(guideAccessStoreProvider)
+              .remember(uid, paid: status.implementationPaid),
+        );
+      }
+    }
     // Hand the signed token to the native gate now (it verifies it), so
     // access follows a payment without waiting for the background refresh.
     try {
@@ -211,10 +222,26 @@ class PaymentFlowController extends Notifier<PaymentFlowState> {
     description: 'UPI AutoPay: ₹69 per 24-hour period',
   );
 
+  /// One-time Implementation charges. Never changes the daily pass.
+  Future<void> payImplementation() => _run(
+    (api, sid) => api.createImplementationOrder(sid),
+    description: 'Implementation charges (one time)',
+    successMessage:
+        'Implementation charges paid. Contact us on Telegram below and we '
+        'will guide you.',
+    pendingMessage:
+        'Payment received and waiting for bank confirmation. Please do not '
+        'pay again.',
+  );
+
   Future<void> _run(
     Future<CheckoutOrder> Function(SubscriptionApi api, String sessionId)
     createOrder, {
     required String description,
+    String successMessage = 'Payment verified. Access is active for 24 hours.',
+    String pendingMessage =
+        'Payment received and waiting for bank confirmation. Access '
+        'starts automatically once Razorpay confirms it.',
   }) async {
     if (state.busy) return;
     final sessionId = ref.read(deviceSessionProvider).value;
@@ -253,15 +280,11 @@ class PaymentFlowController extends Notifier<PaymentFlowState> {
             signature: result.signature,
           );
           state = switch (v.paymentStatus) {
-            'captured' when v.granted => const PaymentFlowState(
+            'captured' when v.granted => PaymentFlowState(
               PaymentPhase.success,
-              'Payment verified. Access is active for 24 hours.',
+              successMessage,
             ),
-            'pending' => const PaymentFlowState(
-              PaymentPhase.pending,
-              'Payment received and waiting for bank confirmation. Access '
-              'starts automatically once Razorpay confirms it.',
-            ),
+            'pending' => PaymentFlowState(PaymentPhase.pending, pendingMessage),
             'failed' => const PaymentFlowState(
               PaymentPhase.failed,
               'The payment failed. You were not charged.',

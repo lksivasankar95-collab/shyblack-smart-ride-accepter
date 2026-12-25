@@ -52,6 +52,15 @@ class UnattributedOverlayPolicyTest {
         assertNull(decide(uberOnScreen = false, sinceUberEventMs = UnattributedOverlayPolicy.UBER_RECENT_EVENT_MS + 1))
     }
 
+    /** PT1: Uber last in front 19:02:20; cards at 19:31:55 (read) and 19:34:00 (missed until a touch). */
+    @Test
+    fun aDriverWaitingOverHalfAnHourStillGetsTheCardRead() {
+        val minute = 60_000L
+        assertEquals(RidePlatform.UBER, decide(uberOnScreen = false, sinceUberEventMs = 29 * minute))
+        assertEquals(RidePlatform.UBER, decide(uberOnScreen = false, sinceUberEventMs = 32 * minute))
+        assertNull(decide(uberOnScreen = false, sinceUberEventMs = 13 * 60 * minute))
+    }
+
     @Test
     fun provisionalWindowsUseTheDriverPackageOnly() {
         assertEquals("com.ubercab.driver", UnattributedOverlayPolicy.UBER_PACKAGE)

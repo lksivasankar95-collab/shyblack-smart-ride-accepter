@@ -17,6 +17,9 @@ abstract class SubscriptionApi {
     bool allowWhileAutopayPending = false,
   });
   Future<CheckoutOrder> createMandateOrder(String sessionId);
+
+  /// One-time Implementation charges.
+  Future<CheckoutOrder> createImplementationOrder(String sessionId);
   Future<VerifyResult> verifyPayment(
     String sessionId, {
     required String orderId,
@@ -58,6 +61,9 @@ class UnavailableSubscriptionApi implements SubscriptionApi {
   }) async => _fail();
   @override
   Future<CheckoutOrder> createMandateOrder(String sessionId) async => _fail();
+  @override
+  Future<CheckoutOrder> createImplementationOrder(String sessionId) async =>
+      _fail();
   @override
   Future<VerifyResult> verifyPayment(
     String sessionId, {
@@ -159,6 +165,12 @@ class FirebaseSubscriptionApi implements SubscriptionApi {
   Future<CheckoutOrder> createMandateOrder(String sessionId) async =>
       CheckoutOrder.fromMap(
         await _call('createMandateOrder', {'sessionId': sessionId}),
+      );
+
+  @override
+  Future<CheckoutOrder> createImplementationOrder(String sessionId) async =>
+      CheckoutOrder.fromMap(
+        await _call('createImplementationOrder', {'sessionId': sessionId}),
       );
 
   @override

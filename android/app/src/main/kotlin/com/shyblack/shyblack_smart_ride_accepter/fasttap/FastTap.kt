@@ -1,9 +1,14 @@
 package com.shyblack.shyblack_smart_ride_accepter.fasttap
 
 import android.content.Context
+import android.net.ConnectivityManager
+import android.net.Network
+import android.net.NetworkCapabilities
+import android.net.NetworkRequest
 import android.os.SystemClock
 import android.util.Log
 import com.shyblack.shyblack_smart_ride_accepter.action.ActionProvider
+import com.shyblack.shyblack_smart_ride_accepter.database.EventJournal
 import com.shyblack.shyblack_smart_ride_accepter.entitlement.EntitlementGate
 import java.security.SecureRandom
 import java.util.concurrent.ConcurrentHashMap
@@ -32,6 +37,9 @@ object FastTap {
     private const val KEY_FIXED_BOOT = "fixed_port_boot"
     private const val CHECK_S = 15L
     private const val RETRY_MS = 60_000L
+    /** Wireless debugging needs a moment after Wi-Fi joins before it can be found. */
+    private const val WIFI_JOINED_DELAY_S = 3L
+    private const val WIFI_LOST_DELAY_S = 1L
 
     enum class Status(val wire: String) {
         OFF("off"),
@@ -49,6 +57,11 @@ object FastTap {
     @Volatile private var adb: LocalAdb? = null
     private var checks: ScheduledFuture<*>? = null
     private var lastAttemptAt = 0L
+    private var wifiCallback: ConnectivityManager.NetworkCallback? = null
+    /** Null until this process tried; false when the opened port no longer answers. */
+    @Volatile private var fixedPortAnswers: Boolean? = null
+    @Volatile private var appContext: Context? = null
+    private var lastLinkLine: String? = null
 
     /** Pairing and connecting can take seconds, so they never share a thread with a tap. */
     private val linkThread = Executors.newSingleThreadScheduledExecutor { Thread(it, "FastTapLink").apply { isDaemon = true } }
@@ -101,6 +114,7 @@ object FastTap {
     /** Follows the saved switches. Call after a change and when the service starts. */
     fun sync(context: Context, retryNow: Boolean = false) {
         val app = context.applicationContext
+        appContext = app
         linkThread.execute {
             if (retryNow) lastAttemptAt = 0L
             check(app)
@@ -111,7 +125,59 @@ object FastTap {
                 checks?.cancel(false)
                 checks = null
             }
+            watchWifi(app, wanted)
         }
+    }
+
+    /**
+     * Link thread only. Connects by itself as soon as Wi-Fi or a hotspot joins
+     * (which also opens the fixed port), and checks the link when it leaves,
+     * instead of waiting for the next timed try. Waits for no internet.
+     */
+    private fun watchWifi(app: Context, wanted: Boolean) {
+        val manager = app.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager ?: return
+        if (!wanted) {
+            wifiCallback?.let { runCatching { manager.unregisterNetworkCallback(it) } }
+            wifiCallback = null
+            return
+        }
+        if (wifiCallback != null) return
+        val callback = object : ConnectivityManager.NetworkCallback() {
+            override fun onAvailable(network: Network) = recheck(app, "joined", WIFI_JOINED_DELAY_S)
+            override fun onLost(network: Network) = recheck(app, "lost", WIFI_LOST_DELAY_S)
+        }
+        try {
+            manager.registerNetworkCallback(
+                NetworkRequest.Builder().addTransportType(NetworkCapabilities.TRANSPORT_WIFI).build(),
+                callback,
+            )
+            wifiCallback = callback
+        } catch (error: Exception) {
+            Log.w(TAG, "wifi-watch-failed error=${error.javaClass.simpleName}") // The timer still retries.
+        }
+    }
+
+    private fun recheck(app: Context, wifi: String, delayS: Long) {
+        linkThread.schedule({
+            runCatching {
+                lastAttemptAt = 0L
+                check(app, "wifi_$wifi")
+            }
+        }, delayS, TimeUnit.SECONDS)
+    }
+
+    /** Link thread only; one line per change, so a long outage cannot fill the journal. */
+    private fun journalLink(app: Context, cause: String) {
+        val line = ORDER.joinToString(" ") { "${it.wireName}=${status(it).wire}" } +
+            " fixedPort=${fixedPortReady(app)}"
+        if (line == lastLinkLine) return
+        lastLinkLine = line
+        journal(app, "fasttap-link cause=$cause $line")
+    }
+
+    private fun journal(app: Context, line: String) {
+        Log.i(TAG, line)
+        EventJournal(java.io.File(app.filesDir, EventJournal.DIRECTORY_NAME), synchronous = true).recordLogLine(line)
     }
 
     /** [onDone] runs on the link thread. */
@@ -145,8 +211,19 @@ object FastTap {
             }
         } catch (error: Exception) {
             Log.w(TAG, "touch-failed method=${method.wireName} error=${error.javaClass.simpleName}")
-            // The next offer uses the next connected method.
+            // A late reply on this connection must never answer the next touch.
+            if (method == ActionProvider.BUILT_IN_HELPER) helper?.close()
+            // The next offer uses the next connected method; reconnect at once.
             statuses.replace(method, Status.READY, Status.NOT_CONNECTED)
+            appContext?.let { app ->
+                linkThread.execute {
+                    runCatching {
+                        journal(app, "fasttap-touch-failed method=${method.wireName} error=${error.javaClass.simpleName}")
+                        lastAttemptAt = 0L
+                        check(app, "touch_failed")
+                    }
+                }
+            }
             false
         }
     }
@@ -159,7 +236,7 @@ object FastTap {
     }
 
     /** Link thread only. */
-    private fun check(app: Context) {
+    private fun check(app: Context, cause: String = "check") {
         val wantHelper = isEnabled(app, ActionProvider.BUILT_IN_HELPER)
         val wantAdb = isEnabled(app, ActionProvider.WIRELESS_ADB)
         if (!wantHelper) stopHelper(app)
@@ -177,9 +254,14 @@ object FastTap {
         if (!wantHelper && !wantAdb && fixedPortOpen(app)) {
             attempt("fixed-port-close") { open(app).closeFixedPort() }
             prefs(app).edit().remove(KEY_FIXED_BOOT).apply()
-            Log.i(TAG, "fixed-port closed")
+            fixedPortAnswers = null
+            journal(app, "fasttap-port state=closed")
         }
+        journalLink(app, cause)
     }
+
+    /** What the screens show: opened since the restart and not seen dead since. */
+    fun fixedPortReady(context: Context): Boolean = fixedPortOpen(context) && fixedPortAnswers != false
 
     /** True when ShyBlack opened the fixed port since the last phone restart. */
     fun fixedPortOpen(context: Context): Boolean {
@@ -207,9 +289,10 @@ object FastTap {
             // Owner request 2026-12-24: switch to the fixed port so Wi-Fi can go off.
             val fixed = attempt("fixed-port") { link.openFixedPort() }
             if (fixed) prefs(app).edit().putInt(KEY_FIXED_BOOT, bootCount(app)).apply()
-            Log.i(TAG, "fixed-port opened=$fixed")
+            journal(app, "fasttap-port state=${if (fixed) "opened" else "open_failed"}")
             if (!fixed) linked = attempt("reconnect") { link.connectLocal(app) }
         }
+        fixedPortAnswers = linked && link.onFixedPort
         for (method in down) {
             val up = linked && (method == ActionProvider.WIRELESS_ADB || attempt("helper-start") { startHelper(app) })
             set(app, method, if (up) Status.READY else Status.NOT_CONNECTED)

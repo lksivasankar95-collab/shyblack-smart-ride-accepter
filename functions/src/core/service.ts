@@ -8,6 +8,7 @@ import {
   type TokenEvent,
   type TokenEventDoc,
 } from "./autopay";
+import { applyCapturedImplementation, revokeImplementation } from "./implementation";
 import type {
   DenyReason,
   EntitlementDoc,
@@ -240,6 +241,9 @@ async function applyCapturedPayment(
   // The payer's trusted mode now (role + claim): a TEST payment grants only
   // to an admin, a LIVE payment only to a normal user; conflict -> no grant.
   const payerMode = await d.payerMode(doc.uid);
+  if (kind === "implementation") {
+    return applyCapturedImplementation(tx, d, doc, user, payment, payerMode, source);
+  }
   const now = d.now();
   if (mandate) linkMandateToken(tx, d, mandate, orderId, payment, tokenEvent, now);
 
@@ -361,10 +365,13 @@ async function setPaymentStatus(
     updatedAt: now,
   };
   tx.set(C.payments, orderId, next);
-  tx.set(C.users, doc.uid, {
-    ...user,
-    lastPayment: { orderId, status, updatedAt: now },
-  });
+  // `lastPayment` describes the daily pass only.
+  if (doc.kind !== "implementation") {
+    tx.set(C.users, doc.uid, {
+      ...user,
+      lastPayment: { orderId, status, updatedAt: now },
+    });
+  }
   return next;
 }
 
@@ -602,6 +609,7 @@ async function revokePaymentPeriod(
   const user = (await tx.get<UserDoc>(C.users, doc.uid)) ?? emptyUser();
   const now = d.now();
   if (doc.status === status) return "already_" + status;
+  if (doc.kind === "implementation") return revokeImplementation(tx, d, doc, user, status);
 
   tx.set(C.payments, orderId, { ...doc, status, updatedAt: now });
   tx.set(C.users, doc.uid, {

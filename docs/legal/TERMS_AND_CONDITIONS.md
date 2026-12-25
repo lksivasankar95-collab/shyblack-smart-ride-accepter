@@ -49,6 +49,11 @@ limit or deactivate your driver account. We are not liable for actions a platfor
   the second 24 hours start when the current period ends; no paid time is lost.
 - Times are measured by our server, not your phone's clock.
 
+- **Implementation charges: ₹100, one time only** per account (optional). This is a
+  separate payment for set-up help: guidance on using ShyBlack through our Telegram
+  channel and the User guide in the app. It is not part of the 24-hour access price and
+  does not add access time.
+
 ### 4A. UPI AutoPay (optional recurring payments)
 
 - By setting up UPI AutoPay you authorise ShyBlack, through Razorpay, to debit up to

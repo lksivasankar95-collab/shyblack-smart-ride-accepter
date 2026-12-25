@@ -26,6 +26,8 @@ void main() {
   late Map<String, String> linkStatus;
   late bool paired;
   late bool? wirelessDebugging;
+  late bool? usbDebugging;
+  late bool fixedPort;
 
   setUp(() {
     calls = [];
@@ -36,6 +38,8 @@ void main() {
     linkStatus = {};
     paired = false;
     wirelessDebugging = null;
+    usbDebugging = null;
+    fixedPort = false;
     controlCalls = [];
     messenger.setMockMethodCallHandler(control, (call) async {
       controlCalls.add(call);
@@ -84,6 +88,8 @@ void main() {
         'automatic': true,
         'developerOptions': false,
         'wirelessDebugging': wirelessDebugging,
+        'usbDebugging': usbDebugging,
+        'fixedPort': fixedPort,
         'premium': premium,
         'supported': true,
         'complianceAuthorized': true,
@@ -215,7 +221,7 @@ void main() {
     on = {'wirelessAdb'};
     wirelessDebugging = false;
     await pumpPage(tester);
-    expect(find.textContaining('Wireless debugging is off'), findsOneWidget);
+    expect(find.textContaining('join Wi-Fi or a hotspot once'), findsOneWidget);
   });
 
   test('summary for the Settings switch', () {
@@ -349,6 +355,44 @@ void main() {
     },
   );
 
+  testWidgets('fixed port on: turning off the last method asks first', (
+    tester,
+  ) async {
+    on = {'builtInHelper', 'wirelessAdb'};
+    linkStatus = {'builtInHelper': 'ready', 'wirelessAdb': 'ready'};
+    fixedPort = true;
+    await pumpPage(tester);
+    // One of two: the port stays open, so no question.
+    await tester.tap(find.byKey(const Key('fasttap-wirelessAdb')));
+    await tester.pumpAndSettle();
+    expect(on, {'builtInHelper'});
+    await tester.tap(find.byKey(const Key('fasttap-builtInHelper')));
+    await tester.pumpAndSettle();
+    expect(on, {'builtInHelper'});
+    await tester.tap(find.text('Keep on'));
+    await tester.pumpAndSettle();
+    expect(on, {'builtInHelper'});
+    await tester.tap(find.byKey(const Key('fasttap-builtInHelper')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('fasttap-off-confirm')));
+    await tester.pumpAndSettle();
+    expect(on, isEmpty);
+  });
+
+  testWidgets('USB debugging off: warns and never promises no Wi-Fi', (
+    tester,
+  ) async {
+    on = {'wirelessAdb'};
+    linkStatus = {'wirelessAdb': 'ready'};
+    fixedPort = true;
+    usbDebugging = false;
+    await pumpPage(tester);
+    expect(find.byKey(const Key('fasttap-usb-banner')), findsOneWidget);
+    // The status line only; the method's description mentions Wi-Fi too.
+    expect(find.textContaining('Connected · works without'), findsNothing);
+    expect(find.textContaining('Connected'), findsOneWidget);
+  });
+
   test('fixed port: status says it works without Wi-Fi (owner 2026-12-24)', () {
     final on = FastTapState.fromMap(const {
       'methods': {
@@ -360,7 +404,10 @@ void main() {
       'automatic': true,
     });
     expect(on.fixedPort, isTrue);
-    expect(on.statusOf(FastTapMethod.helper), 'Connected · works without Wi-Fi');
+    expect(
+      on.statusOf(FastTapMethod.helper),
+      'Connected · works without Wi-Fi',
+    );
     expect(on.summary, contains('works without Wi-Fi'));
     final off = FastTapState.fromMap(const {
       'methods': {

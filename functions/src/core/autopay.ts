@@ -24,6 +24,7 @@ import {
   AUTOPAY_ENABLED,
   C,
   CURRENCY,
+  IMPLEMENTATION_PRICE_PAISE,
   MANDATE_FREQUENCY,
   MANDATE_MAX_AMOUNT_PAISE,
   MANDATE_VALIDITY_MS,
@@ -39,6 +40,7 @@ import {
   type GatewayPayment,
 } from "./common";
 import { evaluateEntitlement } from "./entitlement";
+import { implementationPaid } from "./implementation";
 import { docMode, effectiveEntitlement, sameMode, type PaymentMode } from "./mode";
 import type {
   DenyReason,
@@ -46,6 +48,7 @@ import type {
   MandateDoc,
   MandateStatus,
   PaymentDoc,
+  PaymentKind,
   RenewalDoc,
   RenewalStatus,
   SessionDoc,
@@ -622,12 +625,14 @@ export interface SubscriptionStatus {
   testMode: boolean;
   /** UPI AutoPay can be set up (false in LIVE at launch). */
   autopayAvailable: boolean;
+  /** One-time Implementation charges, separate from the daily pass. */
+  implementation: { paid: boolean; paidAt: number | null; priceInr: number };
   /** Most recent payment attempts, newest first (no ids or payment details). */
   history: PaymentHistoryItem[];
 }
 
 export interface PaymentHistoryItem {
-  kind: "one_time" | "mandate_auth" | "autopay_renewal";
+  kind: PaymentKind;
   amountInr: number;
   status: PaymentDoc["status"];
   /** True only when the backend verified the payment and granted a period. */
@@ -664,7 +669,7 @@ async function paymentHistory(
       status: p.status,
       // Captured and granted by the backend (checkout signature + Razorpay
       // fetch, or a signature-verified webhook). Client callbacks never count.
-      verified: p.status === "captured" && p.entitlementGranted,
+      verified: p.status === "captured" && (p.entitlementGranted || p.implementationGranted === true),
       periodEnd: p.periodEnd,
       updatedAt: p.updatedAt,
     }));
@@ -703,6 +708,7 @@ export async function getSubscriptionStatus(
     priceInr: PRICE_PAISE / 100,
     testMode: d.activeMode === "test",
     autopayAvailable: autopayRunnable(d),
+    implementation: { paid: false, paidAt: null, priceInr: IMPLEMENTATION_PRICE_PAISE / 100 },
     history: [],
   };
   // A revoked or foreign session sees nothing about the account.
@@ -710,6 +716,7 @@ export async function getSubscriptionStatus(
 
   const active = isActive(ent, now);
   const debitPending = renewal !== null && DEBIT_IN_FLIGHT.has(renewal.status);
+  const impl = implementationPaid(user, d.activeMode);
   return {
     ...base,
     subscription: {
@@ -741,6 +748,7 @@ export async function getSubscriptionStatus(
       blockedReason: active ? "already_active" : null,
       autopayDebitPending: debitPending,
     },
+    implementation: { ...base.implementation, paid: impl !== null, paidAt: impl?.paidAt ?? null },
     history: await paymentHistory(d, uid, d.activeMode),
   };
 }

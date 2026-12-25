@@ -11,9 +11,16 @@ import 'package:shyblack_smart_ride_accepter/domain/entities/monitoring_state.da
 import 'package:shyblack_smart_ride_accepter/domain/entities/offer_outcome.dart';
 import 'package:shyblack_smart_ride_accepter/features/ride_history/history_action.dart';
 import 'package:shyblack_smart_ride_accepter/features/settings/settings_page.dart';
+import 'package:shyblack_smart_ride_accepter/features/auth/auth_providers.dart';
+import 'package:shyblack_smart_ride_accepter/features/auth/auth_repository.dart';
+import 'package:shyblack_smart_ride_accepter/features/subscription/subscription_controller.dart';
+import 'package:shyblack_smart_ride_accepter/features/subscription/subscription_models.dart';
+import 'package:shyblack_smart_ride_accepter/features/user_guide/guide_access.dart';
 import 'package:shyblack_smart_ride_accepter/features/user_guide/user_guide_content.dart';
 import 'package:shyblack_smart_ride_accepter/features/user_guide/user_guide_page.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
+
+import 'support/fake_subscription.dart';
 
 /// The in-app user guide must keep up with the app: every status label the
 /// app can show and every Settings entry has a guide entry (UNIT).
@@ -26,6 +33,19 @@ void main() {
     for (final s in userGuide)
       for (final e in s.entries) '${e.title} ${e.what} ${e.when} ${e.where}',
   ].join('\n');
+
+  test('every guide picture exists and every picture is used', () {
+    final used = {
+      for (final s in userGuide)
+        for (final e in s.entries) ...e.pictures,
+    };
+    final files = {
+      for (final f in Directory('assets/guide').listSync())
+        f.uri.pathSegments.last.replaceAll('.png', ''),
+    };
+    expect(used, files);
+    expect(used.length, greaterThanOrEqualTo(17));
+  });
 
   test('every monitoring status label is explained', () {
     for (final c in MonitoringCapability.values) {
@@ -120,7 +140,12 @@ void main() {
 
   setUpAll(sqfliteFfiInit);
 
-  testWidgets('Settings opens the user guide', (tester) async {
+  Future<void> pumpSettings(
+    WidgetTester tester,
+    SubscriptionStatus? status,
+    Future<void> Function(Future<void> Function() settle) body, {
+    String? rememberedUid,
+  }) async {
     debugDefaultTargetPlatformOverride = TargetPlatform.linux;
     final dir = (await tester.runAsync(
       () => Directory.systemTemp.createTemp('shyblack-guide'),
@@ -131,6 +156,14 @@ void main() {
         factory: databaseFactoryFfi,
       ),
     ))!;
+    if (rememberedUid != null) {
+      await tester.runAsync(
+        () => db.insert('settings', {
+          'key': 'user_guide_paid_uid',
+          'value': rememberedUid,
+        }),
+      );
+    }
     Future<void> settle() async {
       for (var i = 0; i < 30; i++) {
         await tester.runAsync(
@@ -143,21 +176,115 @@ void main() {
     try {
       await tester.pumpWidget(
         ProviderScope(
-          overrides: [databaseProvider.overrideWith((ref) async => db)],
+          overrides: [
+            databaseProvider.overrideWith((ref) async => db),
+            authStateProvider.overrideWith(
+              (ref) => Stream.value(const AuthUser(uid: 'u1')),
+            ),
+            subscriptionStatusProvider.overrideWith(
+              () => FakeSubscription(status),
+            ),
+          ],
           child: const MaterialApp(home: SettingsPage()),
         ),
       );
       await settle();
-      final entry = find.byKey(const Key('user-guide-entry'));
-      expect(entry, findsOneWidget);
-      await tester.tap(entry);
-      await settle();
-      expect(find.byType(UserGuidePage), findsOneWidget);
-      expect(find.text('How to use ShyBlack'), findsOneWidget);
+      await body(settle);
     } finally {
       await tester.pumpWidget(const SizedBox());
       await tester.runAsync(() => db.close());
       debugDefaultTargetPlatformOverride = null;
     }
+  }
+
+  SubscriptionStatus status({required bool offered, required bool paid}) =>
+      SubscriptionStatus.fromMap({
+        if (offered) 'implementation': {'paid': paid, 'priceInr': 100},
+      });
+  final entry = find.byKey(const Key('user-guide-entry'));
+
+  testWidgets('paid Implementation charges: Settings opens the user guide', (
+    tester,
+  ) async {
+    await pumpSettings(tester, status(offered: true, paid: true), (
+      settle,
+    ) async {
+      expect(entry, findsOneWidget);
+      await tester.tap(entry);
+      await settle();
+      expect(find.byType(UserGuidePage), findsOneWidget);
+      expect(find.text('How to use ShyBlack'), findsOneWidget);
+    });
+  });
+
+  testWidgets('not paid: the user guide is not shown', (tester) async {
+    await pumpSettings(
+      tester,
+      status(offered: true, paid: false),
+      (_) async => expect(entry, findsNothing),
+      // The server's answer wins over what this phone remembers.
+      rememberedUid: 'u1',
+    );
+  });
+
+  testWidgets('server without the payment yet: the guide stays visible', (
+    tester,
+  ) async {
+    await pumpSettings(
+      tester,
+      status(offered: false, paid: false),
+      (_) async => expect(entry, findsOneWidget),
+    );
+  });
+
+  testWidgets('no server answer: only the remembered paid account sees it', (
+    tester,
+  ) async {
+    await pumpSettings(
+      tester,
+      null,
+      (_) async => expect(entry, findsOneWidget),
+      rememberedUid: 'u1',
+    );
+    await pumpSettings(
+      tester,
+      null,
+      (_) async => expect(entry, findsNothing),
+      rememberedUid: 'someone-else',
+    );
+  });
+
+  test('the phone remembers who paid, and forgets after a refund', () async {
+    final dir = await Directory.systemTemp.createTemp('shyblack-paid');
+    final db = await AppDatabase.open(
+      databasePath: '${dir.path}/p.db',
+      factory: databaseFactoryFfi,
+    );
+    final c = ProviderContainer(
+      overrides: [databaseProvider.overrideWith((ref) async => db)],
+    );
+    final store = c.read(guideAccessStoreProvider);
+    expect(await c.read(guidePaidUidProvider.future), isNull);
+    await store.remember('u1', paid: true);
+    expect(await c.read(guidePaidUidProvider.future), 'u1');
+    await store.remember('u1', paid: false);
+    expect(await c.read(guidePaidUidProvider.future), isNull);
+    c.dispose();
+    await db.close();
+  });
+
+  testWidgets('a guide picture opens larger', (tester) async {
+    tester.view.physicalSize = const Size(1080, 9000);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(const MaterialApp(home: UserGuidePage()));
+    await tester.enterText(
+      find.byKey(const Key('user-guide-search')),
+      'Implementation charges',
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('guide-picture-implementation_pay')));
+    await tester.pumpAndSettle();
+    expect(find.byType(InteractiveViewer), findsOneWidget);
   });
 }

@@ -22,6 +22,7 @@ import '../subscription/policy_page.dart';
 import '../subscription/subscription_page.dart';
 import '../subscription/subscription_controller.dart';
 import '../upi_safety/upi_safety_page.dart';
+import '../user_guide/guide_access.dart';
 import '../user_guide/user_guide_page.dart';
 import 'official_links_card.dart';
 import '../../core/compliance.dart';
@@ -59,22 +60,24 @@ class SettingsPage extends ConsumerWidget {
               ),
               const SizedBox(height: 20),
               const AccountCard(),
-              ShyCard(
-                padding: EdgeInsets.zero,
-                child: _NavTile(
-                  key: const Key('user-guide-entry'),
-                  icon: Icons.menu_book_rounded,
-                  title: 'User guide',
-                  subtitle:
-                      'Every option explained: setup, rules, statuses, troubleshooting',
-                  accent: AppColors.neon,
-                  onTap: () => Navigator.of(context).push(
-                    MaterialPageRoute<void>(
-                      builder: (_) => const UserGuidePage(),
+              // Owner rule 2026-12-24: only after the Implementation charges.
+              if (ref.watch(guideVisibleProvider))
+                ShyCard(
+                  padding: EdgeInsets.zero,
+                  child: _NavTile(
+                    key: const Key('user-guide-entry'),
+                    icon: Icons.menu_book_rounded,
+                    title: 'User guide',
+                    subtitle:
+                        'Every option explained: setup, rules, statuses, troubleshooting',
+                    accent: AppColors.neon,
+                    onTap: () => Navigator.of(context).push(
+                      MaterialPageRoute<void>(
+                        builder: (_) => const UserGuidePage(),
+                      ),
                     ),
                   ),
                 ),
-              ),
               const SizedBox(height: 22),
               const SectionHeader(title: 'Preferences'),
               const SizedBox(height: 10),
@@ -120,7 +123,8 @@ class SettingsPage extends ConsumerWidget {
                 child: _NavTile(
                   icon: Icons.workspace_premium_rounded,
                   title: 'ShyBlack subscription',
-                  subtitle: '₹69 for 24 hours · UPI AutoPay or pay once',
+                  subtitle:
+                      '₹69 for 24 hours · Implementation charges (one time)',
                   onTap: () => Navigator.of(context).push(
                     MaterialPageRoute<void>(
                       builder: (_) => const SubscriptionPage(),

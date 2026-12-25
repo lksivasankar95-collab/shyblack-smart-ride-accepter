@@ -31,6 +31,7 @@ class FastTapState {
     this.automatic = true,
     this.developerOptions,
     this.wirelessDebugging,
+    this.usbDebugging,
     this.premium = false,
     this.supported = false,
     this.complianceAuthorized = false,
@@ -59,6 +60,7 @@ class FastTapState {
       automatic: map['automatic'] != false,
       developerOptions: map['developerOptions'] as bool?,
       wirelessDebugging: map['wirelessDebugging'] as bool?,
+      usbDebugging: map['usbDebugging'] as bool?,
       premium: map['premium'] == true,
       supported: map['supported'] == true,
       complianceAuthorized: map['complianceAuthorized'] == true,
@@ -85,6 +87,13 @@ class FastTapState {
   /// Null when the phone does not tell.
   final bool? developerOptions;
   final bool? wirelessDebugging;
+
+  /// With USB debugging off, Android may stop debugging (and the fixed port)
+  /// when Wi-Fi goes off.
+  final bool? usbDebugging;
+
+  /// True when the link is known to outlive Wi-Fi.
+  bool get worksWithoutWifi => fixedPort && usbDebugging != false;
   final bool premium;
   final bool supported;
   final bool complianceAuthorized;
@@ -97,14 +106,16 @@ class FastTapState {
   String statusOf(FastTapMethod method) => !enabled.contains(method)
       ? 'Off'
       : switch (statuses[method]) {
-          'ready' when fixedPort => 'Connected · works without Wi-Fi',
+          'ready' when worksWithoutWifi => 'Connected · works without Wi-Fi',
           'ready' => 'Connected',
           'connecting' => 'Connecting…',
           'pairing_failed' => 'Pairing failed',
           _ when wirelessDebugging == false =>
-            'Not connected: Wireless debugging is off (it needs Wi-Fi)',
+            'Not connected: join Wi-Fi or a hotspot once and turn on '
+                'Wireless debugging',
           _ when paired =>
-            'Paired, not connected: turn on Wireless debugging, then press Connect',
+            'Paired, not connected: join Wi-Fi or a hotspot once with '
+                'Wireless debugging on. It connects by itself',
           _ => 'Not connected',
         };
 
@@ -123,7 +134,7 @@ class FastTapState {
     }
     if (!automatic) return 'On · not used: choose Automatic in Tap method';
     if (active != null) {
-      return fixedPort
+      return worksWithoutWifi
           ? 'On · connected: ${active!.title} · works without Wi-Fi'
           : 'On · connected: ${active!.title}';
     }

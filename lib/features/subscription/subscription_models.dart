@@ -40,6 +40,9 @@ class SubscriptionStatus {
     this.autopayAvailable = false,
     this.history = const [],
     this.isAdmin = false,
+    this.implementationAvailable = false,
+    this.implementationPaid = false,
+    this.implementationPriceInr = 100,
   });
 
   factory SubscriptionStatus.fromMap(Map<String, Object?> map) {
@@ -48,6 +51,7 @@ class SubscriptionStatus {
     final manual = asStringMap(map['manualPayment']);
     final m = map['mandate'] == null ? null : asStringMap(map['mandate']);
     final r = map['renewal'] == null ? null : asStringMap(map['renewal']);
+    final impl = asStringMap(map['implementation']);
     // Phone clock at the moment the server answered: the offset is fixed
     // here, not when a screen is later built from this (cached) status.
     final receivedAt = DateTime.now();
@@ -86,6 +90,10 @@ class SubscriptionStatus {
       autopayAvailable: map['autopayAvailable'] == true,
       // Display only: every admin operation is re-checked by the server.
       isAdmin: map['role'] == 'admin_user',
+      // Absent on an older backend: nothing can be paid there yet.
+      implementationAvailable: impl.isNotEmpty,
+      implementationPaid: impl['paid'] == true,
+      implementationPriceInr: _int(impl['priceInr']) ?? 100,
       history: [
         for (final h
             in (map['history'] is List ? map['history'] as List : const []))
@@ -135,6 +143,12 @@ class SubscriptionStatus {
   /// Server-verified role is admin_user (shows the admin screen entry only;
   /// the backend enforces every admin action).
   final bool isAdmin;
+
+  /// One-time Implementation charges (owner request 2026-12-24). Separate from
+  /// the daily pass: paying them never starts or extends access.
+  final bool implementationAvailable;
+  final bool implementationPaid;
+  final int implementationPriceInr;
 
   /// Recent payment attempts from the server, newest first.
   final List<PaymentHistoryItem> history;
@@ -295,6 +309,11 @@ String subscriptionErrorMessage(String code) => switch (code) {
     'Your 24-hour access is still active. You can pay again after it ends.',
   'autopay_debit_in_progress' =>
     'An AutoPay payment is already being processed by your bank.',
+  'implementation_already_paid' =>
+    'Implementation charges are already paid on this account.',
+  'implementation_payment_pending' =>
+    'Your bank is still confirming your Implementation charges payment. '
+        'Please do not pay again.',
   'mandate_exists' => 'UPI AutoPay is already set up on this account.',
   'mandate_not_ready' =>
     'Your bank has not confirmed the AutoPay mandate yet. Try again in a minute.',
@@ -359,10 +378,14 @@ class PaymentHistoryItem {
   String get kindLabel => switch (kind) {
     'mandate_auth' => 'AutoPay set-up',
     'autopay_renewal' => 'AutoPay renewal',
+    'implementation' => 'Implementation charges',
     _ => 'One-time payment',
   };
 
   String get statusLabel => switch (status) {
+    'captured' when verified && kind == 'implementation' => 'Verified · paid',
+    'refunded' when kind == 'implementation' => 'Refunded',
+    'disputed' when kind == 'implementation' => 'Disputed',
     'captured' when verified => 'Verified · 24 h granted',
     'captured' => 'Received · not yet verified',
     'pending' => 'Pending · not verified',

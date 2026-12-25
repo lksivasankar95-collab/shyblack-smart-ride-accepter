@@ -78,6 +78,7 @@ SubscriptionStatus statusOf({
   List<Map<String, Object?>> history = const [],
   bool testMode = true,
   bool autopayAvailable = true,
+  bool? implementationPaid,
 }) => SubscriptionStatus.fromMap({
   'entitled': entitled,
   'reason': reason,
@@ -96,6 +97,8 @@ SubscriptionStatus statusOf({
   'testMode': testMode,
   'autopayAvailable': autopayAvailable,
   'history': history,
+  if (implementationPaid != null)
+    'implementation': {'paid': implementationPaid, 'priceInr': 100},
 });
 
 class FakeApi implements SubscriptionApi {
@@ -145,6 +148,17 @@ class FakeApi implements SubscriptionApi {
     return const CheckoutOrder(
       orderId: 'order_1',
       amountPaise: 6900,
+      currency: 'INR',
+      keyId: 'rzp_test_x',
+    );
+  }
+
+  @override
+  Future<CheckoutOrder> createImplementationOrder(String sessionId) async {
+    calls.add('createImplementationOrder');
+    return const CheckoutOrder(
+      orderId: 'order_i',
+      amountPaise: 10000,
       currency: 'INR',
       keyId: 'rzp_test_x',
     );
@@ -640,6 +654,61 @@ void main() {
         await tester.pump(const Duration(milliseconds: 50));
       }
       expect(api.lastAllowPending, isTrue);
+    });
+  });
+
+  group('implementation charges', () {
+    Future<void> pump(WidgetTester tester) async {
+      tester.view.physicalSize = const Size(1080, 5000);
+      tester.view.devicePixelRatio = 2;
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: overrides(),
+          child: const MaterialApp(home: SubscriptionPage()),
+        ),
+      );
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('unpaid: own ₹100 item beside the daily payment; paying it '
+        'shows the Telegram contact', (tester) async {
+      api.status = statusOf(implementationPaid: false);
+      await pump(tester);
+      expect(find.text('Implementation charges'), findsOneWidget);
+      expect(find.text('Pay ₹69 once'), findsOneWidget);
+      expect(find.text('Pay ₹100 once'), findsOneWidget);
+      expect(find.byKey(const Key('implementation_telegram')), findsNothing);
+
+      api.status = statusOf(implementationPaid: true);
+      await tester.tap(find.byKey(const Key('pay_implementation')));
+      await tester.pumpAndSettle();
+      expect(api.calls, ['createImplementationOrder']);
+      expect(checkout.opened.single.amountPaise, 10000);
+      expect(find.byKey(const Key('pay_implementation')), findsNothing);
+      expect(find.byKey(const Key('implementation_paid')), findsOneWidget);
+      expect(find.byKey(const Key('implementation_telegram')), findsOneWidget);
+      expect(find.textContaining('Contact this'), findsOneWidget);
+      expect(find.textContaining('Access is active'), findsNothing);
+      // The daily payment is untouched.
+      expect(find.text('Pay ₹69 once'), findsOneWidget);
+    });
+
+    testWidgets('a server without it shows nothing to pay', (tester) async {
+      api.status = statusOf();
+      await pump(tester);
+      expect(find.text('Implementation charges'), findsNothing);
+    });
+
+    test('history names it and never says 24 hours were granted', () {
+      final h = PaymentHistoryItem.fromMap(const {
+        'kind': 'implementation',
+        'amountInr': 100,
+        'status': 'captured',
+        'verified': true,
+      });
+      expect(h.kindLabel, 'Implementation charges');
+      expect(h.statusLabel, 'Verified · paid');
     });
   });
 }

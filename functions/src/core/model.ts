@@ -26,6 +26,14 @@ export interface UserDoc {
   updatedAt?: number;
   roleUpdatedAt?: number;
   roleUpdatedBy?: string;
+  /** Implementation charges paid, per Razorpay mode (admin: test). */
+  implementation?: Partial<Record<PaymentMode, ImplementationPaid>>;
+}
+
+export interface ImplementationPaid {
+  orderId: string;
+  paymentId: string;
+  paidAt: number;
 }
 
 export interface SessionDoc {
@@ -45,7 +53,7 @@ export type PaymentStatus =
   | "disputed";
 
 /** Absent on documents written before AutoPay existed: means one_time. */
-export type PaymentKind = "one_time" | "mandate_auth" | "autopay_renewal";
+export type PaymentKind = "one_time" | "mandate_auth" | "autopay_renewal" | "implementation";
 
 export interface PaymentDoc {
   mode?: PaymentMode;
@@ -62,6 +70,8 @@ export interface PaymentDoc {
   paymentId: string | null;
   signatureVerified: boolean;
   entitlementGranted: boolean;
+  /** implementation only: this payment settled the one-time charge. */
+  implementationGranted?: boolean;
   /** The 24-hour period this payment bought (set when granted). */
   periodStart: number | null;
   periodEnd: number | null;

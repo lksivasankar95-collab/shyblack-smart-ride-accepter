@@ -16,8 +16,9 @@ export const SITE = "https://shyblack-trading-intelli-3ce5b.web.app";
 const EMAIL = "shyblacktrader@gmail.com";
 const TELEGRAM = "https://t.me/+4P_CvYDkLJAwNDg9";
 const UPDATED = "19 December 2026";
+const TERMS_UPDATED = "24 December 2026";
 /** Refund policy text unchanged since the first release. */
-const REFUND_UPDATED = "18 December 2026";
+const REFUND_UPDATED = "24 December 2026";
 const RELEASE = existsSync(join(HERE, "release.json"))
   ? JSON.parse(readFileSync(join(HERE, "release.json"), "utf8"))
   : null;
@@ -156,7 +157,7 @@ const FAQ = [
   ["Why does ShyBlack need the Accessibility permission?", "Android's Accessibility service is the only way for an app to read what another app shows on screen. ShyBlack uses it to read ride offer cards (fare, pickup distance) from supported driver apps, and to take a screenshot for on-device text recognition when the text cannot be read directly. If you turn on one of the optional paid features (automatic acceptance, auto reject or the multi-clicker), the same service is used to tap the driver app's buttons. ShyBlack ignores its own screens and payment apps."],
   ["How does fare filtering work?", "You set a minimum fare and a maximum pickup distance, either once for all apps or separately for each driver app. Every detected offer is compared with your limits and marked eligible or ignored. If the fare or the pickup distance cannot be read reliably, the offer is never treated as eligible."],
   ["How do I install the APK?", "Download the APK from the Download page, open it, allow your browser to install unknown apps when Android asks, then tap Install. The Download page has the full step-by-step guide and the SHA-256 checksum to verify the file."],
-  ["Is ShyBlack free?", "Downloading the app and using offer detection, filtering and history is free. The optional automation features (automatic acceptance, auto reject and the multi-clicker) need a paid pass of ₹69 for 24 hours, paid through Razorpay inside the app. It does not renew automatically."],
+  ["Is ShyBlack free?", "Downloading the app and using offer detection, filtering and history is free. The optional automation features (automatic acceptance, auto reject and the multi-clicker) need a paid pass of ₹69 for 24 hours, paid through Razorpay inside the app. It does not renew automatically. Set-up help is a separate, optional one-time payment of ₹100 (Implementation charges)."],
   ["Does ShyBlack guarantee rides or earnings?", "No. Detection can miss offers, driver apps change their screens, and the platform decides who gets a ride. ShyBlack helps you review offers faster; it guarantees nothing."],
   ["How can I contact support?", `Email ${EMAIL} or join the official ShyBlack Telegram channel, where every new version is announced.`],
 ];
@@ -433,7 +434,7 @@ ${RELEASE ? `<section aria-labelledby="rel-h"><div class="wrap">
 <section class="page-hero"><div class="wrap">
   <p class="eyebrow">Terms</p>
   <h1>Terms &amp; <span class="accent">Conditions</span></h1>
-  <p class="muted">Last updated: ${UPDATED}</p>
+  <p class="muted">Last updated: ${TERMS_UPDATED}</p>
 </div></section>
 <section><div class="wrap prose">
   <p>By installing or using ShyBlack Smart Ride Accepter you agree to these terms.</p>
@@ -442,7 +443,7 @@ ${RELEASE ? `<section aria-labelledby="rel-h"><div class="wrap">
     <li>You are responsible for complying with the terms and policies of every ride-hailing platform you use, including any rules about third-party or automation tools.</li>
     <li>The app does not guarantee that every offer is detected, that any ride is assigned, or any level of earnings.</li>
     <li>Features can change or stop working when Android or a driver app changes.</li>
-    <li>Optional paid access (₹69 for 24 hours) unlocks the automation features (automatic acceptance, auto reject, multi-clicker) for that period only. It does not renew automatically. See the <a href="/refund">Refund &amp; Cancellation Policy</a>.</li>
+    <li>Optional paid access (₹69 for 24 hours) unlocks the automation features (automatic acceptance, auto reject, multi-clicker) for that period only. It does not renew automatically. Implementation charges (₹100, one time only) are a separate, optional payment for set-up guidance through our Telegram channel and the in-app User guide; they do not add access time. See the <a href="/refund">Refund &amp; Cancellation Policy</a>.</li>
     <li>Do not misuse the app, interfere with third-party services, or attempt unauthorised access to ShyBlack systems.</li>
     <li>The app is provided "as is", to the extent permitted by law.</li>
   </ul>
@@ -469,6 +470,7 @@ ${RELEASE ? `<section aria-labelledby="rel-h"><div class="wrap">
 <section><div class="wrap prose">
   <h2>What you buy</h2>
   <p>A one-time pass of <strong>₹69</strong> that unlocks the optional automation features (automatic acceptance, auto reject and the multi-clicker) for <strong>24 hours</strong> from the moment the payment is confirmed. Payment is processed by Razorpay inside the app. The pass does not renew automatically and no AutoPay mandate is created.</p>
+  <p><strong>Implementation charges (optional):</strong> a separate one-time payment of <strong>₹100</strong> for set-up guidance through our Telegram channel and the User guide in the app. It does not add access time. If you are charged more than once, the extra payment is refunded.</p>
   <h2>Cancellation</h2>
   <p>Because each pass is a single 24-hour purchase, there is nothing to cancel: if you do not buy another pass, no further payment is taken.</p>
   <h2>Refunds</h2>

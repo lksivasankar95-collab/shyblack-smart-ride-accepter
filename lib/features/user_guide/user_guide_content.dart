@@ -12,6 +12,7 @@ class GuideEntry {
     required this.what,
     this.when,
     this.where,
+    this.pictures = const [],
   });
 
   /// The name exactly as the app shows it.
@@ -25,6 +26,10 @@ class GuideEntry {
 
   /// Where to find it in the app.
   final String? where;
+
+  /// Example screens in assets/guide/ (sample data, drawn from the real
+  /// screens by tool/guide_screens_test.dart).
+  final List<String> pictures;
 
   bool matches(String query) {
     final q = query.trim().toLowerCase();
@@ -66,6 +71,7 @@ const userGuide = <GuideSection>[
       ),
       GuideEntry(
         title: '2. Turn on the accessibility service',
+        pictures: ['permissions'],
         what:
             'This is the one permission ShyBlack cannot work without. It lets '
             'ShyBlack read the offer card in your ride apps (fare, pickup '
@@ -107,11 +113,13 @@ const userGuide = <GuideSection>[
       ),
       GuideEntry(
         title: '6. Choose your ride apps',
+        pictures: ['platforms'],
         what: 'Pick the driver apps ShyBlack should watch.',
         where: 'Dashboard → Platform selection.',
       ),
       GuideEntry(
         title: '7. Set your minimum fare and pickup distance',
+        pictures: ['fare'],
         what:
             'These two rules decide which offers are good. Defaults are ₹50 '
             'and 2 km; set your own.',
@@ -119,6 +127,7 @@ const userGuide = <GuideSection>[
       ),
       GuideEntry(
         title: '8. Start monitoring',
+        pictures: ['monitoring'],
         what:
             'Monitoring is what makes ShyBlack watch your ride apps. Nothing '
             'is detected while it is stopped.',
@@ -128,6 +137,7 @@ const userGuide = <GuideSection>[
       ),
       GuideEntry(
         title: '9. Turn on automatic acceptance (optional)',
+        pictures: ['settings'],
         what:
             'With this on, ShyBlack taps Accept for you on offers that pass '
             'your rules. With it off, ShyBlack only alerts you and you accept '
@@ -148,6 +158,7 @@ const userGuide = <GuideSection>[
     entries: [
       GuideEntry(
         title: 'Platform selection',
+        pictures: ['platforms'],
         what:
             'Switch each driver app on or off. Each one is independent. If no '
             'app is on, monitoring will not start.',
@@ -192,6 +203,7 @@ const userGuide = <GuideSection>[
     entries: [
       GuideEntry(
         title: 'Minimum fare',
+        pictures: ['fare'],
         what:
             'Offers below this amount are ignored. Default ₹50. Enter ₹30 to '
             '₹5,000, decimals too (for example 149.50).',
@@ -202,6 +214,7 @@ const userGuide = <GuideSection>[
       ),
       GuideEntry(
         title: 'Pickup distance',
+        pictures: ['pickup'],
         what:
             'The farthest you are willing to drive to the customer. Offers '
             'with a longer pickup are rejected. Default 2 km; enter 0 to 10 km '
@@ -215,6 +228,7 @@ const userGuide = <GuideSection>[
       ),
       GuideEntry(
         title: 'Rules per platform',
+        pictures: ['platform_rules'],
         what:
             'Give one app its own minimum fare and pickup limit (for example '
             'a higher minimum on Uber). Leave a box empty to use your main '
@@ -243,6 +257,7 @@ const userGuide = <GuideSection>[
     entries: [
       GuideEntry(
         title: 'Automatic acceptance',
+        pictures: ['settings'],
         what:
             'When on, ShyBlack taps Accept / Match / Confirm on eligible '
             'offers by itself. Off by default.',
@@ -265,6 +280,7 @@ const userGuide = <GuideSection>[
       ),
       GuideEntry(
         title: 'Tap method & Fast tap (Premium)',
+        pictures: ['fast_tap'],
         what:
             'One screen for how ShyBlack sends the accept tap. Fast tap adds '
             'two ways besides accessibility: the built-in fast tap helper and '
@@ -281,8 +297,11 @@ const userGuide = <GuideSection>[
             'Developer options and, once, Wireless debugging on any Wi-Fi or '
             'a friend\'s hotspot (no PC). After it connects, ShyBlack switches '
             'debugging to a fixed port, so Fast tap keeps working on mobile '
-            'data with Wi-Fi off, until the phone restarts; then connect once '
-            'more on Wi-Fi. Turning Fast tap off closes that port. Without '
+            'data with Wi-Fi off, until the phone restarts. Keep USB debugging '
+            'on too, or it may stop when Wi-Fi goes off. After a restart, an '
+            'app update or turning Fast tap off (this closes the port), turn '
+            'it on and join Wi-Fi once with Wireless debugging on; it connects '
+            'by itself. Without '
             'it, taps go back to accessibility. The page has buttons that open the right '
             'screens. Some banking apps may not open meanwhile, and ride apps '
             'may restrict or block your account for automation.',
@@ -291,7 +310,33 @@ const userGuide = <GuideSection>[
             'or tap the text for the page).',
       ),
       GuideEntry(
+        title: 'Connect Fast tap (3 steps)',
+        pictures: ['fast_tap_setup'],
+        what:
+            '1. Turn on Developer options: open About phone and tap "Build '
+            'number" 7 times. 2. In Developer options turn on USB debugging '
+            'and Wireless debugging, and allow this Wi-Fi. 3. Press Pair in '
+            'ShyBlack, choose "Pair device with pairing code" in Wireless '
+            'debugging, pull down the notifications and type the code into '
+            'the ShyBlack notification.',
+        when:
+            'Do it once on any Wi-Fi or a friend\'s hotspot, before you start '
+            'driving. When the page shows "Connected · works without Wi-Fi" '
+            'you can turn Wi-Fi off. After a phone restart or an app update, '
+            'join Wi-Fi once with Wireless debugging on; no new code is '
+            'needed.',
+        where: 'Settings → Tap method & Fast tap → Connect in 3 steps.',
+      ),
+      GuideEntry(
+        title: 'The same order shown again',
+        what:
+            'If Uber shows the same order again in a new card, ShyBlack can '
+            'accept it again. In one card it taps only once, and a ride that '
+            'was already accepted is not tapped again.',
+      ),
+      GuideEntry(
         title: 'Auto reject (Premium)',
+        pictures: ['auto_reject'],
         what:
             'Presses the ride app\'s Reject/Decline button on offers that '
             'were read clearly but fail your fare or pickup rule. Offers it '
@@ -306,6 +351,7 @@ const userGuide = <GuideSection>[
       ),
       GuideEntry(
         title: 'Multi-clicker',
+        pictures: ['multi_clicker'],
         what:
             'Taps one screen position you choose again and again while '
             'monitoring runs, separately for each ride app. Add a point by '
@@ -319,6 +365,7 @@ const userGuide = <GuideSection>[
       ),
       GuideEntry(
         title: 'How ShyBlack taps (Action providers)',
+        pictures: ['action_providers'],
         what:
             'Shows how ShyBlack taps on this phone. Automatic uses a connected '
             'Fast tap method, else Android accessibility; manual only never '
@@ -334,6 +381,7 @@ const userGuide = <GuideSection>[
     entries: [
       GuideEntry(
         title: 'Start / Pause / Resume / STOP',
+        pictures: ['dashboard'],
         what:
             'Start monitoring begins watching your apps. Pause stops checking '
             'offers for a while; Resume continues. STOP is an emergency stop: '
@@ -358,6 +406,7 @@ const userGuide = <GuideSection>[
       ),
       GuideEntry(
         title: 'UPI & banking safety',
+        pictures: ['upi_safety'],
         what:
             'When you open Google Pay, PhonePe, Paytm or a banking app, '
             'ShyBlack hides its panel and pauses itself automatically. It '
@@ -475,6 +524,7 @@ const userGuide = <GuideSection>[
       ),
       GuideEntry(
         title: 'Auto accepted',
+        pictures: ['history'],
         what: 'History: automatic acceptance tapped Accept on this offer.',
       ),
       GuideEntry(
@@ -655,6 +705,7 @@ const userGuide = <GuideSection>[
       ),
       GuideEntry(
         title: 'Background reliability',
+        pictures: ['reliability'],
         what:
             'Shows battery optimisation, Android\'s standby bucket and recent '
             'times Android closed the app.',
@@ -694,12 +745,25 @@ const userGuide = <GuideSection>[
     entries: [
       GuideEntry(
         title: 'ShyBlack subscription',
+        pictures: ['subscription'],
         what:
             '₹69 for 24 hours of automatic acceptance. Pay once, or set up '
             'UPI AutoPay to renew automatically; your bank sends a notice '
             'before each debit. Cancel AutoPay at any time; the time you '
             'already paid for continues.',
         where: 'Settings → Subscription → ShyBlack subscription.',
+      ),
+      GuideEntry(
+        title: 'Implementation charges',
+        pictures: ['implementation_pay', 'implementation_paid'],
+        what:
+            'A one-time payment of ₹100 for set-up help. It is separate from '
+            'the ₹69 daily payment and does not add access time.',
+        when:
+            'After paying, open our Telegram channel from the same card. We '
+            'guide you and teach you how to use ShyBlack with Ola, Uber and '
+            'Rapido. This User guide also opens after paying.',
+        where: 'Settings > ShyBlack subscription > Implementation charges.',
       ),
       GuideEntry(
         title: 'Subscription time left',

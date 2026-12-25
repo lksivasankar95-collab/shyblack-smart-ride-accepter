@@ -94,6 +94,56 @@ class _UserGuidePageState extends State<UserGuidePage> {
   }
 }
 
+/// An example screen; tap to see it larger.
+class _Picture extends StatelessWidget {
+  const _Picture({required this.name, required this.title});
+  final String name;
+  final String title;
+
+  @override
+  Widget build(BuildContext context) {
+    Widget image() => Image.asset(
+      'assets/guide/$name.png',
+      semanticLabel: 'Example screen: $title',
+      errorBuilder: (_, _, _) => const SizedBox.shrink(),
+    );
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        GestureDetector(
+          key: Key('guide-picture-$name'),
+          onTap: () => Navigator.of(context).push(
+            MaterialPageRoute<void>(
+              builder: (_) => Scaffold(
+                appBar: AppBar(title: Text(title)),
+                body: SafeArea(
+                  child: Center(
+                    child: InteractiveViewer(maxScale: 4, child: image()),
+                  ),
+                ),
+              ),
+            ),
+          ),
+          child: Container(
+            width: 230,
+            clipBehavior: Clip.antiAlias,
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(14),
+              border: Border.all(color: AppColors.border),
+            ),
+            child: image(),
+          ),
+        ),
+        const SizedBox(height: 4),
+        const Text(
+          'Example screen with sample data. Tap to enlarge.',
+          style: TextStyle(fontSize: 10.5, color: AppColors.textMuted),
+        ),
+      ],
+    );
+  }
+}
+
 class _EntryView extends StatelessWidget {
   const _EntryView({required this.entry});
 
@@ -133,6 +183,10 @@ class _EntryView extends StatelessWidget {
                 color: AppColors.textSecondary,
               ),
             ),
+          ],
+          for (final name in entry.pictures) ...[
+            const SizedBox(height: 10),
+            _Picture(name: name, title: entry.title),
           ],
           if (entry.where != null) ...[
             const SizedBox(height: 4),
