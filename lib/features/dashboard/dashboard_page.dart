@@ -5,13 +5,14 @@ import '../../core/providers.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/widgets/shy_widgets.dart';
 import '../../domain/entities/dashboard_stats.dart';
-import '../../domain/entities/offer_outcome.dart';
 import '../../domain/entities/monitoring_state.dart';
 import '../../domain/entities/permissions_state.dart';
 import '../../domain/entities/ride_platform.dart';
 import '../detection_lab/detection_lab_page.dart';
 import '../diagnostics/diagnostics_page.dart';
 import '../fare_settings/fare_settings_page.dart';
+import '../fast_tap/fast_tap.dart';
+import '../fast_tap/fast_tap_page.dart';
 import '../monitoring/monitoring_controls.dart';
 import '../monitoring/monitoring_page.dart';
 import '../permissions/permissions_page.dart';
@@ -54,6 +55,15 @@ class DashboardPage extends ConsumerWidget {
         settings?.automaticAcceptanceEnabled == true &&
         (!kPlatformAcceptanceAuthorized || display != AutoAcceptDisplay.off);
     final platforms = settings?.enabledPlatforms ?? {};
+    final fastTapMessage =
+        showAutoAcceptBanner && autoAccept == AutoAcceptState.active
+        ? fastTapWarning(
+            ref.watch(fastTapLinkProvider).value,
+            usesOlaOrUber:
+                platforms.contains(RidePlatform.ola) ||
+                platforms.contains(RidePlatform.uber),
+          )
+        : null;
 
     return Scaffold(
       body: SafeArea(
@@ -126,6 +136,17 @@ class DashboardPage extends ConsumerWidget {
                         .read(settingsProvider.notifier)
                         .setAutomaticAcceptanceEnabled(false);
                   },
+                ),
+              ],
+              if (fastTapMessage != null) ...[
+                const SizedBox(height: 12),
+                InfoBanner(
+                  key: const Key('dashboard-fast-tap-warning'),
+                  icon: Icons.touch_app_outlined,
+                  color: AppColors.warning,
+                  message: fastTapMessage,
+                  actionLabel: 'CONNECT',
+                  onAction: () => _open(context, const FastTapPage()),
                 ),
               ],
               if (!permissions.accessibilityEnabled) ...[
@@ -462,8 +483,8 @@ class _StatsGrid extends StatelessWidget {
           icon: Icons.touch_app_outlined,
           accent: AppColors.textSecondary,
           caption: kPlatformAcceptanceAuthorized
-              ? '${stats.count(OfferOutcome.actionBlocked)} blocked • '
-                    '${stats.count(OfferOutcome.verificationUnknown)} result unknown'
+              ? '${stats.actionBlocked} blocked • '
+                    '${stats.resultUnknown} result unknown'
               : '${stats.complianceBlocked} withheld — auto-accept '
                     'unavailable, authorization required',
         ),

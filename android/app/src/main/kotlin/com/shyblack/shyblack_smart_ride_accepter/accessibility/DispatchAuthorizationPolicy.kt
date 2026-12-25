@@ -79,6 +79,39 @@ object DispatchAuthorizationPolicy {
     }
 
     /**
+     * MC1 (REAL DEVICE 2026-12-25, moto g45, 1.0.55): 7 of 45 eligible offers
+     * were floating cards on top of ANOTHER ride app and were never tapped.
+     * Used only after [foregroundConflicts]: the tap may continue when the
+     * offer's own window is the topmost one at the button and the app behind
+     * it is not showing a trip. Anything not proven keeps the block.
+     */
+    fun offerCardOnTop(
+        windows: List<DispatchWindow>,
+        platform: RidePlatform,
+        offerWindowId: Int,
+        x: Int,
+        y: Int,
+        activePackage: String?,
+        activeScreen: String?,
+    ): Boolean {
+        if (offerWindowId <= 0 || !mayTapOver(activePackage, activeScreen)) return false
+        val top = windows.filter { it.contains(x, y) }.maxByOrNull { it.layer } ?: return false
+        return top.windowId == offerWindowId && RidePlatform.fromPackage(top.packageName) == platform
+    }
+
+    /** Trip screens seen on real phones. Rapido and Ola: an unknown screen counts as a trip. */
+    private fun mayTapOver(activePackage: String?, activeScreen: String?): Boolean =
+        when (RidePlatform.fromPackage(activePackage)) {
+            // One activity for everything, so a trip cannot be told apart.
+            RidePlatform.UBER -> true
+            RidePlatform.RAPIDO, RidePlatform.OLA -> activeScreen != null &&
+                TRIP_SCREENS.none { activeScreen.endsWith(it) }
+            else -> false
+        }
+
+    private val TRIP_SCREENS = listOf("InOrderActivity", "BookingBaseActivity")
+
+    /**
      * Verifies that the OCR gesture target still belongs to a visible window of
      * the same platform. When the original window id is still present, its
      * bounds must also still contain the target point.

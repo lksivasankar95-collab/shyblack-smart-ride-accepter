@@ -35,6 +35,19 @@ void main() {
     expect(stats.detected, 4);
   });
 
+  test('auto reject taps are not counted as accept taps', () {
+    final stats = DashboardStats.fromOffers([
+      offer('yes', Eligibility.eligible, AcceptanceState.acceptedConfirmed),
+      offer('maybe', Eligibility.eligible, AcceptanceState.acceptanceUnverified),
+      offer('stop', Eligibility.eligible, AcceptanceState.actionBlocked),
+      offer('no1', Eligibility.ignored, AcceptanceState.acceptanceUnverified),
+      offer('no2', Eligibility.ignored, AcceptanceState.acceptanceUnverified),
+    ], day: day);
+    expect(stats.tapSent, 2);
+    expect(stats.resultUnknown, 1);
+    expect(stats.actionBlocked, 1);
+  });
+
   test(
     'a confirmed accept counts under Accepted; an unconfirmed tap under Result unknown',
     () {

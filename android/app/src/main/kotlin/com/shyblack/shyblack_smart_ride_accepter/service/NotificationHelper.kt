@@ -29,6 +29,10 @@ object NotificationHelper {
      */
     const val CHANNEL_ELIGIBLE_AUTO = "shyblack_eligible_auto"
     const val CHANNEL_STATUS = "shyblack_status"
+    /** SE1: something stops automatic acceptance until the driver acts. */
+    const val CHANNEL_ATTENTION = "shyblack_attention"
+    private const val PASS_ENDED_NOTIFICATION_ID = 1003
+    private const val FAST_TAP_NOTIFICATION_ID = 1004
     const val AUTO_ACCEPT_FORCED_OFF_NOTIFICATION_ID = 1002
     const val MONITORING_NOTIFICATION_ID = 1001
     const val EXTRA_OPEN_TAB = "shyblack_open_tab"
@@ -62,6 +66,16 @@ object NotificationHelper {
 
         manager.createNotificationChannel(monitoring)
         manager.createNotificationChannel(eligible)
+        manager.createNotificationChannel(
+            NotificationChannel(
+                CHANNEL_ATTENTION,
+                "Offers are not being accepted",
+                NotificationManager.IMPORTANCE_HIGH,
+            ).apply {
+                description = "Your pass ended, or Fast tap is not connected."
+                enableVibration(true)
+            },
+        )
         manager.createNotificationChannel(
             NotificationChannel(
                 CHANNEL_ELIGIBLE_AUTO,
@@ -353,6 +367,7 @@ object NotificationHelper {
     ): PendingIntent {
         val intent = Intent(context, MonitoringForegroundService::class.java)
             .setAction(action)
+            .putExtra(MonitoringActions.EXTRA_SOURCE, "notification")
         return PendingIntent.getService(
             context,
             requestCode,
@@ -373,7 +388,40 @@ object NotificationHelper {
             testMode = settings.autoAcceptTestMode,
             switchOn = settings.automaticAcceptanceEnabled,
             entitled = runCatching { EntitlementGate.isValid(context) }.getOrDefault(false),
+            passEnded = runCatching { EntitlementGate.isPassEnded(context) }.getOrDefault(false),
         )
+
+    /** SE1: one alert per problem ([DriverAlertPolicy]); tapping it opens ShyBlack. */
+    fun showDriverAlert(context: Context, alert: DriverAlertPolicy.Alert): Boolean {
+        val (id, title, text) = when (alert) {
+            DriverAlertPolicy.Alert.PASS_ENDED -> Triple(
+                PASS_ENDED_NOTIFICATION_ID, AutoAcceptStatusText.PASS_ENDED_TITLE, AutoAcceptStatusText.PASS_ENDED_TEXT,
+            )
+            DriverAlertPolicy.Alert.FAST_TAP_OFF -> Triple(
+                FAST_TAP_NOTIFICATION_ID, AutoAcceptStatusText.FAST_TAP_OFF_TITLE, AutoAcceptStatusText.FAST_TAP_OFF_TEXT,
+            )
+        }
+        ensureChannels(context)
+        val manager = NotificationManagerCompat.from(context)
+        if (!manager.areNotificationsEnabled()) return false
+        val notification = NotificationCompat.Builder(context, CHANNEL_ATTENTION)
+            .setSmallIcon(R.drawable.ic_stat_shyblack)
+            .setColor(ACCENT)
+            .setContentTitle(title)
+            .setContentText(text)
+            .setStyle(NotificationCompat.BigTextStyle().bigText(text))
+            .setContentIntent(openAppIntent(context))
+            .setAutoCancel(true)
+            .setCategory(NotificationCompat.CATEGORY_STATUS)
+            .setPriority(NotificationCompat.PRIORITY_HIGH)
+            .build()
+        return try {
+            manager.notify(id, notification)
+            true
+        } catch (_: SecurityException) {
+            false
+        }
+    }
 
     /**
      * NT1: a reboot or update forced auto-accept OFF (M6). Tell the driver once,

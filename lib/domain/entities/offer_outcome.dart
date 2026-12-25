@@ -202,7 +202,12 @@ abstract final class OutcomeReasonText {
     // still counting down ("ACCEPT IN n", disabled); nothing could tap it.
     'ola_withdrawn_during_countdown':
         'Ola withdrew the offer before its Accept button was enabled',
-    'blocked_by_safety_gate': 'Blocked by safety gate',
+    // Until 1.0.55 this code also stood for a pass that had ended.
+    'blocked_by_safety_gate':
+        'Blocked by safety gate (often: your pass had ended)',
+    'blocked_pass_ended': 'Not tapped: your ShyBlack pass had ended',
+    'blocked_subscription_not_verified':
+        'Not tapped: your pass could not be verified (no internet?)',
     'blocked_by_compliance_gate': autoAcceptUnavailable,
     'click_started': 'Tap started',
     'click_executed': 'Tap delivered (button click)',
@@ -287,7 +292,7 @@ abstract final class OutcomeReasonText {
     }
     final prefix = code.split(':').first;
     if (prefix == 'failed_foreground_platform_conflict') {
-      return 'Blocked: another ride app was in front';
+      return 'Blocked: another ride app was in front of the offer';
     }
     return _decision[prefix] ?? _action[prefix] ?? code;
   }

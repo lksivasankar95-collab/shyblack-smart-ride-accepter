@@ -187,12 +187,15 @@ object FastTap {
             val paired = attempt("pair") { open(app).pairWithCode(app, code) }
             if (paired) {
                 markPaired(app)
+                // The caller may hold a broadcast open: answer before connecting,
+                // which can take far longer (ANR on a real phone, 2026-12-24).
+                onDone(true)
                 lastAttemptAt = 0L
                 check(app)
             } else {
                 ORDER.filter { isEnabled(app, it) && !isReady(it) }.forEach { statuses[it] = Status.PAIRING_FAILED }
+                onDone(false)
             }
-            onDone(paired)
         }
     }
 

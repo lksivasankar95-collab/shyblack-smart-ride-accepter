@@ -418,4 +418,31 @@ void main() {
     expect(off.fixedPort, isFalse);
     expect(off.statusOf(FastTapMethod.helper), 'Connected');
   });
+
+  test('the dashboard warns only when Ola or Uber taps would be weak', () {
+    const off = FastTapState(supported: true, premium: true);
+    const down = FastTapState(
+      supported: true,
+      premium: true,
+      enabled: {FastTapMethod.helper},
+    );
+    const up = FastTapState(
+      supported: true,
+      premium: true,
+      enabled: {FastTapMethod.helper},
+      active: FastTapMethod.helper,
+    );
+    expect(fastTapWarning(off, usesOlaOrUber: true), contains('is off'));
+    expect(
+      fastTapWarning(down, usesOlaOrUber: true),
+      contains('not connected'),
+    );
+    expect(fastTapWarning(up, usesOlaOrUber: true), isNull);
+    expect(fastTapWarning(down, usesOlaOrUber: false), isNull);
+    expect(fastTapWarning(null, usesOlaOrUber: true), isNull);
+    expect(
+      fastTapWarning(FastTapState.unavailable, usesOlaOrUber: true),
+      isNull,
+    );
+  });
 }

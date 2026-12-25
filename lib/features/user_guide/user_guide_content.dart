@@ -405,6 +405,21 @@ const userGuide = <GuideSection>[
         where: 'Settings → Preferences → Eligible offer alerts.',
       ),
       GuideEntry(
+        title: 'Alert: "Your ShyBlack pass has ended"',
+        what:
+            'Your 24-hour pass is over, so offers are shown but NOT accepted. '
+            'Pay for a new pass and accepting starts again by itself.',
+        where: 'Dashboard → Subscription card.',
+      ),
+      GuideEntry(
+        title: 'Alert: "Fast tap is not connected"',
+        what:
+            'Ola and Uber often ignore taps without Fast tap. Join Wi-Fi or a '
+            'hotspot once, turn on Wireless debugging and wait for '
+            '"Connected". Needed again after every phone restart.',
+        where: 'Settings → Tap method & Fast tap.',
+      ),
+      GuideEntry(
         title: 'UPI & banking safety',
         pictures: ['upi_safety'],
         what:
@@ -501,7 +516,9 @@ const userGuide = <GuideSection>[
       ),
       GuideEntry(
         title: 'Tap sent',
-        what: 'ShyBlack tapped Accept. The ride app still has to confirm.',
+        what:
+            'ShyBlack tapped Accept. The ride app still has to confirm. '
+            'Auto reject taps are not counted here.',
       ),
       GuideEntry(
         title: 'Accepted',
@@ -575,7 +592,8 @@ const userGuide = <GuideSection>[
         title: 'Tap blocked by safety check',
         what:
             'A safety rule stopped the tap: for example a payment app on '
-            'screen, another ride app in front, the offer changed, or another '
+            'screen, another ride app covering the offer or on a trip, the '
+            'offer changed, or another '
             'app\'s offer was being accepted.',
       ),
       GuideEntry(
@@ -642,9 +660,11 @@ const userGuide = <GuideSection>[
         what:
             'Open History and tap the offer: the decision reason says why. '
             'Common reasons: automatic acceptance is off (it turns off after '
-            'every update), the subscription expired, the pickup distance was '
+            'every update), your pass had ended, the pickup distance was '
             'unreadable, the fare was below the minimum for that app (check '
-            'Rules per platform), or another ride app was in front.',
+            'Rules per platform), or another ride app covered the offer. An '
+            'offer card on top of another ride app is accepted, except over '
+            'a Rapido or Ola trip screen.',
       ),
       GuideEntry(
         title: 'Tapped but no ride (Uber / Ola)',

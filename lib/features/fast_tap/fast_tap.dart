@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -195,6 +197,36 @@ class FastTapBridge {
 final fastTapBridgeProvider = Provider<FastTapBridge>(
   (ref) => const FastTapBridge(),
 );
+
+/// Live link state for the dashboard, re-read every 15 seconds.
+final fastTapLinkProvider = StreamProvider.autoDispose<FastTapState>((ref) {
+  final bridge = ref.watch(fastTapBridgeProvider);
+  final controller = StreamController<FastTapState>();
+  Future<void> poll() async {
+    final state = await bridge.getState();
+    if (!controller.isClosed) controller.add(state);
+  }
+
+  unawaited(poll());
+  final timer = Timer.periodic(const Duration(seconds: 15), (_) => poll());
+  ref.onDispose(() {
+    timer.cancel();
+    controller.close();
+  });
+  return controller.stream;
+});
+
+/// Dashboard warning while automatic acceptance is on, or null when there is
+/// nothing to say. REAL DEVICE 2026-12-25: 7 of 7 Ola taps sent by
+/// accessibility were never confirmed, and nothing said Fast tap was off.
+String? fastTapWarning(FastTapState? state, {required bool usesOlaOrUber}) {
+  if (state == null || !state.available || !state.supported) return null;
+  if (!usesOlaOrUber || !state.premium || state.active != null) return null;
+  return state.enabled.isEmpty
+      ? 'Fast tap is off. Ola and Uber often ignore taps without it.'
+      : 'Fast tap is not connected. Ola and Uber often ignore taps without '
+            'it. Join Wi-Fi once and turn on Wireless debugging.';
+}
 
 final fastTapStateProvider = FutureProvider.autoDispose<FastTapState>(
   (ref) => ref.watch(fastTapBridgeProvider).getState(),

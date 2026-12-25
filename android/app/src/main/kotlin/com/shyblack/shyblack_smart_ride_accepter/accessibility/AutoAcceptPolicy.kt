@@ -37,6 +37,8 @@ data class AutoAcceptDecision(
 }
 
 object AutoAcceptPolicy {
+    const val SAFETY_GATE_REASON = "blocked_by_safety_gate"
+
     fun decisionEnabled(
         testMode: Boolean,
         testDecisionEnabled: Boolean,
@@ -111,9 +113,10 @@ object AutoAcceptPolicy {
     fun dispatchResult(
         decision: AutoAcceptDecision,
         hasActionTarget: Boolean,
+        gateReason: String = SAFETY_GATE_REASON,
     ): String = when {
         !decision.autoAcceptDecision -> "not_reached"
-        decision.realPlatformActionBlocked -> "blocked_by_safety_gate"
+        decision.realPlatformActionBlocked -> gateReason
         !hasActionTarget -> "no_action_target"
         else -> "real_action_dispatched"
     }

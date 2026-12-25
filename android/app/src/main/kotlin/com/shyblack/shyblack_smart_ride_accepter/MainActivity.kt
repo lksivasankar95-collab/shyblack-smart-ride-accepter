@@ -65,6 +65,23 @@ class MainActivity : FlutterActivity() {
         applyControlIntent(intent)
     }
 
+    /**
+     * The pass proof lives one minute and was refreshed only by the
+     * accessibility service. While that is off, an open app showed "Blocked"
+     * beside an active pass, and Fast tap could not connect during its setup.
+     */
+    private val screenRefresher by lazy { EntitlementRefresher(applicationContext) { true } }
+
+    override fun onStart() {
+        super.onStart()
+        if (!ShyBlackAccessibilityService.isBound()) screenRefresher.start()
+    }
+
+    override fun onStop() {
+        screenRefresher.stop()
+        super.onStop()
+    }
+
     /** Navigation only (no settings or actions), so it is safe in release builds. */
     private fun captureOpenTab(intent: Intent?) {
         val tab = intent?.getStringExtra(NotificationHelper.EXTRA_OPEN_TAB) ?: return
@@ -611,6 +628,7 @@ class MainActivity : FlutterActivity() {
     private fun entitlementStatusMap(): Map<String, Any?> = mapOf(
         "valid" to EntitlementGate.isValid(this),
         "reason" to EntitlementGate.evaluate(this).name,
+        "passEnded" to EntitlementGate.isPassEnded(this),
         "configured" to EntitlementGate.isConfigured,
         "sessionRevoked" to EntitlementGate.isSessionRevoked(this),
         // Not secret: a session id is useless without the account's Firebase

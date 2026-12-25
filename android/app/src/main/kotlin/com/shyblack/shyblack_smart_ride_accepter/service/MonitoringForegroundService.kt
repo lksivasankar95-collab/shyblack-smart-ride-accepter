@@ -7,10 +7,15 @@ import android.os.Build
 import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
+import android.os.SystemClock
 import android.provider.Settings
 import android.util.Log
 import com.shyblack.shyblack_smart_ride_accepter.database.DetectionStore
+import com.shyblack.shyblack_smart_ride_accepter.database.EventJournal
+import com.shyblack.shyblack_smart_ride_accepter.entitlement.EntitlementGate
+import com.shyblack.shyblack_smart_ride_accepter.fasttap.FastTap
 import com.shyblack.shyblack_smart_ride_accepter.floating.FloatingControlPanel
+import com.shyblack.shyblack_smart_ride_accepter.platform.RidePlatform
 import com.shyblack.shyblack_smart_ride_accepter.platform.SecureAppSession
 
 class MonitoringForegroundService : Service() {
@@ -27,9 +32,11 @@ class MonitoringForegroundService : Service() {
             syncOverlay(store.loadSettings())
         }
     }
+    private var shownState: AutoAcceptStatusText.State? = null
     private val heartbeat = object : Runnable {
         override fun run() {
             store.touchHeartbeat()
+            runCatching { tellDriver() }
             heartbeatHandler.postDelayed(this, HEARTBEAT_INTERVAL_MS)
         }
     }
@@ -60,7 +67,7 @@ class MonitoringForegroundService : Service() {
                 }
 
                 override fun onStop() {
-                    stopMonitoring()
+                    stopMonitoring("panel")
                 }
             },
         )
@@ -76,7 +83,8 @@ class MonitoringForegroundService : Service() {
             MonitoringActions.ACTION_START -> startMonitoring(explicit = true)
             MonitoringActions.ACTION_PAUSE -> pauseMonitoring()
             MonitoringActions.ACTION_RESUME -> resumeMonitoring()
-            MonitoringActions.ACTION_STOP -> stopMonitoring()
+            MonitoringActions.ACTION_STOP ->
+                stopMonitoring(intent.getStringExtra(MonitoringActions.EXTRA_SOURCE) ?: "app")
             MonitoringActions.ACTION_REFRESH -> refresh()
             MonitoringActions.ACTION_RESTORE -> {
                 Log.i(TAG, "restore-request status=${store.status()}")
@@ -162,7 +170,39 @@ class MonitoringForegroundService : Service() {
         syncOverlay(store.loadSettings())
     }
 
-    private fun stopMonitoring() {
+    /** Keeps the permanent notification true, and announces what stops automatic acceptance. */
+    private fun tellDriver() {
+        if (store.status() != DetectionStore.STATUS_RUNNING) return
+        val settings = store.loadSettings()
+        val state = NotificationHelper.autoAcceptState(this, settings)
+        if (state != shownState) updateForeground()
+        val alerts = driverAlerts.due(
+            DriverAlertPolicy.Input(
+                monitoring = !store.isUpiProtectionActive() && SecureAppSession.packageName == null,
+                autoAcceptOn = settings.automaticAcceptanceEnabled && !settings.autoAcceptTestMode,
+                passEnded = EntitlementGate.isPassEnded(this),
+                fastTapExpected = (FastTap.isPaired(this) || FastTap.ORDER.any { FastTap.isEnabled(this, it) }) &&
+                    settings.platforms.any { it == RidePlatform.OLA || it == RidePlatform.UBER },
+                fastTapReady = FastTap.readyMethods().isNotEmpty(),
+                nowMs = SystemClock.elapsedRealtime(),
+            ),
+        )
+        for (alert in alerts) {
+            val posted = NotificationHelper.showDriverAlert(this, alert)
+            journal("driver-alert kind=${alert.name.lowercase()} posted=$posted")
+        }
+    }
+
+    private fun journal(line: String) {
+        Log.i(TAG, line)
+        runCatching {
+            EventJournal(java.io.File(filesDir, EventJournal.DIRECTORY_NAME), synchronous = true).recordLogLine(line)
+        }
+    }
+
+    private fun stopMonitoring(source: String) {
+        // The driver's phone stopped 13 times in one day and nothing said who asked.
+        journal("monitoring-stop source=$source")
         store.setStatus(DetectionStore.STATUS_STOPPED)
         store.setManualUpiProtection(false)
         store.clearHeartbeat()
@@ -175,6 +215,7 @@ class MonitoringForegroundService : Service() {
     private fun updateForeground() {
         store.touchHeartbeat()
         val settings = store.loadSettings()
+        shownState = NotificationHelper.autoAcceptState(this, settings)
         val notification = NotificationHelper.buildMonitoringNotification(
             this,
             settings,
@@ -211,6 +252,9 @@ class MonitoringForegroundService : Service() {
 
     companion object {
         private const val TAG = "ShyBlackService"
+
+        /** Kept for the process, so restarting monitoring does not repeat an alert. */
+        private val driverAlerts = DriverAlertPolicy()
         private const val HEARTBEAT_INTERVAL_MS = 5_000L
     }
 }

@@ -12,7 +12,7 @@ package com.shyblack.shyblack_smart_ride_accepter.service
  * changes whether a tap is sent.
  */
 object AutoAcceptStatusText {
-    enum class State { ACTIVE, SWITCH_OFF, SUBSCRIPTION_NOT_VERIFIED, TEST_MODE, PLATFORM_NOT_AUTHORIZED }
+    enum class State { ACTIVE, SWITCH_OFF, SUBSCRIPTION_NOT_VERIFIED, PASS_ENDED, TEST_MODE, PLATFORM_NOT_AUTHORIZED }
 
     /** Same order of gates as the decision: platform, test mode, switch, entitlement. */
     fun state(
@@ -20,10 +20,12 @@ object AutoAcceptStatusText {
         testMode: Boolean,
         switchOn: Boolean,
         entitled: Boolean,
+        passEnded: Boolean = false,
     ): State = when {
         !platformAuthorized -> State.PLATFORM_NOT_AUTHORIZED
         testMode -> State.TEST_MODE
         !switchOn -> State.SWITCH_OFF
+        !entitled && passEnded -> State.PASS_ENDED
         !entitled -> State.SUBSCRIPTION_NOT_VERIFIED
         else -> State.ACTIVE
     }
@@ -57,6 +59,7 @@ object AutoAcceptStatusText {
                 "Accept it yourself, and turn it on again in ShyBlack Settings."
         state == State.SUBSCRIPTION_NOT_VERIFIED ->
             "Automatic acceptance is blocked: subscription not verified on this phone. Accept it yourself."
+        state == State.PASS_ENDED -> "Your ShyBlack pass has ended, so no tap is sent. Accept it yourself."
         state == State.TEST_MODE -> "Test mode: no real tap is sent. Accept it yourself."
         else -> PLATFORM_NOT_AUTHORIZED_LINE
     }
@@ -66,12 +69,21 @@ object AutoAcceptStatusText {
         State.ACTIVE -> "Auto-accept ON"
         State.SWITCH_OFF -> "Auto-accept OFF — turn on in Settings"
         State.SUBSCRIPTION_NOT_VERIFIED -> "Auto-accept blocked — subscription not verified"
+        State.PASS_ENDED -> "Pass ended — offers are NOT accepted"
         State.TEST_MODE -> "Auto-accept test mode (no real taps)"
         State.PLATFORM_NOT_AUTHORIZED -> "You accept offers yourself"
     }
 
     /** Should a reboot/update that forced auto-accept OFF tell the driver? */
     fun notifyForcedOff(wasOn: Boolean, platformAuthorized: Boolean): Boolean = wasOn && platformAuthorized
+
+    const val PASS_ENDED_TITLE = "Your ShyBlack pass has ended"
+    const val PASS_ENDED_TEXT =
+        "Offers are NOT being accepted automatically. Open ShyBlack and pay for a new pass to continue."
+    const val FAST_TAP_OFF_TITLE = "Fast tap is not connected"
+    const val FAST_TAP_OFF_TEXT =
+        "Ola and Uber often ignore taps without it. Join Wi-Fi or a hotspot once, turn on Wireless " +
+            "debugging, then open Tap method & Fast tap in ShyBlack."
 
     const val FORCED_OFF_TITLE = "Automatic acceptance turned OFF"
     const val FORCED_OFF_TEXT =

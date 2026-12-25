@@ -10,6 +10,8 @@ class DashboardStats {
     this.accepted = 0,
     this.rejected = 0,
     this.tapSent = 0,
+    this.resultUnknown = 0,
+    this.actionBlocked = 0,
     this.notified = 0,
     this.notificationFailed = 0,
     this.complianceBlocked = 0,
@@ -24,7 +26,9 @@ class DashboardStats {
   final int accepted;
   final int rejected;
 
-  /// Offers where native code reports a tap reached the platform app.
+  /// Eligible offers where native code reports a tap reached the platform app.
+  /// Auto reject taps are not counted (REAL DEVICE 2026-12-25: 13 of "34 tap
+  /// sent" were rejects, which hid how many accept taps failed).
   final int tapSent;
 
   /// Eligible-offer notifications reported as posted / not delivered.
@@ -45,8 +49,11 @@ class DashboardStats {
   /// rejected (pickup too far, fare unclear, expired). Shown as "Rejected".
   int get declined => ignored + rejected;
 
-  /// Taps sent whose result the ride app never showed.
-  int get resultUnknown => count(OfferOutcome.verificationUnknown);
+  /// Accept taps whose result the ride app never showed.
+  final int resultUnknown;
+
+  /// Eligible offers whose tap was blocked before it was sent.
+  final int actionBlocked;
 
   factory DashboardStats.fromOffers(
     Iterable<RideOffer> offers, {
@@ -66,6 +73,8 @@ class DashboardStats {
     var accepted = 0;
     var rejected = 0;
     var tapSent = 0;
+    var resultUnknown = 0;
+    var actionBlocked = 0;
     var notified = 0;
     var notificationFailed = 0;
     var complianceBlocked = 0;
@@ -73,7 +82,11 @@ class DashboardStats {
     for (final offer in filtered) {
       final outcome = OfferOutcomeX.of(offer, now: now);
       byOutcome[outcome] = (byOutcome[outcome] ?? 0) + 1;
-      if (outcome.tapSent) tapSent++;
+      if (offer.eligibility == Eligibility.eligible) {
+        if (outcome.tapSent) tapSent++;
+        if (outcome == OfferOutcome.verificationUnknown) resultUnknown++;
+        if (outcome == OfferOutcome.actionBlocked) actionBlocked++;
+      }
       final status = offer.evidence.notificationStatus;
       if (status == 'posted') {
         notified++;
@@ -103,6 +116,8 @@ class DashboardStats {
       accepted: accepted,
       rejected: rejected,
       tapSent: tapSent,
+      resultUnknown: resultUnknown,
+      actionBlocked: actionBlocked,
       notified: notified,
       notificationFailed: notificationFailed,
       complianceBlocked: complianceBlocked,

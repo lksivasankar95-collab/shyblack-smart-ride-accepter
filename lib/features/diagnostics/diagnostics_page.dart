@@ -310,8 +310,8 @@ class _DiagnosticsPageState extends ConsumerState<DiagnosticsPage> {
                     label: 'Last dispatch result',
                     value: snapshot.autoAcceptLastDispatchResult ?? '—',
                     color:
-                        snapshot.autoAcceptLastDispatchResult ==
-                            'blocked_by_safety_gate'
+                        (snapshot.autoAcceptLastDispatchResult ?? '')
+                            .startsWith('blocked_')
                         ? AppColors.warning
                         : null,
                   ),

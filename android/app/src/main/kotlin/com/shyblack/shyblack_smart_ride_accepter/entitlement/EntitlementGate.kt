@@ -25,6 +25,7 @@ object EntitlementGate {
     private const val KEY_SESSION_ID = "session_id"
     private const val KEY_SESSION_REVOKED = "session_revoked"
     private const val KEY_SESSION_UID = "session_uid"
+    private const val KEY_PASS_ENDED = "pass_ended"
 
     private val publicKey: PublicKey? by lazy {
         EntitlementTokenVerifier.parsePublicKey(BuildConfig.ENTITLEMENT_PUBLIC_KEY)
@@ -65,6 +66,7 @@ object EntitlementGate {
             .putString(KEY_SESSION_UID, uid)
             .putBoolean(KEY_SESSION_REVOKED, false)
             .remove(KEY_TOKEN)
+            .remove(KEY_PASS_ENDED)
             .apply()
     }
 
@@ -83,6 +85,7 @@ object EntitlementGate {
         }
         prefs(context).edit()
             .putString(KEY_TOKEN, token)
+            .remove(KEY_PASS_ENDED)
             .putLong(KEY_RECEIVED_ELAPSED, SystemClock.elapsedRealtime())
             .putInt(KEY_BOOT_COUNT, bootCount(context))
             .apply()
@@ -94,6 +97,21 @@ object EntitlementGate {
     fun clearToken(context: Context) {
         prefs(context).edit().remove(KEY_TOKEN).apply()
     }
+
+    /**
+     * SE1: the server answered that there is no running pass. Only for telling
+     * the driver; it never allows a tap. A failed request never sets it.
+     */
+    @Synchronized
+    fun markPassEnded(context: Context) {
+        prefs(context).edit().remove(KEY_TOKEN).putBoolean(KEY_PASS_ENDED, true).apply()
+    }
+
+    fun isPassEnded(context: Context): Boolean = prefs(context).getBoolean(KEY_PASS_ENDED, false)
+
+    /** Why a tap is withheld when [isValid] is false (History and Diagnostics). */
+    fun blockReason(context: Context): String =
+        if (isPassEnded(context)) "blocked_pass_ended" else "blocked_subscription_not_verified"
 
     /** The server revoked this device's session (another phone signed in). */
     @Synchronized

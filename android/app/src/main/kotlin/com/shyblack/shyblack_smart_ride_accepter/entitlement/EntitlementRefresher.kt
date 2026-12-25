@@ -133,12 +133,16 @@ class EntitlementRefresher(
         private const val TAG = "ShyBlackEntitlement"
         const val REGION = "asia-south1"
 
+        /** Server answers (functions/src/core/entitlement.ts) that mean "no running pass". */
+        val PASS_ENDED_REASONS = setOf("expired", "no_subscription", "revoked")
+
         /** Shared by the refresher and the Flutter bridge. */
         fun applyResult(context: Context, entitled: Boolean, token: String?, reason: String) {
             when {
                 entitled && token != null -> EntitlementGate.ingestToken(context, token)
                 reason == "session_revoked" || reason == "no_session" ->
                     EntitlementGate.markSessionRevoked(context)
+                reason in PASS_ENDED_REASONS -> EntitlementGate.markPassEnded(context)
                 else -> EntitlementGate.clearToken(context)
             }
         }

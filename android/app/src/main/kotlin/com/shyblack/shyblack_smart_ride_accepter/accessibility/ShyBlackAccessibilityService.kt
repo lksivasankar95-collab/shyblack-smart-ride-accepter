@@ -114,7 +114,8 @@ class ShyBlackAccessibilityService : AccessibilityService() {
     /** Keeps the 1-minute subscription entitlement token fresh in the background. */
     private val entitlementRefresher by lazy {
         EntitlementRefresher(applicationContext) {
-            store.loadSettings().automaticAcceptanceEnabled
+            // Fast tap needs the same proof, also while auto accept is off.
+            store.loadSettings().automaticAcceptanceEnabled || FastTap.ORDER.any { FastTap.isEnabled(this, it) }
         }
     }
 
@@ -375,6 +376,11 @@ class ShyBlackAccessibilityService : AccessibilityService() {
 
     private fun handleAccessibilityEvent(event: AccessibilityEvent?) {
         val source = event ?: return
+        if (source.eventType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) {
+            val screen = source.className?.toString()
+            val app = RidePlatform.fromPackage(source.packageName?.toString())
+            if (app != null && screen != null && screen.endsWith("Activity")) rideAppScreens[app] = screen
+        }
         if (source.eventType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED &&
             AcceptedScreenEvidence.isAcceptedRideScreen(
                 RidePlatform.RAPIDO,
@@ -1171,6 +1177,45 @@ class ShyBlackAccessibilityService : AccessibilityService() {
         }
     }
 
+    /** MC1: last activity each ride app opened (class name only). */
+    private val rideAppScreens = java.util.concurrent.ConcurrentHashMap<RidePlatform, String>()
+
+    /**
+     * MC1: null when no other ride app is active, or when the offer's own card
+     * is proven to be on top of it at the button; otherwise the block reason.
+     */
+    private fun foregroundBlock(
+        recordId: String?,
+        activePackage: String?,
+        platform: RidePlatform,
+        offerWindowId: Int,
+        x: Int,
+        y: Int,
+    ): String? {
+        if (!DispatchAuthorizationPolicy.foregroundConflicts(activePackage, platform)) return null
+        val screen = RidePlatform.fromPackage(activePackage)?.let { rideAppScreens[it] }
+        val onTop = DispatchAuthorizationPolicy.offerCardOnTop(
+            currentDispatchWindows(), platform, offerWindowId, x, y, activePackage, screen,
+        )
+        timingLog("accept-over-other-app offerId=${recordId ?: "-"} active=$activePackage " +
+            "screen=${screen?.substringAfterLast('.') ?: "unknown"} offerWindow=$offerWindowId allowed=$onTop")
+        return if (onTop) null else "failed_foreground_platform_conflict:$activePackage"
+    }
+
+    /** [foregroundBlock] for a button node; its position is re-read only when another ride app is active. */
+    private fun foregroundBlock(
+        recordId: String,
+        activePackage: String?,
+        platform: RidePlatform,
+        node: AccessibilityNodeInfo,
+    ): String? {
+        if (!DispatchAuthorizationPolicy.foregroundConflicts(activePackage, platform)) return null
+        val bounds = Rect()
+        if (node.refresh()) node.getBoundsInScreen(bounds)
+        if (bounds.isEmpty) return "failed_foreground_platform_conflict:$activePackage"
+        return foregroundBlock(recordId, activePackage, platform, node.windowId, bounds.centerX(), bounds.centerY())
+    }
+
     private fun activeWindowPackage(): String? = try {
         rootInActiveWindow?.packageName
             ?.toString()
@@ -1953,11 +1998,14 @@ class ShyBlackAccessibilityService : AccessibilityService() {
         }
         // Subscription entitlement is required for any real action; the
         // dispatch boundary re-checks it immediately before the tap.
+        val entitled = EntitlementGate.isValid(this)
+        // SE1: a tap withheld for the pass says so in History.
+        val gateReason = if (entitled) AutoAcceptPolicy.SAFETY_GATE_REASON else EntitlementGate.blockReason(this)
         val realActionsAuthorized = AutoAcceptPolicy.realActionsAuthorized(
             testMode = testMode,
             testRealActionsAllowed = settings.realPlatformActionsAllowed,
             productionEnabled = platformProductionEnabled,
-        ) && EntitlementGate.isValid(this)
+        ) && entitled
         val autoAccept = AutoAcceptPolicy.evaluate(
             eligibility = eligibility,
             platform = platform,
@@ -1985,7 +2033,7 @@ class ShyBlackAccessibilityService : AccessibilityService() {
             hasActionTarget = hasActionTarget,
         )
         val gateResult = AutoAcceptPolicy.safetyGateResult(autoAccept)
-        val dispatchResult = AutoAcceptPolicy.dispatchResult(autoAccept, hasActionTarget)
+        val dispatchResult = AutoAcceptPolicy.dispatchResult(autoAccept, hasActionTarget, gateReason)
         // OLA-4: approved but the accept button is not readable yet.
         val olaAwaitingButton = OlaOfferFramePolicy.awaitingActionTarget(
             platform = platform,
@@ -2350,7 +2398,7 @@ class ShyBlackAccessibilityService : AccessibilityService() {
             )
         }
 
-        val outcome = AcceptancePipeline.dispatchOutcome(autoAccept, hasActionTarget)
+        val outcome = AcceptancePipeline.dispatchOutcome(autoAccept, hasActionTarget, gateReason = gateReason)
         // Fix 4: offers that pass every filter but get no real interaction
         // (MANUAL platform, or auto-accept off) get the green highlight on the
         // real accept control so the driver can tap it. Display only.
@@ -3424,10 +3472,7 @@ class ShyBlackAccessibilityService : AccessibilityService() {
         if (!ComplianceGate.PLATFORM_ACCEPTANCE_AUTHORIZED) return ComplianceGate.BLOCKED_REASON
         val settings = store.loadSettings()
         if (!isDispatchAuthorized(settings, platform)) return "failed_dispatch_not_authorized"
-        val activePackage = activeWindowPackage()
-        if (DispatchAuthorizationPolicy.foregroundConflicts(activePackage, platform)) {
-            return "failed_foreground_platform_conflict:$activePackage"
-        }
+        foregroundBlock(null, activeWindowPackage(), platform, target.windowId, target.x, target.y)?.let { return it }
         if (!DispatchAuthorizationPolicy.gestureWindowStillPresent(
                 windows = currentDispatchWindows(),
                 platform = platform,
@@ -4773,11 +4818,9 @@ class ShyBlackAccessibilityService : AccessibilityService() {
                 val authMs = lap()
                 val activePackage = activeWindowPackage()
                 val activeMs = lap()
-                if (DispatchAuthorizationPolicy.foregroundConflicts(activePackage, platform)) {
-                    recordDispatchBlocked(
-                        recordId,
-                        "failed_foreground_platform_conflict:$activePackage",
-                    )
+                val foreground = foregroundBlock(recordId, activePackage, platform, actionNode)
+                if (foreground != null) {
+                    recordDispatchBlocked(recordId, foreground)
                     actionNode.recycle()
                     return@post
                 }
@@ -5105,11 +5148,8 @@ class ShyBlackAccessibilityService : AccessibilityService() {
         if (!ComplianceGate.PLATFORM_ACCEPTANCE_AUTHORIZED) return ComplianceGate.BLOCKED_REASON
         if (!isDispatchAuthorized(store.loadSettings(), platform)) return "failed_dispatch_not_authorized"
         if (autoAcceptCallBlocks(chain.recordId)) return CallSafetyPolicy.BLOCK_REASON
-        val activePackage = activeWindowPackage()
-        if (DispatchAuthorizationPolicy.foregroundConflicts(activePackage, platform)) {
-            return "failed_foreground_platform_conflict:$activePackage"
-        }
         val node = chain.node
+        foregroundBlock(chain.recordId, activeWindowPackage(), platform, node)?.let { return it }
         if (!node.refresh()) return "failed_stale_action_node"
         val nodePackage = node.packageName?.toString()
         if (!DispatchAuthorizationPolicy.nodeMatchesPlatform(nodePackage, platform)) {
@@ -5621,12 +5661,11 @@ class ShyBlackAccessibilityService : AccessibilityService() {
             return
         }
         val activePackage = if (windowsPrechecked) null else activeWindowPackage()
-        if (!windowsPrechecked && DispatchAuthorizationPolicy.foregroundConflicts(activePackage, platform)) {
-            recordDispatchBlocked(
-                recordId,
-                "failed_foreground_platform_conflict:$activePackage",
-            )
-            return
+        if (!windowsPrechecked) {
+            foregroundBlock(recordId, activePackage, platform, target.windowId, target.x, target.y)?.let {
+                recordDispatchBlocked(recordId, it)
+                return
+            }
         }
         // Exactly one tap per offer, whatever path reached here.
         if (!gestureDispatchedOffers.add(recordId)) {

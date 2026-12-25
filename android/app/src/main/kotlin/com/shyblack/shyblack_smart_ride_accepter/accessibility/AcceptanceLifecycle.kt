@@ -107,6 +107,7 @@ object AcceptancePipeline {
         decision: AutoAcceptDecision,
         hasActionTarget: Boolean,
         complianceAuthorized: Boolean = ComplianceGate.PLATFORM_ACCEPTANCE_AUTHORIZED,
+        gateReason: String = AutoAcceptPolicy.SAFETY_GATE_REASON,
     ): DispatchOutcome? {
         if (!decision.autoAcceptDecision) return null
         if (!complianceAuthorized) {
@@ -122,7 +123,7 @@ object AcceptancePipeline {
             }
         }
         if (decision.realPlatformActionBlocked) {
-            return DispatchOutcome(AcceptanceLifecycle.ACTION_BLOCKED, "blocked_by_safety_gate", false)
+            return DispatchOutcome(AcceptanceLifecycle.ACTION_BLOCKED, gateReason, false)
         }
         if (!hasActionTarget) {
             return DispatchOutcome(AcceptanceLifecycle.ACTION_BLOCKED, "no_action_target", false)

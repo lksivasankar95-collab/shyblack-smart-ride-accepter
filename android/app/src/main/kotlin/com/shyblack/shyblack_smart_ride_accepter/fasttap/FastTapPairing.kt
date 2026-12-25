@@ -5,11 +5,14 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.os.Build
+import android.os.Handler
+import android.os.Looper
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.app.RemoteInput
 import com.shyblack.shyblack_smart_ride_accepter.R
 import com.shyblack.shyblack_smart_ride_accepter.service.NotificationHelper
+import java.util.concurrent.atomic.AtomicBoolean
 
 /**
  * Android cancels the pairing code as soon as its dialog is closed, so the
@@ -65,13 +68,22 @@ class FastTapPairingReceiver : BroadcastReceiver() {
         }
         FastTapPairing.show(app, "Pairing…")
         val pending = goAsync()
+        // Android kills the app when a broadcast stays open for 10 s, so it is
+        // released in time even if pairing is still waiting; pairing goes on.
+        val open = AtomicBoolean(true)
+        val release = { if (open.getAndSet(false)) pending.finish() }
+        Handler(Looper.getMainLooper()).postDelayed({ release() }, MAX_BROADCAST_MS)
         FastTap.pair(app, code) { paired ->
             if (paired) {
                 FastTapPairing.show(app, "Paired. Open ShyBlack to see the status.")
             } else {
                 FastTapPairing.ask(app, "Pairing failed. Open a new code in Wireless debugging and type it here.")
             }
-            pending.finish()
+            release()
         }
+    }
+
+    private companion object {
+        const val MAX_BROADCAST_MS = 7_000L
     }
 }
