@@ -11,6 +11,7 @@ import Razorpay from "razorpay";
 import * as autopay from "./core/autopay";
 import type { GatewayPayment } from "./core/common";
 import { AUTOPAY_ENABLED } from "./core/config";
+import * as expense from "./core/expense";
 import {
   checkModeCredentials,
   ModeConfigError,
@@ -504,4 +505,84 @@ export const adminRoleHistory = onCall(callOpts, (req) =>
     const caller = await requireAdmin(req);
     return { entries: await roles.roleHistory(deps(caller.mode), caller, req.data?.uid) };
   }),
+);
+
+/* ------------------------------------------------------------------ */
+/* Expense Tracker (com.shyblack.finance): trial and UPI autopay.      */
+/* Same Razorpay account and keys; its own collections (core/expense). */
+/* ------------------------------------------------------------------ */
+
+function expenseGateway(mode: PaymentMode): expense.ExpenseGateway {
+  const creds = credentials(mode);
+  const check = checkModeCredentials(mode, creds, credentials(otherMode(mode)));
+  if (check !== "ok") throw new ModeConfigError(mode, check);
+  const razorpay = new Razorpay({ key_id: creds.keyId, key_secret: creds.keySecret });
+  // The SDK rejects with a plain object; keep only its description.
+  const ask = async <T>(call: () => Promise<unknown>): Promise<T> => {
+    try {
+      return (await call()) as T;
+    } catch (e) {
+      const r = e as { statusCode?: number; error?: { description?: string } };
+      logger.error("Expense Razorpay call failed", { mode, status: r?.statusCode, reason: r?.error?.description });
+      throw new expense.ExpenseError("unavailable", "razorpay_error");
+    }
+  };
+  const notes = { app: "expense-tracker" };
+  return {
+    createPlan: async ({ period, amount, name }) =>
+      (await ask<{ id: string }>(() => razorpay.plans.create(
+        { period, interval: 1, item: { name, amount, currency: "INR" }, notes } as never))).id,
+    createSubscription: async (i) => {
+      const s = await ask<{ id: string; short_url: string }>(() => razorpay.subscriptions.create({
+        plan_id: i.planId,
+        total_count: i.cycles,
+        quantity: 1,
+        expire_by: i.expireBySec,
+        ...(i.startAtSec === null ? {} : { start_at: i.startAtSec }),
+        notes,
+      } as never));
+      return { id: s.id, shortUrl: s.short_url };
+    },
+    getSubscription: async (id) => {
+      const s = await ask<{ status: string; paid_count?: number; current_start?: number | null; current_end?: number | null }>(
+        () => razorpay.subscriptions.fetch(id));
+      return {
+        status: s.status, paidCount: s.paid_count ?? 0,
+        currentStart: s.current_start ?? null, currentEnd: s.current_end ?? null,
+      };
+    },
+    cancelSubscription: async (id, atCycleEnd) => {
+      await ask(() => razorpay.subscriptions.cancel(id, atCycleEnd));
+    },
+  };
+}
+
+export const expenseBilling = onCall(
+  { ...callOpts, secrets: callableSecrets.filter((s) => s !== ENTITLEMENT_SIGNING_KEY) },
+  (req) =>
+    guarded(async () => {
+      const uid = requireUid(req);
+      const token = req.auth!.token;
+      if (!token.email || !token.email_verified || token.firebase.sign_in_provider !== "google.com") {
+        throw new HttpsError("unauthenticated", "google_sign_in_required");
+      }
+      const d: expense.ExpenseDeps = {
+        store: new FirestoreStore(getFirestore()),
+        gateway: expenseGateway,
+        normalMode: activeMode(),
+        removeLogin: async (id) => {
+          // Both apps share one login. A ride app driver keeps it.
+          const ride = await getFirestore().collection("users").doc(id).get();
+          if (!ride.exists) await getAuth().deleteUser(id);
+        },
+        warn: (message, data) => logger.warn(message, data),
+        now: () => Date.now(),
+      };
+      try {
+        return await expense.handleExpense(d, { uid, email: token.email }, (req.data ?? {}) as Record<string, unknown>);
+      } catch (e) {
+        if (e instanceof expense.ExpenseError) throw new HttpsError(e.code, e.message);
+        throw e;
+      }
+    }),
 );
