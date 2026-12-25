@@ -1,18 +1,18 @@
 {
-  "versionName": "1.0.55",
-  "versionCode": 57,
-  "fileName": "shyblack-smart-ride-accepter-1.0.55.apk",
-  "url": "/downloads/shyblack-smart-ride-accepter-1.0.55.apk",
-  "sizeBytes": 101350211,
-  "sha256": "cab83eba2eab2f184d42ddf2b890bc95bfc4000cf2989149ff9ee121a0dc4c35",
+  "versionName": "1.0.56",
+  "versionCode": 58,
+  "fileName": "shyblack-smart-ride-accepter-1.0.56.apk",
+  "url": "/downloads/shyblack-smart-ride-accepter-1.0.56.apk",
+  "sizeBytes": 101366591,
+  "sha256": "25829d9d7fe2b667bdb4d2601738334777ee8eaf9a40069c2c6cd10109b1b413",
   "signerSha256": "9a964a130b9956544510ef6004a94e20c47dbd512fe0ac4dbbbfe29fbf515239",
   "notes": [
-    "Missed offers: if Uber's button cannot be tapped the first way, ShyBlack now checks the screen again and taps by position. If something covers the offer for a moment, it looks again up to twice.",
-    "Uber offers are now read even when Uber was last open more than 30 minutes ago.",
-    "New: Implementation charges, a one-time payment of Rs 100, separate from the daily pass. After paying you get our Telegram channel and the User guide. It is optional and does not add pass time.",
-    "The User guide now has pictures and covers the new features. It is shown to drivers who have paid the Implementation charges.",
+    "Missed offers: when an offer card opens on top of another ride app, ShyBlack can now accept it. It still does not tap over a Rapido or Ola trip screen. If you are on an Uber trip, an offer from another app can be accepted, so turn off apps you do not want during a trip.",
+    "New alert when your ShyBlack pass ends, because offers are not accepted without a pass. History now shows this reason too.",
+    "New alert and dashboard warning when Fast tap is not connected. Ola and Uber often ignore taps without it.",
+    "The dashboard now counts only accept taps. Auto reject taps are no longer mixed in.",
     "After updating, turn Fast tap (connect to Wi-Fi once) and auto accept on again, then press Start monitoring."
   ],
   "minAndroid": "9 (API 28)",
-  "releaseDate": "2026-12-24"
+  "releaseDate": "2026-12-25"
 }
